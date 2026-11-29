@@ -60,8 +60,14 @@ export async function readWordPage({ db, userId }: RequestContext, cursor: WordC
     p_time: cursor?.time ?? null,
     p_id: cursor?.id ?? null,
   });
-  if (error?.code === "40001")
+  if (error?.code === "PT409")
     throw new HttpError(409, "Kütüphane değişti. Yeniden dene.", "WORD_LIST_CHANGED");
+  if (error?.code === "40001")
+    throw new HttpError(
+      503,
+      "Kelime sayfası yüklenemedi. Yeniden dene.",
+      "WORD_PAGE_TRANSACTION_RETRY",
+    );
   if (error?.code === "54000")
     throw new HttpError(413, "Tek kelime sayfa boyutunu aşıyor.", "WORD_PAGE_LIMIT");
   databaseError(error);

@@ -205,7 +205,7 @@ describe("Postgres ownership, atomicity and quotas", () => {
         const end = first.rows.at(-1);
         assert(end);
         await expect(page(first.revision, end.updated_at, end.id)).rejects.toMatchObject({
-          code: "40001",
+          code: "PT409",
         });
       }
       const first = await page(null, null, null);

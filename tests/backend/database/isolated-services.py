@@ -74,7 +74,7 @@ class Forward(socketserver.BaseRequestHandler):
             if p.poll() is None:p.terminate()
             p.wait(timeout=5)
 
-def run(include_restore=True, allocate_ports=False, restore_only=False):
+def run(include_restore=True, allocate_ports=False, restore_only=False, plan_conflicts_only=False):
     endpoint()
     tag="atlas-2b-"+uuid.uuid4().hex
     print("LOCAL run",tag,flush=True)
@@ -136,7 +136,11 @@ def run(include_restore=True, allocate_ports=False, restore_only=False):
         def b64(data):return base64.urlsafe_b64encode(data).rstrip(b"=")
         parts=b".".join(b64(json.dumps(v).encode()) for v in [{"alg":"HS256","typ":"JWT"},{"role":"service_role","exp":int(time.time())+600}])
         env["ATLAS_ISOLATED_SERVICE_KEY"]=(parts+b"."+b64(hmac.new(jwt.encode(),parts,hashlib.sha256).digest())).decode()
-        if not restore_only: sp.run(["bun","--no-install","--no-env-file","test","tests/backend/database/isolated-score-security.test.ts"],env=env,cwd=ROOT,timeout=265,check=True)
+        if not restore_only:
+            test=["bun","--no-install","--no-env-file","test","tests/backend/database/isolated-score-security.test.ts"]
+            if plan_conflicts_only:
+                test+=["--test-name-pattern","isolated plan conflict"]
+            sp.run(test,env=env,cwd=ROOT,timeout=265,check=True)
         if include_restore:
             runpy.run_path(str(Path(__file__).with_name("restored-access.py")))["rehearsal"](ROOT,tag,docker,sql,ports)
     finally:
@@ -150,10 +154,14 @@ if __name__=="__main__":
     p.add_argument("--skip-restore", action="store_true", help="Run service contracts without repeating the separate archive rehearsal")
     p.add_argument("--restore-only", action="store_true", help="Run the isolated restore regression only")
     p.add_argument("--allocate-ports", action="store_true", help="Reserve disposable loopback ports for service contracts")
+    p.add_argument("--plan-conflicts-only", action="store_true", help="Run the targeted account plan service regressions")
     args=p.parse_args()
     if args.restore_only and (args.skip_restore or args.cleanup_stopped):
         p.error("--restore-only requires an isolated restore run")
     if args.allocate_ports and args.cleanup_stopped:
         p.error("--allocate-ports cannot be used for cleanup")
+    if args.plan_conflicts_only and (args.restore_only or args.cleanup_stopped):
+        p.error("--plan-conflicts-only requires an isolated service run")
     if args.cleanup_stopped:cleanup(args.cleanup_stopped)
-    else:run(include_restore=not args.skip_restore, allocate_ports=args.allocate_ports, restore_only=args.restore_only)
+    else:run(include_restore=not (args.skip_restore or args.plan_conflicts_only), allocate_ports=args.allocate_ports,
+             restore_only=args.restore_only, plan_conflicts_only=args.plan_conflicts_only)

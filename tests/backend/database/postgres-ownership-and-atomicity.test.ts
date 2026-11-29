@@ -255,7 +255,7 @@ describe("Postgres ownership, atomicity and quotas", () => {
         next.rows[0].result.plan,
       );
       await expect(add(1, crypto.randomUUID(), "Uncommitted")).rejects.toMatchObject({
-        code: "40001",
+        code: "PT409",
       });
       expect(
         (await db.query("select from public.words where word='Uncommitted'")).rows,

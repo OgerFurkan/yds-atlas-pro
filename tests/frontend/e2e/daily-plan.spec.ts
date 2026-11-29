@@ -34,6 +34,14 @@ test("daily plan groups words by day and starts the selected group directly", as
   await page.goto("/#library");
   await page.getByRole("tab", { name: /Günlük Plan/ }).click();
 
+  const days = page.locator("#daily-plan-study-area");
+  await page.getByRole("button", { name: "60 günü göster", exact: true }).click();
+  await expect(days.getByRole("article")).toHaveCount(1);
+  await expect(days.getByRole("button", { name: /^\d+\. güne kelime ekle$/ })).toHaveCount(59);
+  await expect(
+    days.getByRole("button", { name: "60. güne kelime ekle", exact: true }),
+  ).toBeVisible();
+
   const firstGroup = page
     .locator("article")
     .filter({ has: page.getByRole("button", { name: "1. günü aç, 20 kelimeyi yönet" }) });

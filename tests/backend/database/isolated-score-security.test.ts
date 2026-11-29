@@ -75,6 +75,168 @@ async function localAccount() {
   };
 }
 
+test.skipIf(!adminUrl)(
+  "isolated plan conflict preserves the plan across PostgREST, API and connection failures",
+  async () => {
+    assert(adminUrl);
+    const pg = new SQL(localDatabase(adminUrl, "supabase_admin"), {
+      max: 2,
+      connectionTimeout: 5,
+    });
+    const reset = Bun.listen({
+      hostname: host,
+      port: 0,
+      socket: {
+        open(socket) {
+          socket.terminate();
+        },
+        data() {},
+      },
+    });
+    let failPlanConnection = false;
+    let resetObserved = false;
+    const gateway = Bun.serve({
+      hostname: host,
+      port: 0,
+      async fetch(request) {
+        const url = new URL(request.url);
+        const [prefix, path] = url.pathname.startsWith("/auth/v1/")
+          ? [auth, url.pathname.slice("/auth/v1".length)]
+          : [rest, url.pathname.slice("/rest/v1".length)];
+        const upstream =
+          failPlanConnection && path === "/rpc/atlas_save_plan"
+            ? `http://127.0.0.1:${reset.port}`
+            : prefix;
+        const headers = new Headers(request.headers);
+        headers.set("connection", "close");
+        const init = {
+          method: request.method,
+          body: request.body,
+          signal: request.signal,
+          headers,
+        };
+        try {
+          return await fetch(upstream + path + url.search, init);
+        } catch (error) {
+          if (!failPlanConnection || path !== "/rpc/atlas_save_plan") throw error;
+          resetObserved = error instanceof Error && "code" in error && error.code === "ECONNRESET";
+          return new Response(null, { status: 502 });
+        }
+      },
+    });
+    const server = Bun.serve({
+      hostname: host,
+      port: 0,
+      fetch: createApp(
+        readConfig({
+          SUPABASE_URL: gateway.url.href,
+          SUPABASE_PUBLISHABLE_KEY: "isolated-test-only",
+        }),
+      ),
+    });
+    const planPath = "/api/account/plan";
+    const importPath = "/api/account/plan/import";
+    try {
+      const [a, b] = await Promise.all([localAccount(), localAccount()]);
+      const call = (path: string, method: string, body?: unknown, token = a.token) =>
+        fetch(new URL(path, server.url), json(method, body, token));
+      const accountPlan = { size: 20, groups: [], exclusions: [] };
+      const initial = {
+        owner: a.id,
+        command: crypto.randomUUID(),
+        revision: 0,
+        plan: accountPlan,
+      };
+      const second = { ...initial, command: crypto.randomUUID() };
+      const saves = await Promise.all([initial, second].map((cmd) => call(planPath, "PUT", cmd)));
+      expect(saves.map((r) => r.status).sort()).toEqual([200, 409]);
+      const initialConflict = saves.find((r) => r.status === 409);
+      assert(initialConflict);
+      expect(await initialConflict.json()).toMatchObject({ code: "PLAN_CONFLICT" });
+
+      const dayImport = {
+        ...initial,
+        revision: 1,
+        command: crypto.randomUUID(),
+        day: 60,
+        words: [{ word: "Synthetic accepted" }],
+      };
+      const imports = await Promise.all([
+        call(importPath, "POST", dayImport),
+        call(importPath, "POST", dayImport),
+      ]);
+      expect(imports.map((r) => r.status)).toEqual([200, 200]);
+      const accepted = await imports[0].json();
+      expect(accepted).toMatchObject({ revision: 2, added: 1, duplicates: 0 });
+      expect(await imports[1].json()).toEqual(accepted);
+      const state = async () => {
+        const [snapshot] = await pg`select
+          (select jsonb_agg(to_jsonb(p) order by user_id) from atlas_account.plans p) plans,
+          (select jsonb_agg(to_jsonb(w) order by id) from public.words w) words,
+          (select jsonb_agg(to_jsonb(v) order by user_id) from atlas_account.library_versions v) versions`;
+        return snapshot;
+      };
+      const before = await state();
+
+      const rejected = {
+        ...dayImport,
+        command: crypto.randomUUID(),
+        words: [{ word: "Rejected" }],
+      };
+      const stale = await call(importPath, "POST", rejected);
+      expect(stale.status).toBe(409);
+      expect(await stale.json()).toMatchObject({ code: "PLAN_CONFLICT" });
+      const raw = await fetch(
+        `${rest}/rpc/atlas_import_to_day`,
+        json(
+          "POST",
+          {
+            p_revision: rejected.revision,
+            p_command: rejected.command,
+            p_day: rejected.day,
+            p_base: rejected.plan,
+            p_words: rejected.words,
+          },
+          a.token,
+        ),
+      );
+      expect(raw.status).toBe(409);
+      expect(await raw.json()).toMatchObject({ code: "PT409" });
+      const changedReplay = await call(importPath, "POST", {
+        ...dayImport,
+        words: rejected.words,
+      });
+      expect(changedReplay.status).toBe(409);
+      expect(await changedReplay.json()).toMatchObject({ code: "PLAN_CONFLICT" });
+      const other = await call(planPath, "GET", undefined, b.token);
+      expect(other.status).toBe(200);
+      expect(await other.json()).toEqual({ owner: b.id, revision: 0, plan: null });
+      expect(await state()).toEqual(before);
+
+      failPlanConnection = true;
+      const unavailable = await call(planPath, "PUT", {
+        ...initial,
+        command: crypto.randomUUID(),
+        revision: 2,
+      });
+      expect(unavailable.status).toBe(503);
+      expect(await unavailable.json()).toMatchObject({ code: "DATABASE_UNAVAILABLE" });
+      expect(resetObserved).toBe(true);
+      expect(await state()).toEqual(before);
+
+      console.log(
+        "PASS PostgREST PT409, Atlas PLAN_CONFLICT, concurrent writes, immutable data, owner isolation and real TCP reset",
+      );
+    } finally {
+      server.stop(true);
+      gateway.stop(true);
+      reset.stop(true);
+      await pg.close();
+    }
+  },
+  60_000,
+);
+
 function played(snapshot: GameSession): GameSession {
   let current = snapshot;
   const actions: AssessmentAction[] = [];

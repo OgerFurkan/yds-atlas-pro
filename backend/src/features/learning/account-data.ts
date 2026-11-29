@@ -57,11 +57,17 @@ export async function accountData(
     } else if (path.endsWith("/plan") && request.method === "GET")
       response = await ctx.db.rpc("atlas_read_plan");
     else throw new HttpError(405, "İşlem desteklenmiyor.");
-    if (response.error?.code === "40001")
+    if (response.error?.code === "PT409")
       throw new HttpError(
         409,
         "Plan değişti. Güncel planı yükleyip seçimini yeniden yap.",
         "PLAN_CONFLICT",
+      );
+    if (response.error?.code === "40001")
+      throw new HttpError(
+        503,
+        "Plan işlemi tamamlanamadı. Yeniden dene.",
+        "PLAN_TRANSACTION_RETRY",
       );
     if (response.error?.code === "22023")
       throw new HttpError(422, "Plan veya gün kapasitesi geçersiz.", "INVALID_PLAN");

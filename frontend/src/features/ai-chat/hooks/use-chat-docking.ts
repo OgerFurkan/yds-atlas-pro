@@ -18,7 +18,7 @@ export function useChatDocking(
       // Use the viewport docking point even when a densely packed view needs an in-flow slot.
       const baseline = window.innerHeight - (parseFloat(getComputedStyle(shell).bottom) || 16);
       let bottom = baseline;
-      if (rect.width > 0 && rect.width <= 56) {
+      if (rect.width > 0) {
         const actions = Array.from(
           document.querySelectorAll<HTMLElement>(
             "main button, main a[href], main input, main select, main textarea, main [role=button]",

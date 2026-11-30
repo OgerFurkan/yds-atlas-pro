@@ -187,7 +187,7 @@ export function DailyPlanView({
         {selectedDay === null && studyFeedback}
         <div
           id="daily-plan-study-area"
-          className="grid items-start gap-3 md:grid-cols-2 xl:grid-cols-3"
+          className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3"
         >
           {visibleGroups.map((group) => (
             <DailyGroupCard
@@ -205,8 +205,9 @@ export function DailyPlanView({
                 if (studyBlocked || !accountId) {
                   setAiNotice({
                     day: group.day,
-                    message:
-                      "Eksikleri AI ile tamamlamak için hesabına giriş yapıp API bağlantısını doğrula. LOCAL sentetik test profili gerçek AI çağrısı yapmaz.",
+                    message: accountId
+                      ? "Eksik içerikleri tamamlamak için önce açık görevi bitir veya iptal et."
+                      : "Eksik içerikleri yapay zekâyla tamamlamak için hesabına giriş yap.",
                   });
                   return;
                 }

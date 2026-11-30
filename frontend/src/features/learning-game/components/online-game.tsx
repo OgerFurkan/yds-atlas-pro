@@ -1,6 +1,14 @@
 import { type OnlineAction, type OnlineView, phaseLabels } from "@yds-atlas/shared";
 import { useState } from "react";
 import { Button } from "@/shared/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/shared/ui/dialog";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import { WordCredit } from "@/shared/ui/word-credit";
 export function OnlineGame({
@@ -15,15 +23,16 @@ export function OnlineGame({
   leave: () => void;
 }) {
   const [revealed, setRevealed] = useState(false);
+  const [confirm, setConfirm] = useState(false);
   const active = view.status === "active";
   return (
     <section
-      className="mx-auto max-w-3xl space-y-4 rounded-xl border bg-card p-5"
+      className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-7"
       aria-busy={busy}
       data-phase={view.phase}
       data-group={view.group}
     >
-      <h1 className="text-xl font-bold">
+      <h1 className="font-display text-2xl font-semibold">
         {active
           ? phaseLabels[view.phase]
           : view.status === "complete"
@@ -34,11 +43,11 @@ export function OnlineGame({
       </h1>
       {active && (
         <>
-          <p>
+          <p className="text-sm text-muted-foreground">
             Grup {view.group} · {view.total} kelime
           </p>
           {view.prompt && (
-            <h2 className="text-xl" lang="en">
+            <h2 className="break-words rounded-xl bg-muted/55 p-4 text-xl font-semibold" lang="en">
               {view.prompt}
             </h2>
           )}
@@ -51,6 +60,7 @@ export function OnlineGame({
                 <Button
                   key={option.token}
                   data-side={option.side}
+                  className="min-w-0 justify-start whitespace-normal break-words py-2 text-left"
                   variant={option.selected ? "default" : "outline"}
                   disabled={
                     busy ||
@@ -65,9 +75,13 @@ export function OnlineGame({
               ))}
             </div>
           )}
-          {view.feedback !== undefined && <p role="status">{view.feedback ? "Doğru" : "Yanlış"}</p>}
+          {view.feedback !== undefined && (
+            <p role="status" className="text-sm font-semibold">
+              {view.feedback ? "Doğru" : "Yanlış"}
+            </p>
+          )}
           {view.lesson && (view.phase !== "flashcards" || revealed) && (
-            <div className="space-y-2">
+            <div className="space-y-2 rounded-xl border border-border p-4 text-sm leading-relaxed">
               <p>
                 <strong lang="en">{view.lesson.word}</strong> · {view.lesson.meanings.join(", ")}
               </p>
@@ -98,16 +112,21 @@ export function OnlineGame({
               {view.lesson.attribution && <WordCredit credit={view.lesson.attribution} />}
             </div>
           )}
-          {view.confidence &&
-            ([-10, 0, 20] as const).map((value, i) => (
-              <Button
-                key={value}
-                disabled={busy}
-                onClick={() => act({ kind: "confidence", value })}
-              >
-                {["Zor hatırladım", "Hatırladım", "Kolay hatırladım"][i]}
-              </Button>
-            ))}
+          {view.confidence && (
+            <div className="grid gap-2 sm:grid-cols-3">
+              {([-10, 0, 20] as const).map((value, i) => (
+                <Button
+                  key={value}
+                  disabled={busy}
+                  variant="outline"
+                  className="whitespace-normal"
+                  onClick={() => act({ kind: "confidence", value })}
+                >
+                  {["Zor hatırladım", "Hatırladım", "Kolay hatırladım"][i]}
+                </Button>
+              ))}
+            </div>
+          )}
           {view.next && (view.phase !== "flashcards" || revealed) && (
             <Button disabled={busy} onClick={() => act({ kind: "next" })}>
               {view.feedback === false && view.phase.endsWith("matching")
@@ -115,27 +134,47 @@ export function OnlineGame({
                 : "Devam et"}
             </Button>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
             <Button variant="outline" disabled={busy} onClick={leave}>
               Ara ver
             </Button>
-            <Button
-              variant="ghost"
-              disabled={busy}
-              onClick={() => {
-                if (window.confirm("Bu değerlendirmeyi puan kaydetmeden iptal et?"))
-                  act({ kind: "cancel" });
-              }}
-            >
-              İptal et
-            </Button>
+            <Dialog open={confirm} onOpenChange={setConfirm}>
+              <DialogTrigger asChild>
+                <Button variant="ghost" disabled={busy}>
+                  İptal et
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="max-w-md" role="alertdialog">
+                <DialogHeader className="block">
+                  <DialogTitle>Değerlendirme iptal edilsin mi?</DialogTitle>
+                  <DialogDescription>
+                    Bu görevin yanıtları puana dönüşmeyecek. Önceki puanların korunur.
+                  </DialogDescription>
+                </DialogHeader>
+                <div className="flex flex-wrap justify-end gap-2 p-4">
+                  <Button variant="outline" onClick={() => setConfirm(false)}>
+                    Göreve dön
+                  </Button>
+                  <Button
+                    variant="destructive"
+                    disabled={busy}
+                    onClick={() => {
+                      setConfirm(false);
+                      act({ kind: "cancel" });
+                    }}
+                  >
+                    Görevi iptal et
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
           </div>
         </>
       )}
       {!active && (
         <>
           {view.results?.map((w) => (
-            <p key={w.word}>
+            <p key={w.word} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
               <strong>{w.word}</strong> · {w.meaning} ·{" "}
               {w.score === null
                 ? "Kelime değişti veya silindi. Puan işlenmedi."

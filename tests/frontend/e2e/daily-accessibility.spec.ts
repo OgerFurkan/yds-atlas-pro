@@ -120,8 +120,8 @@ test("Istanbul date and daily progress advance together at midnight", async ({ p
   await page.getByRole("button", { name: "Hedefi düzenle" }).click();
   await page.getByRole("button", { name: "Hedefi 10 artır" }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Tamam", exact: true }).click();
-  await expect(progress).toHaveAttribute("aria-valuenow", "3");
-  await expect(page.getByText(/27 KASIM/)).toBeVisible();
+  await expect(page.getByText(/28 KASIM/)).toBeVisible();
+  await expect(progress).toHaveAttribute("aria-valuenow", "7");
 
   await page.reload();
   await expect(page.getByText(/28 KASIM/)).toBeVisible();

@@ -9,6 +9,7 @@ const aiHealthSchema = z.object({
   status: z.literal("ok"),
   databaseConfigured: z.boolean(),
   aiConfigured: z.boolean(),
+  aiAvailability: z.enum(["not-configured", "temporarily-unavailable", "unverified"]).optional(),
   ai: z
     .object({
       configured: z.boolean(),

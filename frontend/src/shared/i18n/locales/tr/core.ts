@@ -1,7 +1,7 @@
 /** TR translation domain: core. */
 export const trCore = {
   brand: { tagline: "Seni Çok Seviyorum Sıla'm" },
-  common: { close: "Pencereyi kapat", notifications: "Uygulama bildirimleri" },
+  common: { cancel: "Vazgeç", close: "Pencereyi kapat", notifications: "Uygulama bildirimleri" },
   notifications: { close: "Bildirimi kapat" },
   nav: {
     home: "Ana Sayfa",
@@ -70,5 +70,20 @@ export const trCore = {
       recheck: "Yeniden kontrol et",
     },
   },
-  status: { ready: "Sistem hazır" },
+  status: {
+    heading: "Hizmet durumu",
+    connection: "Uygulama bağlantısı",
+    checking: "Kontrol ediliyor…",
+    connected: "API yanıt veriyor",
+    offline: "API’ye ulaşılamıyor",
+    ai: "Yapay zekâ",
+    recheck: "Yenile",
+    aiState: {
+      checking: "Durum kontrol ediliyor…",
+      offline: "Durum alınamadı.",
+      "not-configured": "Bu ortamda kullanılamıyor.",
+      "temporarily-unavailable": "Geçici olarak kullanılamıyor.",
+      unverified: "Yapılandırıldı. Sağlayıcı bağlantısı henüz doğrulanmadı.",
+    },
+  },
 } as const;

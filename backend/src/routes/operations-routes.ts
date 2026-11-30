@@ -1,4 +1,5 @@
 import type { ServerConfig } from "../config/env";
+import { geminiAvailability } from "../features/ai/gemini-keys";
 import type { createOperations } from "../features/operations/operations";
 export async function operationsRoutes(
   request: Request,
@@ -21,6 +22,7 @@ export async function operationsRoutes(
         status: "ok",
         databaseConfigured: !!(config.SUPABASE_URL && config.SUPABASE_PUBLISHABLE_KEY),
         aiConfigured: !!(config.GEMINI_KEYS.length && config.SUPABASE_SECRET_KEY),
+        aiAvailability: geminiAvailability(config),
         tooltip: { enabled: false },
       },
       { headers },

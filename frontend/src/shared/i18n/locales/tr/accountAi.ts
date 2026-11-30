@@ -1,6 +1,37 @@
 /** TR translation domain: accountAi. */
 export const trAccountAi = {
   accountData: {
+    pendingRegion: "Bekleyen plan işlemi",
+    pendingTitle: "Bir plan kaydını doğrula",
+    reviewTitle: "Cihazdaki planı incele",
+    reviewHint:
+      "Hesap planın kullanılıyor. Cihazdaki eski planı karşılaştırabilir veya olduğu gibi bırakabilirsin.",
+    reviewWithoutAccountPlan: "Cihazdaki planı hesabında kullanabilir veya cihazda bırakabilirsin.",
+    startHint: "Bu cihazdaki kelimeleri silmeden hesabın için bir günlük plan oluştur.",
+    planDetails: "Planlanan gün: {{count}}",
+    unlistedWord: "Kütüphanede yok",
+    noPlan: "Henüz hesap planı yok.",
+    orphans:
+      "Kütüphanede bulunmayan {{count}} kayıt cihazdaki özgün planda korunur. Yalnız mevcut kelimelerin atamaları aktarılır.",
+    replaceAction: "Hesap planını değiştir",
+    manageDescription: "Oturumlarını ve verilerini yönet.",
+    cloudHint: "Kelimelerin ve günlük ilerlemen hesabında saklanır.",
+    sessions: "Oturum güvenliği",
+    files: "Hesap verileri",
+    deviceFiles: "Bu cihazdaki veriler",
+    signOut: "Çıkış yap",
+    signOutFailed: "Çıkış yapılamadı. Yeniden dene.",
+    noDrafts: "Bu cihazda korunmuş taslak yok.",
+    draftsFailed: "Taslaklar okunamadı.",
+    downloadDrafts: "Korunmuş cihaz taslaklarını indir",
+    importGuest: "Misafir kelimelerini hesabıma aktar",
+    imported: "Misafir kelimeleri aktarıldı. Mevcut kelimelerin ve cihazdaki kopya korundu.",
+    importFailed: "Aktarım doğrulanamadı. Cihazdaki kopya korundu.",
+    confirmDownload: "İndirmeyi onayla",
+    confirmEndSessions: "Oturumları kapat",
+    exportReady: "Hesap verileri indirmeye hazır.",
+    revoked: "Hesaptaki oturumlar kapatıldı.",
+    manageFailed: "İşlem tamamlanamadı. Yeniden dene.",
     export: "Hesap verilerimi indir",
     revoke: "Tüm cihazlardaki oturumları kapat",
     disabled: "Hesap silme şu anda kapalı.",
@@ -23,6 +54,10 @@ export const trAccountAi = {
     excluded: "Hariç tutulan kelimeler",
   },
   chat: {
+    providerUnavailable: "Yapay zekâ şu anda kullanılamıyor. Daha sonra yeniden dene.",
+    temporarilyBusy: "Yapay zekâ geçici olarak yanıt veremiyor. Daha sonra yeniden dene.",
+    requestProblem: "Bu mesaj işlenemedi. Daha kısa bir mesaj deneyebilirsin.",
+    timeoutAgain: "Yanıt yine zamanında gelmedi. Daha sonra yeniden dene.",
     hideMobileBubble: "Sohbet balonunu gizle",
     showMobileBubble: "Mobilde Atlas sohbet balonunu göster",
     launcher: "Atlas'a sor",
@@ -45,29 +80,12 @@ export const trAccountAi = {
     clearHistoryConfirm: "Bu oturumdaki tüm sohbetleri silmek istiyor musun?",
     confirmDelete: "Sil",
     cancelDelete: "Vazgeç",
-    networkError: "Gemini sunucusuna bağlanılamadı. Sunucu bağlantısını kontrol et.",
     loginRequired: "Atlas ile sohbet etmek için hesabına giriş yap.",
     signIn: "Giriş yap",
     error: "Şu an yanıt veremiyorum. Biraz sonra tekrar dene.",
-    apiUnavailable:
-      "AI sunucusuna ulaşılamıyor. Yerelde bun run dev:api çalıştır veya VITE_API_URL'i Render API adresine ayarla.",
-    notConfigured:
-      "AI sunucusu yapılandırılmamış. GEMINI_API_KEY veya GEMINI_API_KEYS ile SUPABASE_SECRET_KEY yalnızca backend ortamında olmalı.",
-    providerUnavailable:
-      "Gemini yanıt veremedi. Render'daki GEMINI_MODEL_WORD / GEMINI_MODEL_CHAT ve Gemini API ayarlarını kontrol et.",
-    providerAuth:
-      "Gemini API anahtarı veya proje izni reddedildi. Render'daki GEMINI_API_KEY / GEMINI_API_KEYS ve Google AI Studio erişimini kontrol et.",
-    modelUnavailable:
-      "Gemini modeli bulunamadı veya bu projede açık değil. Render'daki GEMINI_MODEL_WORD / GEMINI_MODEL_CHAT değerini ve model erişimini kontrol et.",
-    requestRejected:
-      "Gemini isteği kabul etmedi. Daha kısa bir soru deneyip aynı hata sürerse Render loglarını kontrol et.",
     timeout: "Gemini zamanında yanıt vermedi. Aynı soruyu yeniden deneyebilirsin.",
-    timeoutAgain:
-      "Gemini yeniden denendi ancak zamanında yanıt gelmedi. Sorun sürerse Render servis günlüklerini kontrol et.",
     rateLimited: "Gemini istek sınırına ulaşıldı. Kısa süre sonra tekrar dene.",
     rateLimitedFor: "İstek sınırına ulaşıldı. {{seconds}} saniye sonra tekrar dene.",
-    providerBusy:
-      "Gemini şu anda geçici olarak yanıt veremiyor. Sistem alternatif anahtarları denedi; kısa süre sonra aynı soruyu tekrar deneyebilirsin.",
     retrySameQuestion: "Aynı soruyu tekrar dene",
     retrying: "Yeniden deneniyor ({{count}}. deneme)…",
     footer: "Atlas yanıtları AI tarafından oluşturulur.",

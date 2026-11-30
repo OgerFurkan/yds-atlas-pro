@@ -29,13 +29,13 @@ Copy-Item backend/.env.example backend/.env
 | backend/.env        | GEMINI_API_KEY                | Yalnızca sunucuda; AI Studio'dan alınır                                      |
 | backend/.env        | GEMINI_API_KEYS               | İsteğe bağlı havuz: farklı Google projelerinden virgülle ayrılmış anahtarlar |
 | backend/.env        | GEMINI_MODEL_WORD             | Varsayılan gemini-3.5-flash-lite; kelime tamamlama ve liste üretimi          |
-| backend/.env        | GEMINI_MODEL_CHAT             | Varsayılan gemini-3.8-flash; Atlas sohbeti                                   |
+| backend/.env        | GEMINI_MODEL_CHAT             | Varsayılan gemini-3.5-flash-lite; Atlas sohbeti                              |
 | backend/.env        | APP_ORIGINS                   | Virgülle ayrılan izinli uygulama origin'leri                                 |
 | backend/.env        | HOST / PORT                   | Yerelde 127.0.0.1:3000; konteynerde HOST=0.0.0.0                             |
 
 ## Render'da Gemini'yi etkinleştirme
 
-Gemini kimlik bilgileri yalnız sunucuda `GEMINI_API_KEY` ya da virgül veya satır sonuyla ayrılmış `GEMINI_API_KEYS` değişkeninde tutulur. `GEMINI_MODEL_WORD` ve `GEMINI_MODEL_CHAT` sunucudaki model ayarlarıdır. Ayarlar'daki AI durumu ürün sahibinin geçerli AAL2 oturumuyla okunur. Yapılandırma durumu ve havuzdaki kayıtların özetleri sentetik testlerle doğrulanır.
+Gemini kimlik bilgileri yalnız sunucuda `GEMINI_API_KEY` ya da virgül veya satır sonuyla ayrılmış `GEMINI_API_KEYS` değişkeninde tutulur. `GEMINI_MODEL_WORD` ve `GEMINI_MODEL_CHAT` sunucudaki model ayarlarıdır. Ayarlar, API erişimini ve genel AI durumunu ayrı gösterir. Sağlayıcı erişimi yapılandırmadan çıkarılmaz. Teknik Gemini tanısı, Atlas Control Center'da yalnız ürün sahibinin geçerli AAL2 oturumuyla okunur.
 
 Gemini limitleri proje kapsamındadır. Sağlayıcı 429 döndürdüğünde model için bütün havuz duraklar ve `Retry-After` kullanılır. Bozuk veya yetkisiz anahtar ayrıştırılır. Geçici bağlantı, kapasite ve geçersiz yanıt hataları sınırlı tekrarlarla ve ayrı kodlarla işlenir. Süreç belleğindeki bekleme süreleri yeniden başlatıldığında sıfırlanır. [Gemini kullanım sınırları](https://ai.google.dev/gemini-api/docs/rate-limits) · [Gemini hata giderme](https://ai.google.dev/gemini-api/docs/troubleshooting).
 

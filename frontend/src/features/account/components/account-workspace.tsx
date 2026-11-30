@@ -74,76 +74,77 @@ export function AccountWorkspace({
   }, [api, loadingRequested, userId]);
   if (!ready)
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 px-5 py-12 text-center">
-        <img
-          src="/brand/atlas-mascot.png"
-          alt=""
-          className="h-44 w-44 object-contain sm:h-56 sm:w-56"
-        />
-        {!error && (
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-8 animate-spin text-atlas-orange motion-reduce:animate-none"
-          />
-        )}
-        <h1 className="text-xl font-bold text-atlas-navy">
-          {error ? "Hesabın yüklenemedi" : "Hesabın hazırlanıyor"}
-        </h1>
-        <p role="status" className="text-sm text-slate-600">
-          {error || "Kelimelerin ve ilerlemen yükleniyor…"}
-        </p>
-        {error && conflict && userId && api && (
-          <Button
-            variant="outline"
-            disabled={loadingRequested}
-            onClick={async () => {
-              if (
-                !window.confirm(
-                  "Yerel taslağın özgün kopyasını bu cihazda saklayıp buluttaki oturumu kullan? Puan eklenmez.",
-                )
-              )
-                return;
-              try {
-                const state = await api.load();
-                if (state.session?.revision !== conflict.revision)
-                  throw new Error("Bulut sürümü değişti. Yeniden dene.");
-                await withLocalWordWrite(() => adoptRemoteSession(userId, conflict.raw, state));
-                setConflict(null);
-                setLoadingRequested(true);
-              } catch (cause) {
-                setError(cause instanceof Error ? cause.message : "Taslak korundu.");
-              }
-            }}
+      <main className="grid min-h-dvh place-items-center bg-atlas-canvas px-4 py-8 text-center">
+        <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
+          <img src="/brand/atlas-mascot.png" alt="" className="size-24 object-contain" />
+          {!error && (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-8 animate-spin text-atlas-orange motion-reduce:animate-none"
+            />
+          )}
+          <h1 className="text-xl font-bold text-atlas-navy">
+            {error ? "Hesabın yüklenemedi" : "Hesabın hazırlanıyor"}
+          </h1>
+          <p
+            role={error ? "alert" : "status"}
+            className="text-sm leading-relaxed text-muted-foreground"
           >
-            Taslağı sakla ve bulut oturumunu kullan
-          </Button>
-        )}
-        {error && (
-          <div className="flex justify-center gap-2">
-            <Button
-              onClick={() => {
-                setConflict(null);
-                setError("");
-                setLoadingRequested(true);
-              }}
-            >
-              Yeniden dene
-            </Button>
+            {error || "Kelimelerin ve ilerlemen yükleniyor…"}
+          </p>
+          {error && conflict && userId && api && (
             <Button
               variant="outline"
+              disabled={loadingRequested}
               onClick={async () => {
+                if (
+                  !window.confirm(
+                    "Yerel taslağın özgün kopyasını bu cihazda saklayıp buluttaki oturumu kullan? Puan eklenmez.",
+                  )
+                )
+                  return;
                 try {
-                  const result = await supabase?.auth.signOut({ scope: "local" });
-                  if (result?.error) setError("Çıkış yapılamadı.");
-                } catch {
-                  setError("Çıkış yapılamadı.");
+                  const state = await api.load();
+                  if (state.session?.revision !== conflict.revision)
+                    throw new Error("Bulut sürümü değişti. Yeniden dene.");
+                  await withLocalWordWrite(() => adoptRemoteSession(userId, conflict.raw, state));
+                  setConflict(null);
+                  setLoadingRequested(true);
+                } catch (cause) {
+                  setError(cause instanceof Error ? cause.message : "Taslak korundu.");
                 }
               }}
             >
-              Çıkış yap
+              Taslağı sakla ve bulut oturumunu kullan
             </Button>
-          </div>
-        )}
+          )}
+          {error && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                onClick={() => {
+                  setConflict(null);
+                  setError("");
+                  setLoadingRequested(true);
+                }}
+              >
+                Yeniden dene
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const result = await supabase?.auth.signOut({ scope: "local" });
+                    if (result?.error) setError("Çıkış yapılamadı.");
+                  } catch {
+                    setError("Çıkış yapılamadı.");
+                  }
+                }}
+              >
+                Çıkış yap
+              </Button>
+            </div>
+          )}
+        </div>
       </main>
     );
   return children(api, initial);

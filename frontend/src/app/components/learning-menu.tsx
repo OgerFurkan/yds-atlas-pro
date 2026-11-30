@@ -6,7 +6,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/shared/ui/dropdown-menu";
 import { learningActivities } from "../config/learning-activities";
@@ -54,9 +53,6 @@ export function LearningMenu({
             <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 font-semibold text-atlas-navy">
                 {t("nav.dailyTask")}
-                <span className="rounded bg-blue-50 px-1.5 py-0.5 text-[10px] text-atlas-blue">
-                  {t("nav.new")}
-                </span>
               </span>
               <span className="mt-1 block text-xs leading-5 text-slate-500">
                 {t("nav.learnWords")}
@@ -64,8 +60,6 @@ export function LearningMenu({
             </span>
           </DropdownMenuItem>
         ))}
-        <DropdownMenuSeparator />
-        <p className="px-3 py-2 text-xs leading-5 text-slate-400">{t("nav.moreGames")}</p>
       </DropdownMenuContent>
     </DropdownMenu>
   );

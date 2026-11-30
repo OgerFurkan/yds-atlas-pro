@@ -1,19 +1,7 @@
-import {
-  BookMarked,
-  CircleHelp,
-  Compass,
-  Headphones,
-  Home,
-  LibraryBig,
-  LogIn,
-  Menu,
-  Settings2,
-  X,
-} from "lucide-react";
-import { useEffect, useState } from "react";
+import { BookMarked, CircleHelp, Home, LibraryBig, LogIn, Menu, Settings2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AtlasLogo } from "@/shared/brand/atlas-logo";
-import type { Notify } from "@/shared/lib/notify";
 import { Button } from "@/shared/ui/button";
 import { LearningMenu } from "./learning-menu";
 
@@ -21,24 +9,35 @@ export type AppScreen = "home" | "library" | "game" | "login" | "inspector" | "c
 interface AppHeaderProps {
   screen: AppScreen;
   onNavigate: (screen: AppScreen) => void;
-  onNotify: Notify;
   onOpenAccount: () => void;
   onOpenSettings: () => void;
   signedIn?: boolean;
+  accountInitial?: string;
   showInspector?: boolean;
 }
 export function AppHeader({
   screen,
   onNavigate,
-  onNotify,
   onOpenAccount,
   onOpenSettings,
   signedIn,
+  accountInitial,
   showInspector = false,
 }: AppHeaderProps) {
   const { t } = useTranslation();
   const [menuOpen, setMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!menuOpen) return;
+    function close(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      setMenuOpen(false);
+      menuButton.current?.focus();
+    }
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [menuOpen]);
   useEffect(() => {
     if (!helpOpen) return;
     const close = (event: KeyboardEvent) => {
@@ -87,9 +86,6 @@ export function AppHeader({
               <strong className="whitespace-nowrap font-sans text-[17px] font-bold tracking-[-0.045em] text-atlas-navy sm:text-[19px]">
                 YDS Atlas <span className="text-atlas-orange">Pro</span>
               </strong>
-              <span className="hidden rounded border border-atlas-line px-1.5 py-0.5 text-[9px] font-bold tracking-[0.12em] text-atlas-muted sm:inline-flex">
-                BETA
-              </span>
             </span>
             <small className="hidden whitespace-nowrap text-[11px] font-medium leading-tight tracking-[0.005em] text-atlas-muted min-[380px]:block">
               {t("brand.tagline")}
@@ -97,6 +93,7 @@ export function AppHeader({
           </span>
         </button>
         <Button
+          ref={menuButton}
           className="ml-auto xl:hidden"
           variant="ghost"
           size="icon"
@@ -124,22 +121,6 @@ export function AppHeader({
           <LearningMenu active={screen === "game"} onChoose={go} />
           <Button
             variant="ghost"
-            className="justify-start"
-            onClick={() => onNotify.info("Pratik oyunları yakında burada olacak.")}
-          >
-            <Headphones size={18} />
-            {t("nav.practice")}
-          </Button>
-          <Button
-            variant="ghost"
-            className="justify-start"
-            onClick={() => onNotify.info("İlerleme ekranı hazırlanıyor.")}
-          >
-            <Compass size={18} />
-            {t("nav.progress")}
-          </Button>
-          <Button
-            variant="ghost"
             aria-current={screen === "library" ? "page" : undefined}
             className={`justify-start ${screen === "library" ? "bg-blue-50 text-atlas-navy" : ""}`}
             onClick={() => go("library")}
@@ -163,7 +144,7 @@ export function AppHeader({
           </Button>
           <Button
             variant="ghost"
-            className="justify-start xl:hidden"
+            className="justify-start sm:hidden"
             onClick={() => {
               onOpenSettings();
               setMenuOpen(false);
@@ -200,7 +181,7 @@ export function AppHeader({
           >
             {signedIn ? (
               <span className="grid size-8 place-items-center rounded-full bg-blue-50 text-sm text-atlas-navy">
-                A
+                {accountInitial}
               </span>
             ) : (
               <LogIn size={18} />

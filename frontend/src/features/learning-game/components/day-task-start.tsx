@@ -8,6 +8,7 @@ export function DayTaskStart({
   saved,
   discarding,
   wordCount,
+  modeSwitch,
   onResume,
   requestDiscard,
   onStart,
@@ -18,6 +19,7 @@ export function DayTaskStart({
   saved: GameSession | null;
   discarding: boolean;
   wordCount: number;
+  modeSwitch?: ReactNode;
   onResume: () => void;
   requestDiscard: () => void;
   onStart: () => void;
@@ -26,10 +28,15 @@ export function DayTaskStart({
 }) {
   const { t } = useTranslation();
   return (
-    <section className="mx-auto max-w-4xl space-y-3 rounded-xl border border-border bg-card p-5">
-      <h1 className="text-xl font-semibold text-foreground">
+    <section className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-border bg-card p-5 sm:p-7">
+      <h1 className="font-display text-2xl font-semibold text-foreground">
         {t("library.daily.manage.dayGameTitle", { day: day })}
       </h1>
+      {!!wordCount && (
+        <p className="text-sm text-muted-foreground">
+          {t("setup.wordsInTask", { count: wordCount })}
+        </p>
+      )}
       {saved && !saved.saved && (
         <>
           <p className="text-sm text-muted-foreground">{t("taskIntro.chooseSavedTask")}</p>
@@ -46,7 +53,10 @@ export function DayTaskStart({
         </>
       )}
       {(!saved || saved.saved) && wordCount > 0 && (
-        <Button onClick={onStart}>{t("library.daily.manage.study")}</Button>
+        <div className="space-y-4">
+          {modeSwitch}
+          <Button onClick={onStart}>{t("library.daily.manage.study")}</Button>
+        </div>
       )}
       {!wordCount && (
         <p role="status" className="text-sm text-muted-foreground">

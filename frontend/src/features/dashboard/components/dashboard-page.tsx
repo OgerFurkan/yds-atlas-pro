@@ -45,18 +45,20 @@ function MetricCard({ label, value, hint, tone, icon, onClick }: MetricCardProps
   };
   return (
     <button
-      className="grid min-h-[126px] min-w-0 grid-cols-[36px_1fr] grid-rows-[30px_auto_auto] gap-x-3 rounded-lg border border-slate-200 bg-white p-4 text-left transition hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-md"
+      className="grid min-h-[126px] min-w-0 grid-cols-[32px_1fr] grid-rows-[auto_auto_1fr] items-start gap-x-2 rounded-xl border border-border bg-card p-3 text-left transition-colors hover:bg-muted/60 sm:grid-cols-[36px_1fr] sm:gap-x-3 sm:p-4"
       type="button"
       onClick={onClick}
     >
-      <span className={`row-span-2 grid size-9 place-items-center rounded-lg ${tones[tone]}`}>
+      <span
+        className={`row-span-2 grid size-8 place-items-center rounded-lg sm:size-9 ${tones[tone]}`}
+      >
         {icon}
       </span>
-      <span className="self-center text-xs font-medium text-slate-600">{label}</span>
-      <strong className="col-start-2 mt-2 text-[26px] leading-none font-semibold text-atlas-ink">
+      <span className="text-xs font-semibold leading-snug text-foreground">{label}</span>
+      <strong className="col-start-2 mt-2 text-2xl leading-none font-semibold tabular-nums text-atlas-ink">
         {value}
       </strong>
-      <small className="col-start-2 mt-1 text-[10px] text-slate-400">{hint}</small>
+      <small className="col-start-2 mt-1 text-xs leading-tight text-muted-foreground">{hint}</small>
     </button>
   );
 }
@@ -115,6 +117,7 @@ export function DashboardPage({
     const goal = stepDailyGoal(dailyGoal, step);
     if (goal === dailyGoal) return;
     const request = ++goalRequest.current;
+    setNow(new Date());
     setDailyGoalState(goal);
     const saved = await onGoalChange(goal, dailyGoal);
     if (request === goalRequest.current && !saved) setDailyGoalState(loadGoal());

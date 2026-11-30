@@ -152,7 +152,7 @@ export function WordLibraryPage({
     onNotify,
     onInitialCreateHandled,
   });
-  if (cloudPlanEnabled && cloud.pending && !loading && !loadError && !cloud.loading)
+  if (cloudPlanEnabled && cloud.pending && !cloud.busy && !loading && !loadError && !cloud.loading)
     return (
       <PendingPlanCommand
         cloud={cloud}
@@ -186,19 +186,17 @@ export function WordLibraryPage({
         className="mb-5 flex items-end justify-between gap-6 max-sm:flex-col max-sm:items-stretch"
       >
         <div>
-          <p className="text-xs text-slate-400">
-            Atlas <span className="px-1.5">/</span>
-            <strong className="font-semibold text-atlas-blue">{t("library.breadcrumb")}</strong>
-          </p>
-          <h1 className="mt-2 mb-1 text-[clamp(24px,2.4vw,34px)] leading-tight font-semibold text-atlas-ink">
+          <h1 className="mb-1 text-[clamp(24px,2.4vw,34px)] font-semibold leading-tight text-foreground">
             {t("library.title")}
           </h1>
           <p className="text-sm text-atlas-muted">{t("library.subtitle")}</p>
         </div>
-        <div className="flex gap-2 max-sm:grid max-sm:grid-cols-[.9fr_1.1fr]">
-          <Button variant="secondary" type="button" onClick={openGeneralBulk}>
-            <ListFilter size={16} /> {t("library.bulkAdd")}
-          </Button>
+        <div className="flex flex-wrap gap-2 max-sm:[&>button]:flex-1">
+          {activeView === "words" && (
+            <Button variant="secondary" type="button" onClick={openGeneralBulk}>
+              <ListFilter size={16} /> {t("library.bulkAdd")}
+            </Button>
+          )}
           <Button type="button" onClick={openCreate}>
             <CirclePlus size={17} /> {t("library.add")}
           </Button>
@@ -222,8 +220,10 @@ export function WordLibraryPage({
         />
       </div>
 
-      {cloudPlanEnabled && cloud.choice && (
-        <LibraryPlanReconciliation cloud={cloud} words={words} />
+      {activeView === "plan" && cloudPlanEnabled && cloud.choice && (
+        <div className="mt-3 flex justify-end">
+          <LibraryPlanReconciliation cloud={cloud} words={words} />
+        </div>
       )}
       {activeView === "plan" ? (
         <DailyPlanView

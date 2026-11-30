@@ -16,16 +16,24 @@ export function LibraryStatus({
   const { t } = useTranslation();
   if (loading)
     return (
-      <div className="flex min-h-56 flex-col items-center justify-center gap-3 text-xs text-slate-500">
-        <span className="size-5 animate-spin rounded-full border-2 border-slate-200 border-t-atlas-blue" />
+      <div
+        role="status"
+        className="flex min-h-56 flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground"
+      >
+        <span
+          aria-hidden="true"
+          className="size-5 animate-spin rounded-full border-2 border-border border-t-atlas-blue motion-reduce:animate-none"
+        />
         {t("library.loading")}
       </div>
     );
   if (loadError)
     return (
-      <div className="flex min-h-56 flex-col items-center justify-center gap-2 px-4 text-center">
-        <strong className="text-sm text-red-800">{t("library.connectionError")}</strong>
-        <span className="text-xs text-slate-500">{loadError}</span>
+      <div className="mx-auto flex min-h-56 max-w-xl flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card p-6 text-center">
+        <div role="alert" className="space-y-1">
+          <h1 className="text-xl font-semibold">{t("library.connectionError")}</h1>
+          <p className="break-words text-sm text-muted-foreground">{loadError}</p>
+        </div>
         <Button variant="link" type="button" onClick={onReload}>
           {t("library.retry")}
         </Button>
@@ -48,12 +56,12 @@ export function LibraryStatus({
 export function LibraryNoResults({ onReset }: { onReset: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-56 flex-col items-center justify-center gap-2 px-4 text-center">
-      <span className="grid size-10 place-items-center rounded-full bg-slate-100 text-slate-500">
+    <div className="flex min-h-56 flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card px-4 text-center">
+      <span className="grid size-10 place-items-center rounded-full bg-muted text-muted-foreground">
         <Search size={20} />
       </span>
-      <strong className="text-sm text-slate-800">{t("library.noMatch")}</strong>
-      <span className="text-xs text-slate-500">{t("library.resetHint")}</span>
+      <strong className="text-sm text-foreground">{t("library.noMatch")}</strong>
+      <span className="text-sm text-muted-foreground">{t("library.resetHint")}</span>
       <Button variant="link" type="button" onClick={onReset}>
         {t("library.clearFilters")}
       </Button>
@@ -64,21 +72,18 @@ export function LibraryNoResults({ onReset }: { onReset: () => void }) {
 export function LibraryEmpty({ onAdd, onBulk }: { onAdd: () => void; onBulk: () => void }) {
   const { t } = useTranslation();
   return (
-    <div className="flex min-h-[350px] flex-col items-center justify-center px-5 py-9 text-center">
-      <div className="mb-4 grid size-24 place-items-center rounded-full bg-orange-50">
+    <div className="flex min-h-72 flex-col items-center justify-center rounded-2xl border border-border bg-card px-5 py-8 text-center">
+      <div className="mb-4 grid size-16 place-items-center rounded-2xl bg-atlas-orange-pale">
         <img
-          className="size-20 object-contain"
+          className="size-14 object-contain"
           src="/brand/atlas-mascot.png"
           alt={t("library.mascot")}
         />
       </div>
-      <p className="text-xs font-bold tracking-[1px] text-orange-900/70">
-        {t("library.firstPage")}
-      </p>
       <h2 className="mt-2 font-display text-2xl font-medium text-atlas-navy">
         {t("library.ready")}
       </h2>
-      <p className="mt-1 max-w-[370px] text-xs leading-5 text-slate-500">
+      <p className="mt-1 max-w-[370px] text-sm leading-6 text-muted-foreground">
         {t("library.emptyHint")}
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-center gap-3">

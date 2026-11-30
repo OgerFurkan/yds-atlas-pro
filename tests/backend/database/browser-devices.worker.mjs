@@ -40,15 +40,16 @@ async function verify() {
     const first = pages[0],
       second = pages[1];
     await first.goto(origin + "#library");
-    const put = first.waitForResponse(
-      (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "PUT",
-    );
-    await first
-      .getByRole("button", {
-        name: /Hesap planını başlat|Planı başlat|Plan oluştur|Yeni plan|planı oluştur/i,
-      })
-      .click({ timeout: 8000 });
-    const response = await put;
+    await first.getByRole("tab", { name: "Günlük Plan" }).click();
+    const label = "Hesap planını başlat";
+    await first.getByRole("button", { name: label, exact: true }).click();
+    const creation = first.getByRole("dialog", { name: label });
+    const [response] = await Promise.all([
+      first.waitForResponse(
+        (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "PUT",
+      ),
+      creation.getByRole("button", { name: label, exact: true }).click(),
+    ]);
     assert.equal(response.status(), 200);
     const saved = await response.json();
     assert.equal(saved.owner, owner);

@@ -14,16 +14,19 @@ export function OnlineAssessmentEntry({
 }) {
   if (online.error)
     return (
-      <section role="alert">
-        {online.error}{" "}
-        <Button disabled={online.busy} onClick={() => void online.retry()}>
-          Yeniden doğrula
-        </Button>
-        {
+      <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7">
+        <h1 className="text-xl font-semibold">Çevrimiçi görev açılamadı</h1>
+        <p role="alert" className="text-sm leading-relaxed text-muted-foreground">
+          {online.error}
+        </p>
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={online.busy} onClick={() => void online.retry()}>
+            Yeniden doğrula
+          </Button>
           <Button variant="outline" onClick={() => online.setPractice(true)}>
             Puansız pratik
           </Button>
-        }
+        </div>
       </section>
     );
   if (online.view)
@@ -44,6 +47,14 @@ export function OnlineAssessmentEntry({
         }}
       />
     );
-  if (online.busy) return <p role="status">Çevrimiçi değerlendirme yükleniyor…</p>;
+  if (online.busy)
+    return (
+      <p
+        role="status"
+        className="mx-auto max-w-xl rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground"
+      >
+        Çevrimiçi görev yükleniyor…
+      </p>
+    );
   return null;
 }

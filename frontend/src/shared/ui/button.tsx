@@ -3,11 +3,11 @@ import type * as React from "react";
 import { cn } from "@/shared/lib/utils";
 
 const buttonVariants = cva(
-  "group inline-flex cursor-pointer shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[color,background-color,transform,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#2876a6]/30 disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0 [&_svg]:transition-transform hover:[&_svg]:scale-110 motion-reduce:transition-none",
+  "group inline-flex cursor-pointer shrink-0 items-center justify-center gap-2 whitespace-nowrap font-semibold transition-[color,background-color,transform,box-shadow] duration-150 active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 [&_svg]:shrink-0 motion-reduce:transition-none",
   {
     variants: {
       variant: {
-        default: "bg-[#f27637] text-white hover:bg-[#d65b24]",
+        default: "bg-[#a53e18] text-white hover:bg-[#883414]",
         secondary: "border border-border bg-card text-card-foreground hover:bg-muted",
         outline: "border border-border bg-transparent text-foreground hover:bg-muted",
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -25,7 +25,7 @@ const buttonVariants = cva(
 );
 
 export interface ButtonProps
-  extends React.ButtonHTMLAttributes<HTMLButtonElement>,
+  extends React.ComponentProps<"button">,
     VariantProps<typeof buttonVariants> {}
 
 export function Button({ className, variant, size, type = "button", ...props }: ButtonProps) {

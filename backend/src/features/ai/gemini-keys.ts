@@ -126,6 +126,19 @@ export function geminiPoolStatus(keys: string[], model: string): GeminiPoolStatu
   return { readyKeys: 0, waitSeconds: geminiKeyWait(keys, model).seconds };
 }
 
+// This snapshot observes runtime state only. It never calls Gemini or confirms model access.
+export function geminiAvailability(config: ServerConfig) {
+  if (!config.SUPABASE_SECRET_KEY || !config.GEMINI_KEYS.length) return "not-configured";
+  const { GEMINI_KEYS: keys, GEMINI_MODEL_WORD: word, GEMINI_MODEL_CHAT: chat } = config;
+  const pause = quotaPauses.get(JSON.stringify(keys));
+  if (
+    (pause && pause.until > Date.now()) ||
+    (geminiPoolStatus(keys, word).readyKeys === 0 && geminiPoolStatus(keys, chat).readyKeys === 0)
+  )
+    return "temporarily-unavailable";
+  return "unverified";
+}
+
 export function geminiKeyWait(keys: string[], model: string) {
   const now = Date.now();
   const active = keys

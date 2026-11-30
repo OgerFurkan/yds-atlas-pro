@@ -1,7 +1,7 @@
 /** EN translation domain: core. */
 export const enCore = {
   brand: { tagline: "Seni Çok Seviyorum Sıla'm" },
-  common: { close: "Close dialog", notifications: "App notifications" },
+  common: { cancel: "Cancel", close: "Close dialog", notifications: "App notifications" },
   notifications: { close: "Dismiss notification" },
   nav: {
     home: "Home",
@@ -69,5 +69,20 @@ export const enCore = {
       recheck: "Check again",
     },
   },
-  status: { ready: "All systems ready" },
+  status: {
+    heading: "Service status",
+    connection: "App connection",
+    checking: "Checking?",
+    connected: "API is responding",
+    offline: "API is unreachable",
+    ai: "AI",
+    recheck: "Refresh",
+    aiState: {
+      checking: "Checking status?",
+      offline: "Status could not be checked.",
+      "not-configured": "Unavailable in this environment.",
+      "temporarily-unavailable": "Temporarily unavailable.",
+      unverified: "Configured. Provider connectivity has not been verified.",
+    },
+  },
 } as const;

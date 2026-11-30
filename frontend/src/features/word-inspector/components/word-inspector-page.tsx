@@ -117,7 +117,7 @@ export function WordInspectorPage({ userId, onAddToLibrary }: WordInspectorPageP
 
   return (
     <section aria-labelledby="inspector-title" className="mx-auto max-w-6xl space-y-6 pb-12">
-      <div className="rounded-3xl border border-atlas-line bg-white px-5 py-7 shadow-sm sm:px-8 sm:py-9">
+      <div className="rounded-2xl border border-border bg-card px-5 py-6 sm:px-8 sm:py-7">
         <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-atlas-blue">
           <ShieldCheck size={16} aria-hidden="true" /> Atlas Lexicon{" "}
           <span className="text-slate-400">/</span> Word Inspector
@@ -129,9 +129,8 @@ export function WordInspectorPage({ userId, onAddToLibrary }: WordInspectorPageP
           Kelimeyi derinlemesine incele
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-7 text-slate-600">
-          Ortak kelime havuzundaki doğrulanmış anlamları ve seviyelendirilmiş örnekleri gör.
-          İnceleme AI başlatmaz ve AI kotanı kullanmaz. Havuzda olmayan bir kayıt için içerik
-          uydurulmaz.
+          Ortak kelime havuzunda onaylı Türkçe anlamları ve seviyeye göre örnekleri ara. İnceleme
+          yapay zekâ kotanı kullanmaz.
         </p>
         <search>
           <form onSubmit={submit} className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-end">

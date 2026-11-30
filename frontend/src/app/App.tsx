@@ -162,6 +162,7 @@ function AppWorkspace({
           onOpenAccount={() => (auth.user ? setAccountOpen(true) : onLogin())}
           onOpenSettings={() => setSettingsOpen(true)}
           signedIn={!!auth.user}
+          accountInitial={auth.user?.email?.[0]?.toUpperCase() || "A"}
           showInspector={
             !!auth.user && INSPECTOR_UI_ENABLED && screen !== "game" && !inspectorBlocked
           }
@@ -171,7 +172,6 @@ function AppWorkspace({
             setGamePreset(null);
             navigate(nextScreen);
           }}
-          onNotify={notify}
         />
         <main className="mx-auto w-full max-w-360 flex-1 px-4 py-7 sm:px-6 sm:py-9 lg:px-8">
           {auth.error && (

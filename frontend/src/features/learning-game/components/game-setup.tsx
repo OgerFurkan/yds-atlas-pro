@@ -1,5 +1,5 @@
 ﻿import type { WordEntry, WordInput } from "@yds-atlas/shared";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   aiSuggestionToWordInput,
@@ -29,6 +29,8 @@ import { SetupTaskSettings } from "./setup-task-settings";
 export function GameSetup({
   words,
   saved,
+  modeSwitch,
+  pauseMessage,
   listWords,
   onStart,
   onResume,
@@ -40,6 +42,8 @@ export function GameSetup({
 }: {
   words: WordEntry[];
   saved: GameSession | null;
+  modeSwitch?: ReactNode;
+  pauseMessage: "setup.localPauseNotice" | "setup.accountPauseNotice";
   listWords: () => WordEntry[];
   onStart: (words: WordEntry[], batch: 5 | 10) => void | Promise<void>;
   onResume: () => void;
@@ -146,7 +150,7 @@ export function GameSetup({
   }
 
   async function start(short = false) {
-    if (discarding) return;
+    if (discarding || (saved && !saved.saved)) return;
     if (guide !== null) return;
     setBusy(true);
     setProgress(null);
@@ -167,7 +171,7 @@ export function GameSetup({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       <SetupIntro
         saved={saved}
         guideActive={guide !== null}
@@ -177,13 +181,14 @@ export function GameSetup({
         discarding={discarding}
         starting={busy}
         onDiscard={onDiscard}
+        modeSwitch={modeSwitch}
       />
       <div
         id="task-setup-panels"
-        className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"
+        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.48fr)]"
       >
         <Card id="task-configuration" className="min-w-0">
-          <CardContent className="flex h-full flex-col gap-6 p-5 sm:p-7">
+          <CardContent className="flex flex-col gap-5 p-4 sm:p-6">
             <SetupSourcePicker
               source={source}
               onSourceChange={changeSource}
@@ -223,6 +228,7 @@ export function GameSetup({
           busy={busy || discarding}
           progress={progress}
           saved={saved}
+          pauseMessage={pauseMessage}
           onStart={(short) => void start(short)}
         />
       </div>

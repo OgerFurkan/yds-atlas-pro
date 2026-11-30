@@ -75,32 +75,38 @@ export function LocalGamePlay({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <Button id="game-exit" variant="ghost" onClick={onBack}>
-            <ArrowLeft size={17} /> Ana sayfa
-          </Button>
-          <span className="text-sm font-semibold text-atlas-navy">
-            {session.day
-              ? t("library.daily.manage.dayGameTitle", { day: session.day })
-              : t("taskIntro.title")}
-          </span>
-          <Button
-            variant="outline"
-            onClick={() => {
-              leaveSession();
-              if (syncError) onNotify.info("Ara verildi. Bulut kaydı yeniden denenmeli.");
-              else onNotify.info("Ara verildi. Hazır olduğunda devam edebilirsin.");
-            }}
-          >
-            <Pause size={17} /> Ara ver
-          </Button>
-          <Button
-            variant="ghost"
-            onClick={requestDiscard}
-            disabled={!saved || saved.phase === "complete"}
-          >
-            {t("taskIntro.discard")}
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <Button id="game-exit" size="sm" variant="ghost" onClick={onBack}>
+              <ArrowLeft size={16} /> {t("nav.home")}
+            </Button>
+            <span className="text-sm font-semibold text-foreground">
+              {session.day
+                ? t("library.daily.manage.dayGameTitle", { day: session.day })
+                : t("taskIntro.title")}
+            </span>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                leaveSession();
+                if (syncError) onNotify.info("Ara verildi. Bulut kaydı yeniden denenmeli.");
+                else onNotify.info("Ara verildi. Hazır olduğunda devam edebilirsin.");
+              }}
+            >
+              <Pause size={16} /> Ara ver
+            </Button>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={requestDiscard}
+              disabled={!saved || saved.phase === "complete"}
+            >
+              {t("taskIntro.discard")}
+            </Button>
+          </div>
         </div>
       )}
       {syncError && !session.tutorial && (

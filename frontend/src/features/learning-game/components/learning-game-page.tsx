@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { useTranslation } from "react-i18next";
 import { isDayStudyReady } from "@/features/word-library/model/daily-groups";
 import { Button } from "@/shared/ui/button";
 import { useLearningSession } from "../hooks/use-learning-session";
@@ -28,8 +29,30 @@ export function LearningGamePage({
   onPersistSession,
   onCompleteSession,
 }: LearningGamePageProps) {
+  const { t } = useTranslation();
   const online = useOnlineAssessment(onlineOwner);
   const wantsOnline = !!onlineOwner && !online.practice;
+  const modeSwitch = onlineOwner && (
+    <fieldset className="min-w-0">
+      <legend className="mb-2 text-sm font-semibold">{t("setup.mode")}</legend>
+      <div className="grid max-w-xl grid-cols-2 gap-2">
+        {([false, true] as const).map((practice) => (
+          <Button
+            key={String(practice)}
+            variant={online.practice === practice ? "default" : "outline"}
+            className="min-w-0 whitespace-normal px-2 text-center"
+            aria-pressed={online.practice === practice}
+            onClick={() => online.setPractice(practice)}
+          >
+            {t(practice ? "setup.practice" : "setup.ranked")}
+          </Button>
+        ))}
+      </div>
+      <p className="mt-2 text-sm text-muted-foreground">
+        {t(online.practice ? "setup.practiceHint" : "setup.rankedHint")}
+      </p>
+    </fieldset>
+  );
   const presetWords = useMemo(() => {
     if (!preset) return [];
     const ids = new Set(preset.wordIds);
@@ -95,13 +118,14 @@ export function LearningGamePage({
         saved={saved}
         discarding={discarding}
         wordCount={presetWords.length}
+        modeSwitch={modeSwitch}
         onResume={() => setSession(saved)}
         requestDiscard={requestDiscard}
         onStart={() =>
           wantsOnline
             ? void online.start(presetWords, 5, preset.day)
             : void commit({
-                ...createTask(presetWords, 5, !!onPersistSession),
+                ...createTask(presetWords, 5, !!onPersistSession && !online.practice),
                 day: preset.day,
                 localPractice: online.practice ? true : undefined,
               })
@@ -113,14 +137,15 @@ export function LearningGamePage({
   if (!session)
     return (
       <>
-        {onlineOwner && (
-          <Button variant="outline" onClick={() => online.setPractice(!online.practice)}>
-            {online.practice ? "Çevrimiçi puanlı değerlendirme" : "Puansız pratik"}
-          </Button>
-        )}
         <GameSetup
           words={words}
           saved={saved}
+          modeSwitch={modeSwitch}
+          pauseMessage={
+            online.practice || !onPersistSession
+              ? "setup.localPauseNotice"
+              : "setup.accountPauseNotice"
+          }
           listWords={listWords}
           onStart={(chosen, batch) =>
             wantsOnline

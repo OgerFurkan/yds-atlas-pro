@@ -2,6 +2,7 @@ import type { editorialCommand } from "@yds-atlas/shared";
 import { useRef, useState } from "react";
 import type { z } from "zod";
 import { setStorageScope } from "@/shared/lib/storage-scope";
+import { GeminiStatusCard } from "@/shared/ui/gemini-status-card";
 import { controlApi } from "../api/control-api";
 import { useControlAccess } from "../hooks/use-control-access";
 import { useEditorialDraft } from "../hooks/use-editorial-draft";
@@ -70,6 +71,7 @@ export default function ControlCenter({ owner }: { owner: string }) {
       {access === "mfa" && <ControlMfa busy={busy} run={run} onVerified={verifyAgain} />}
       {access === "ready" && (
         <fieldset disabled={busy} className="min-w-0 space-y-5">
+          <GeminiStatusCard />
           <ControlLexicon
             query={query}
             setQuery={setQuery}

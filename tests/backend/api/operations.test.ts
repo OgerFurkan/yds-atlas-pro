@@ -3,6 +3,10 @@ import { generateKeyPairSync, sign } from "node:crypto";
 import { createApp } from "../../../backend/src/app";
 import { readConfig } from "../../../backend/src/config/env";
 import {
+  pauseProviderQuota,
+  resetGeminiKeyPool,
+} from "../../../backend/src/features/ai/gemini-keys";
+import {
   recoveryStatusPayload,
   verifyRecoveryStatus,
 } from "../../../backend/src/features/operations/recovery-status";
@@ -12,6 +16,27 @@ const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 const config = readConfig({ ATLAS_CONTROL_OWNER_ID: owner, GEMINI_API_KEY: "synthetic-never-log" });
 const request = (path: string) => new Request(`http://127.0.0.1/api/${path}`);
+
+test("public AI status stays coarse and never treats configuration as provider acceptance", async () => {
+  const configured = { ...config, SUPABASE_SECRET_KEY: "synthetic-quota-key" };
+  const read = async (value: typeof config) => (await createApp(value)(request("health"))).json();
+  expect(await read(config)).toMatchObject({ status: "ok", aiAvailability: "not-configured" });
+  expect(await read(configured)).toMatchObject({
+    aiConfigured: true,
+    aiAvailability: "unverified",
+  });
+  try {
+    pauseProviderQuota(config.GEMINI_KEYS, config.GEMINI_MODEL_WORD, 45, ["daily"]);
+    const result = await read(configured);
+    expect(result).toMatchObject({ aiAvailability: "temporarily-unavailable" });
+    expect(Object.keys(result).sort()).toEqual(
+      ["aiAvailability", "aiConfigured", "databaseConfigured", "status", "tooltip"].sort(),
+    );
+    expect(JSON.stringify(result)).not.toMatch(/synthetic|daily|gemini|retryAt/i);
+  } finally {
+    resetGeminiKeyPool();
+  }
+});
 
 test("readiness coalesces dependency checks and liveness survives their failure", async () => {
   let calls = 0;

@@ -1,6 +1,37 @@
 /** EN translation domain: accountAi. */
 export const enAccountAi = {
   accountData: {
+    pendingRegion: "Pending plan change",
+    reviewWithoutAccountPlan: "Use this device plan with your account or keep it here.",
+    pendingTitle: "Verify a plan change",
+    reviewTitle: "Review the device plan",
+    reviewHint:
+      "Your account plan is in use. Compare the older device plan here or leave it as it is.",
+    startHint: "Create a daily plan for your account without deleting words on this device.",
+    planDetails: "Planned days: {{count}}",
+    unlistedWord: "Not in your library",
+    noPlan: "No account plan yet.",
+    orphans:
+      "{{count}} missing records will stay in the original device plan. Only words in your library can be assigned.",
+    replaceAction: "Replace account plan",
+    manageDescription: "Manage your sessions and data.",
+    cloudHint: "Your words and daily progress stay with your account.",
+    sessions: "Session security",
+    files: "Account data",
+    deviceFiles: "Data on this device",
+    signOut: "Sign out",
+    signOutFailed: "Could not sign out. Try again.",
+    noDrafts: "No preserved drafts on this device.",
+    draftsFailed: "Drafts could not be read.",
+    downloadDrafts: "Download preserved device drafts",
+    importGuest: "Import guest words to my account",
+    imported: "Guest words were imported. Existing words and the local copy were preserved.",
+    importFailed: "The import could not be verified. The local copy is preserved.",
+    confirmDownload: "Confirm download",
+    confirmEndSessions: "End sessions",
+    exportReady: "Your account data is ready to download.",
+    revoked: "Your account sessions have ended.",
+    manageFailed: "The action could not be completed. Try again.",
     export: "Download my account data",
     revoke: "Sign out on all devices",
     disabled: "Account deletion is currently unavailable.",
@@ -23,6 +54,9 @@ export const enAccountAi = {
     excluded: "Excluded words",
   },
   chat: {
+    providerUnavailable: "AI is currently unavailable. Try again later.",
+    temporarilyBusy: "AI is temporarily unavailable. Try again later.",
+    requestProblem: "This message could not be processed. Try a shorter message.",
     hideMobileBubble: "Hide chat bubble",
     showMobileBubble: "Show the Atlas chat bubble on mobile",
     launcher: "Ask Atlas",
@@ -49,28 +83,13 @@ export const enAccountAi = {
     clearHistoryConfirm: "Delete every conversation in this session?",
     confirmDelete: "Delete",
     cancelDelete: "Cancel",
-    networkError: "Could not connect to Gemini. Check the server connection.",
     loginRequired: "Sign in to chat with Atlas.",
     signIn: "Sign in",
     error: "I can't answer right now. Please try again shortly.",
-    apiUnavailable:
-      "The AI server can't be reached. Run bun run dev:api locally or set VITE_API_URL to your Render API URL.",
-    notConfigured:
-      "The AI server isn't configured. Set GEMINI_API_KEY or GEMINI_API_KEYS and SUPABASE_SECRET_KEY only in the backend environment.",
-    providerUnavailable:
-      "Gemini couldn't respond. Check GEMINI_MODEL_WORD / GEMINI_MODEL_CHAT and the Gemini API settings in Render.",
-    providerAuth:
-      "Gemini rejected the API key or project access. Check GEMINI_API_KEY / GEMINI_API_KEYS in Render and Google AI Studio permissions.",
-    modelUnavailable:
-      "The Gemini model was not found or is not enabled for this project. Check GEMINI_MODEL_WORD / GEMINI_MODEL_CHAT in Render and model access.",
-    requestRejected:
-      "Gemini rejected the request. Try a shorter prompt; if it persists, check the Render logs.",
     timeout: "Gemini did not respond in time. You can retry the same question.",
-    timeoutAgain: "Gemini timed out again. If it persists, inspect the Render service logs.",
+    timeoutAgain: "The response timed out again. Try again later.",
     rateLimited: "Gemini's request limit was reached. Please retry shortly.",
     rateLimitedFor: "Request limit reached. Retry in {{seconds}} seconds.",
-    providerBusy:
-      "Gemini is temporarily unavailable. Other configured keys were attempted; retry your question shortly.",
     retrySameQuestion: "Retry the same question",
     retrying: "Retrying (attempt {{count}})…",
     footer: "Atlas answers are AI-generated.",

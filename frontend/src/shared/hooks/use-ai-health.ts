@@ -65,6 +65,7 @@ export function wordAiAvailability({ phase, health, wordIssue }: Snapshot) {
   )
     return "not-configured";
   if (health.ai?.word.readyKeys === 0) return "cooldown";
+  if (health.aiAvailability === "temporarily-unavailable") return "offline";
   return "available";
 }
 

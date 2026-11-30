@@ -1,6 +1,19 @@
 /** TR translation domain: learning. */
 export const trLearning = {
   setup: {
+    mode: "Çalışma biçimi",
+    practice: "Puansız pratik",
+    ranked: "Puanlı görev",
+    practiceHint: "Puan, günlük ilerleme ve hedef kaydı değişmez.",
+    rankedHint: "Puan ve ilerleme, çevrimiçi görevi tamamladığında hesabına işlenir.",
+    wordsInTask: "Bu görevde {{count}} kelime var.",
+    taskTarget: "Görev hedefi",
+    wordsSelected: "Bu görevde seçilen",
+    batchLabel: "Gruplar",
+    savedBlocksStart: "Yeni göreve geçmeden önce yarım kalan görevini sürdür veya iptal et.",
+    localPauseNotice: "Ara verdiğinde görevin bu tarayıcıda kalır.",
+    accountPauseNotice: "Görev ilerlemen hesabında saklanır.",
+    stageDetails: "Görev nasıl ilerler?",
     sourceHeading: "Kelimelerini nereden seçmek istersin?",
     starter: "Hazır liste",
     library: "Kütüphanem",

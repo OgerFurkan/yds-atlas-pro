@@ -171,7 +171,7 @@ test("appearance and language preferences persist and library cards stay distinc
   await page.getByRole("button", { name: "Ayarlar" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "Görünüm ve dil" })).toBeVisible();
-  const title = await dialog.getByRole("heading").boundingBox();
+  const title = await dialog.getByRole("heading", { name: "Görünüm ve dil" }).boundingBox();
   const close = await dialog.getByRole("button", { name: "Pencereyi kapat" }).boundingBox();
   expect(title!.x + title!.width).toBeLessThan(close!.x);
 
@@ -379,9 +379,12 @@ test("Atlas chat opens as a branded assistant and asks guests to sign in before 
 
 test("notifications include Atlas branding and an explicit dismiss button", async ({ page }) => {
   await page.goto("/");
-  if (test.info().project.name === "mobile")
-    await page.getByRole("button", { name: "Menüyü aç" }).click();
-  await page.getByRole("button", { name: "Pratik", exact: true }).click();
+  await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
+  const form = page.getByRole("dialog", { name: "Yeni kelime ekle" });
+  const word = form.getByRole("textbox", { name: /İngilizce kelime/ });
+  await word.fill("evidence");
+  await word.press("Tab");
+  await form.getByRole("button", { name: "Kütüphaneye ekle" }).click();
   const toast = page.locator(".Toastify__toast.atlas-toast");
   await expect(toast).toBeVisible();
   await page.screenshot({

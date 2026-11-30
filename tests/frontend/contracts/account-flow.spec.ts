@@ -352,7 +352,11 @@ test("chat keeps a mounted account's messages local if the browser session chang
     authSession(bob, "bob@example.com"),
   );
   await chat.getByRole("button", { name: "Indicate ne demek?", exact: true }).click();
-  await expect(chat.getByText("Oturum değişti. İşlemi yeniden başlat.")).toBeVisible();
+  await expect(
+    chat.getByRole("alert").getByText("Şu an yanıt veremiyorum. Biraz sonra tekrar dene.", {
+      exact: true,
+    }),
+  ).toBeVisible();
   expect(cloud.requests.filter((request) => request.path === "/api/ai/chat")).toHaveLength(0);
 });
 test("chat menu cancels pending requests and restores the previous conversation", async ({
@@ -549,7 +553,7 @@ test("failed account reload preserves the cached goal and draft until retry succ
   });
   const requestStart = cloud.requests.length;
   await page.reload();
-  await expect(page.getByRole("status")).toHaveText("Günlük hedef yüklenemedi. Yeniden dene.");
+  await expect(page.getByRole("alert")).toHaveText("Günlük hedef yüklenemedi. Yeniden dene.");
   expect(await stored()).toEqual(["50", rawDraft]);
 
   unavailable = false;
@@ -626,9 +630,7 @@ for (const terminal of ["completed", "discarded"] as const) {
     };
     const raw = JSON.stringify(draft, null, 2);
     await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: keys.draft, raw });
-    const conflict = page
-      .getByRole("status")
-      .filter({ hasText: "yerel taslak bu cihazda korundu" });
+    const conflict = page.getByRole("alert").filter({ hasText: "yerel taslak bu cihazda korundu" });
     await page.reload();
     await expect(conflict).toBeVisible();
     await page.getByRole("button", { name: "Yeniden dene" }).click();
@@ -732,12 +734,17 @@ test("retrying a partial guest transfer preserves the source and skips accepted 
     });
   });
   await page.getByRole("button", { name: "Hesabım", exact: true }).click();
-  const button = page.getByRole("button", { name: /misafir kelimelerini hesabıma aktar/ });
+  const button = page.getByRole("button", {
+    name: "Misafir kelimelerini hesabıma aktar",
+    exact: true,
+  });
   await button.click();
   await expect(page.getByText("Sentetik kesinti")).toBeVisible();
   expect(accepted.size).toBe(500);
   await button.click();
-  await expect(page.getByText(/Cihazdaki kelimeler aktarıldı/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText(
+    "Misafir kelimeleri aktarıldı. Mevcut kelimelerin ve cihazdaki kopya korundu.",
+  );
   expect(sizes).toEqual([500, 1, 500, 1]);
   expect(accepted.size).toBe(501);
   expect(await page.evaluate(() => localStorage.getItem("yds-atlas-words-v1"))).toBe(raw);
@@ -780,12 +787,17 @@ test("guest transfer retries smaller payloads and detects a changed source befor
     await route.fulfill({ json: { added, duplicates: batch.length - added } });
   });
   await page.getByRole("button", { name: "Hesabım", exact: true }).click();
-  const submit = page.getByRole("button", { name: /misafir kelimelerini hesabıma aktar/ });
+  const submit = page.getByRole("button", {
+    name: "Misafir kelimelerini hesabıma aktar",
+    exact: true,
+  });
   await submit.click();
   await expect(page.getByText(/Misafir kütüphanesi değişti/)).toBeVisible();
   expect(sizes).toEqual([3, 2, 1]);
   await submit.click();
-  await expect(page.getByText(/Cihazdaki kelimeler aktarıldı/)).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText(
+    "Misafir kelimeleri aktarıldı. Mevcut kelimelerin ve cihazdaki kopya korundu.",
+  );
   expect(sizes.slice(3)).toEqual([4, 2, 2]);
   expect(received.size).toBe(4);
   expect(await page.evaluate((key) => localStorage.getItem(key), key)).toBe(changed);
@@ -914,15 +926,16 @@ test("Hello with a typed Turkish meaning keeps it when AI saves five examples", 
   expect(saved?.examples.every(({ translation }) => translation.includes("merhaba"))).toBe(true);
 });
 
-test("authorized Settings shows a safe Gemini error and retries", async ({ page }) => {
+test("only the authorized control center shows safe Gemini diagnostics and retries", async ({
+  page,
+}) => {
   await mockCloud(page);
-  let allowed = true;
   let calls = 0;
-  await page.route("**/api/control", (route) =>
-    route.fulfill(
-      allowed ? { json: { authorized: true } } : { status: 403, json: { code: "CONTROL_DENIED" } },
-    ),
-  );
+  let accessCalls = 0;
+  await page.route("**/api/control", (route) => {
+    accessCalls++;
+    return route.fulfill({ json: { authorized: true } });
+  });
   await page.route("**/api/control/ai-status", (route) =>
     route.fulfill(
       ++calls === 1
@@ -938,17 +951,17 @@ test("authorized Settings shows a safe Gemini error and retries", async ({ page 
   if (!(await settings.isVisible())) await page.getByRole("button", { name: "Menüyü aç" }).click();
   await settings.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("alert")).toHaveText("Gemini durum bilgisi yüklenemedi.");
-  await expect(dialog.getByText("raw fixture diagnostic")).toHaveCount(0);
-  await dialog.getByRole("button", { name: /Yeniden kontrol/ }).click();
-  await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await expect(dialog.getByRole("heading", { name: "Gemini teknik durumu" })).toBeVisible();
-  expect(calls).toBe(2);
-  await page.keyboard.press("Escape");
-  allowed = false;
-  if (!(await settings.isVisible())) await page.getByRole("button", { name: "Menüyü aç" }).click();
-  await settings.click();
+  await expect(dialog.getByText("Uygulama bağlantısı")).toBeVisible();
+  await expect(dialog.getByText("Yapay zekâ", { exact: true })).toBeVisible();
   await expect(dialog.getByRole("heading", { name: "Gemini teknik durumu" })).toHaveCount(0);
+  expect(accessCalls).toBe(0);
+  expect(calls).toBe(0);
+  await page.goto("/#control-center");
+  await expect(page.getByRole("alert")).toHaveText("Gemini durum bilgisi yüklenemedi.");
+  await expect(page.getByText("raw fixture diagnostic")).toHaveCount(0);
+  await page.getByRole("button", { name: /Yeniden kontrol/ }).click();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Gemini teknik durumu" })).toBeVisible();
   expect(calls).toBe(2);
 });
 
@@ -1144,8 +1157,13 @@ test("online assessment restores the current question without a browser draft", 
       (request) => request.path === "/api/learning/session" && request.method !== "GET",
     ),
   ).toEqual([]);
-  page.once("dialog", (dialog) => void dialog.accept());
   await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  const confirmation = page.getByRole("alertdialog");
+  await expect(confirmation).toBeVisible();
+  await confirmation.getByRole("button", { name: "Göreve dön" }).click();
+  expect(cancelled).toBe(false);
+  await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  await confirmation.getByRole("button", { name: "Görevi iptal et" }).click();
   await expect(page.getByRole("heading", { name: "Değerlendirme iptal edildi" })).toBeVisible();
 });
 
@@ -1827,12 +1845,16 @@ test("two independent devices preserve their day plans across a lost acknowledge
       { key, day },
     );
     await login(p);
-    await expect(p.getByRole("button", { name: "Cihazdaki planı hesaba aktar" })).toBeVisible();
+    await expect(p.getByRole("button", { name: "Cihazdaki planı hesaba aktar" })).toHaveCount(0);
+    await p.getByRole("tab", { name: /Günlük Plan/ }).click();
+    await p.getByRole("button", { name: "Cihazdaki planı incele" }).click();
+    await expect(
+      p.getByRole("dialog").getByRole("button", { name: "Cihazdaki planı hesaba aktar" }),
+    ).toBeVisible();
   }
   try {
     await Promise.all([prepare(page, 60), prepare(other, 1)]);
     await expect(page.getByText(/Kütüphanede bulunmayan 1 kayıt/)).toBeVisible();
-    page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Cihazdaki planı hesaba aktar" }).click();
     await expect(page.getByRole("button", { name: "Aynı işlemi yeniden doğrula" })).toBeVisible();
     const context = page.context();
@@ -1845,9 +1867,13 @@ test("two independent devices preserve their day plans across a lost acknowledge
     await expect(page.getByRole("button", { name: "Aynı işlemi yeniden doğrula" })).toHaveCount(0);
     await other.getByRole("button", { name: "Cihazdaki planı hesaba aktar" }).click();
     await expect(other.getByText("Plan değişti.", { exact: true })).toBeVisible();
-    other.once("dialog", (d) => d.accept());
     await other.getByRole("button", { name: "Güncel hesap planını kullan" }).click();
-    await other.getByRole("button", { name: "Hesaptaki planı kullan" }).click();
+    await other
+      .getByRole("dialog")
+      .getByRole("button", { name: "Güncel hesap planını kullan" })
+      .click();
+    await other.getByRole("button", { name: "Cihazdaki planı incele" }).click();
+    await other.getByRole("dialog").getByRole("button", { name: "Hesaptaki planı kullan" }).click();
     expect(revision).toBe(1);
     expect(plan).toMatchObject({
       groups: [{ day: 60, words: ["aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"] }],
@@ -1858,6 +1884,55 @@ test("two independent devices preserve their day plans across a lost acknowledge
   } finally {
     await device.close();
   }
+});
+
+test("reviewing a device plan does not replace the account plan or expose unrecognized IDs", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  Object.assign(cloud.accounts[alice], { planProtocol: 1 });
+  let changes = 0;
+  const plan = {
+    size: 20,
+    groups: [{ day: 1, words: [cloud.libraries[alice][0].id] }],
+    exclusions: [],
+  };
+  await page.route("**/api/account/plan", (route) => {
+    if (route.request().method() !== "GET") changes++;
+    return route.fulfill({ json: { owner: alice, revision: 5, plan } });
+  });
+  await page.goto("/#library");
+  await page.evaluate((owner) => {
+    localStorage.setItem(
+      `yds-atlas-daily-word-groups-v1:${owner}`,
+      '[{"day":2,"words":["device-only-fixture"]}]',
+    );
+  }, alice);
+  await login(page);
+  const review = page.getByRole("button", { name: "Cihazdaki planı incele" });
+  await expect(review).toHaveCount(0);
+  await page.getByRole("tab", { name: /Günlük Plan/ }).click();
+  await review.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/Kütüphanede bulunmayan 1 kayıt/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Cihazdaki planı hesaba aktar" }).click();
+  await expect(dialog.getByRole("button", { name: "Hesap planını değiştir" })).toBeVisible();
+  expect(changes).toBe(0);
+  await page.keyboard.press("Escape");
+  await expect(review).toBeFocused();
+  await review.click();
+  await dialog.getByRole("button", { name: "Hesaptaki planı kullan" }).click();
+  await expect(review).toHaveCount(0);
+  expect(changes).toBe(0);
+  await page.reload();
+  await page.getByRole("tab", { name: /Günlük Plan/ }).click();
+  await expect(review).toHaveCount(0);
+  expect(
+    await page.evaluate(
+      (owner) => localStorage.getItem(`yds-atlas-daily-word-groups-v1:${owner}`),
+      alice,
+    ),
+  ).toContain("device-only-fixture");
 });
 
 test("bounded account pages discard the first revision on conflict before displaying words", async ({

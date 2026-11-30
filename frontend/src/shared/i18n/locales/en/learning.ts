@@ -1,6 +1,19 @@
 /** EN translation domain: learning. */
 export const enLearning = {
   setup: {
+    mode: "Study mode",
+    practice: "Unscored practice",
+    ranked: "Scored task",
+    practiceHint: "Scores, daily progress and your goal record stay the same.",
+    rankedHint: "Scores and progress are saved to your account when you complete the online task.",
+    wordsInTask: "There are {{count}} words in this task.",
+    taskTarget: "Task target",
+    wordsSelected: "Selected for this task",
+    batchLabel: "Groups",
+    savedBlocksStart: "Resume or cancel your unfinished task before starting another.",
+    localPauseNotice: "When you pause, the task stays in this browser.",
+    accountPauseNotice: "Your task progress is saved to your account.",
+    stageDetails: "How does the task work?",
     sourceHeading: "Where would you like to choose words from?",
     starter: "Starter list",
     library: "My library",

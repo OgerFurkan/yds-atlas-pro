@@ -68,10 +68,10 @@ export function DailyGroupCard({
         type="button"
         disabled={busy}
         onClick={() => onOpen(group.day)}
-        className="group flex min-h-28 flex-col justify-between gap-4 rounded-2xl border border-dashed border-border bg-card/40 p-4 text-left transition-colors hover:border-[#f27637] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f27637]"
+        className="group flex min-h-28 flex-col justify-start gap-5 rounded-2xl border border-dashed border-border bg-card/50 p-4 text-left transition-colors hover:border-atlas-orange hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:p-5"
         aria-label={t("library.daily.manage.emptyCardAria", { day: group.day })}
       >
-        <div className="flex items-center justify-between">
+        <div className="flex w-full items-center justify-between">
           <span className="text-xs font-bold text-muted-foreground">
             {i18n.language.startsWith("tr")
               ? `${group.day}. Gün`
@@ -90,7 +90,7 @@ export function DailyGroupCard({
   }
 
   return (
-    <article className="relative z-0 min-w-0 self-start overflow-visible rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-[border-color,box-shadow] hover:z-10 hover:border-border/80 hover:shadow-md focus-within:z-20">
+    <article className="relative z-0 flex min-w-0 flex-col overflow-visible rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-shadow hover:z-10 hover:shadow-md focus-within:z-20">
       <div className="flex items-center justify-between gap-3 px-4 pt-4 sm:px-5">
         <span className="text-xs font-bold tracking-wider text-muted-foreground">
           {i18n.language.startsWith("tr")
@@ -119,7 +119,7 @@ export function DailyGroupCard({
         type="button"
         disabled={busy}
         onClick={() => onOpen(group.day)}
-        className="flex w-full flex-col gap-3 px-4 py-4 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#f27637] sm:px-5"
+        className="flex w-full flex-col gap-2.5 px-4 py-3 text-left transition-colors hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:px-5"
         aria-label={t("library.daily.manage.filledCardAria", {
           day: group.day,
           count: group.total,
@@ -127,7 +127,7 @@ export function DailyGroupCard({
       >
         <div className="flex w-full items-end justify-between gap-3">
           <div>
-            <strong className="block text-2xl leading-none text-foreground">
+            <strong className="block text-2xl leading-none tabular-nums text-foreground">
               {group.learned}
               <span className="text-base font-medium text-muted-foreground">/{group.total}</span>
             </strong>
@@ -164,13 +164,34 @@ export function DailyGroupCard({
           />
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2.5 rounded-b-2xl border-t border-border px-4 py-3 sm:px-5">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-muted-foreground">
-          <span className="font-semibold text-orange-600">
+      {preparationNotice && (
+        <p
+          role="status"
+          className="border-t border-amber-500/15 bg-amber-500/5 px-4 py-2.5 text-xs leading-5 text-foreground sm:px-5"
+        >
+          {preparationNotice}
+        </p>
+      )}
+      {canCompleteContent && missing.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
+          <span>
+            {t("library.daily.manage.missingContent", {
+              meanings: missing.filter((fields) => fields.includes("meaning")).length,
+              examples: missing.filter((fields) => fields.includes("examples")).length,
+            })}
+          </span>
+          <Button size="sm" variant="outline" disabled={busy} onClick={() => onComplete?.(group)}>
+            {t("library.daily.manage.completeMissing", { count: missing.length })}
+          </Button>
+        </div>
+      )}
+      <div className="mt-auto flex flex-col gap-3 border-t border-border px-4 py-3 sm:px-5">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-xs tabular-nums text-muted-foreground">
+          <span className="font-medium text-foreground">
             {t("library.daily.manage.hardCount", { count: group.hard })}
           </span>
           <span>{t("library.daily.manage.reviewCount", { count: group.review })}</span>
-          <span className="text-emerald-600">
+          <span className="font-medium text-foreground">
             {t("library.daily.manage.learnedCount", { count: group.learned })}
           </span>
           {studyState === "ready" ? (
@@ -272,14 +293,14 @@ export function DailyGroupCard({
             </span>
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <DayStudyButton
             state={studyState}
             day={group.day}
             describe={statusId}
             size="sm"
             disabled={busy}
-            className="min-h-9 shrink-0 px-3"
+            className="min-h-10 min-w-0 px-2"
             onClick={() => onStudy(group)}
           />
           <Button
@@ -287,7 +308,7 @@ export function DailyGroupCard({
             size="sm"
             variant="outline"
             disabled={busy || !reviewableWords(group).length}
-            className="min-h-9 shrink-0 px-3"
+            className="min-h-10 min-w-0 px-2"
             aria-label={t("library.daily.manage.reviewCardAria", { day: group.day })}
             onClick={() => onReview(group)}
           >
@@ -295,27 +316,6 @@ export function DailyGroupCard({
           </Button>
         </div>
       </div>
-      {preparationNotice && (
-        <p
-          role="status"
-          className="border-t border-amber-500/15 bg-amber-500/5 px-4 py-2.5 text-xs leading-5 text-foreground sm:px-5"
-        >
-          {preparationNotice}
-        </p>
-      )}
-      {canCompleteContent && missing.length > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-xs text-muted-foreground">
-          <span>
-            {t("library.daily.manage.missingContent", {
-              meanings: missing.filter((fields) => fields.includes("meaning")).length,
-              examples: missing.filter((fields) => fields.includes("examples")).length,
-            })}
-          </span>
-          <Button size="sm" variant="outline" disabled={busy} onClick={() => onComplete?.(group)}>
-            {t("library.daily.manage.completeMissing", { count: missing.length })}
-          </Button>
-        </div>
-      )}
     </article>
   );
 }

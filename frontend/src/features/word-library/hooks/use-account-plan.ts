@@ -46,9 +46,7 @@ function devicePlan() {
   const repo = new DailyWordGroupsRepository();
   const { size, groups, exclusions } = repo.readPlan();
   const doc = { size, groups, exclusions };
-  return doc.groups.length || doc.exclusions.length || repo.getStoredGroupSize() !== undefined
-    ? doc
-    : null;
+  return doc.groups.length || doc.exclusions.length || doc.size !== 20 ? doc : null;
 }
 async function fingerprint(doc: PrivatePlan) {
   const bytes = await crypto.subtle.digest(
@@ -69,6 +67,7 @@ export function useAccountPlan(
   const [legacy, setLegacy] = useState<PrivatePlan | null>(null);
   const [accepted, setAccepted] = useState(false);
   const [fault, setFault] = useState("");
+  const [choiceError, setChoiceError] = useState("");
   const inFlightRead = useRef<AbortController | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const sending = useRef(false);
@@ -210,7 +209,7 @@ export function useAccountPlan(
   }
   async function change<T>(fn: (repo: DailyWordGroupsRepository) => T, size?: number) {
     guard();
-    if (localChoice || !state?.plan) throw new Error("Önce kullanılacak planı seç.");
+    if (!state?.plan) throw new Error("Önce hesap planını başlat.");
     const repo = preview(base);
     const result = fn(repo);
     const doc = documentOf(repo);
@@ -225,7 +224,7 @@ export function useAccountPlan(
   }
   async function importDay(inputs: WordInput[], day: number, createOnly = false) {
     const { state } = guard();
-    if (localChoice || !state.plan) throw new Error("Önce kullanılacak planı seç.");
+    if (!state.plan) throw new Error("Önce hesap planını başlat.");
     try {
       return await send({
         owner: state.owner,
@@ -270,27 +269,37 @@ export function useAccountPlan(
       }
     },
     orphanIds,
+    choiceError,
     choice: state && (!state.plan || localChoice),
     legacy,
     server: state?.plan,
     chooseServer: async () => {
+      setChoiceError("");
       try {
         guard();
         await acknowledge(legacy);
+        return true;
       } catch (e) {
-        setFault(e instanceof Error ? e.message : "Cihaz seçimi kaydedilemedi.");
+        setChoiceError(e instanceof Error ? e.message : "Cihaz seçimi kaydedilemedi.");
+        return false;
       }
     },
-    chooseLocal: async () => {
+    chooseLocal: async (expectedRevision: number | undefined, source: PrivatePlan | null) => {
+      setChoiceError("");
       try {
-        guard();
-        if (JSON.stringify(devicePlan()) !== JSON.stringify(legacy))
+        const { state } = guard();
+        if (state.revision !== expectedRevision)
+          throw new Error("Hesap planı değişti. Karşılaştırmayı yeniden aç.");
+        if (JSON.stringify(devicePlan()) !== JSON.stringify(source))
           throw new Error("Cihazdaki plan değişti. Yeniden yükle.");
         await submit(deviceProjection ?? base);
+        return true;
       } catch (e) {
-        setFault(e instanceof Error ? e.message : "Plan aktarılamadı.");
+        setChoiceError(e instanceof Error ? e.message : "Plan aktarılamadı.");
+        return false;
       }
     },
+    choiceRevision: state?.revision,
     importDay,
     setGroupSize: async (size: number) => {
       try {

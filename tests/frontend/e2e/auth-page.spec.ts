@@ -32,7 +32,7 @@ test("login page opens from the header, supports auth modes and returns to guest
   await page.getByRole("button", { name: "Misafir olarak devam et" }).click();
   await expect(page).toHaveURL(/#home$/);
   await expect(
-    page.getByRole("heading", { name: "Bugün nereden başlamak istersin?" }),
+    page.getByRole("heading", { name: "Bugün hedeflerine bir adım daha yaklaş." }),
   ).toBeVisible();
 });
 

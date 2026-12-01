@@ -124,7 +124,7 @@ export function WordInspectorPage({ userId, onAddToLibrary }: WordInspectorPageP
         </div>
         <h1
           id="inspector-title"
-          className="mt-3 font-display text-3xl font-semibold text-atlas-navy sm:text-4xl"
+          className="mt-3 font-display tracking-tight text-3xl font-semibold text-atlas-navy sm:text-4xl"
         >
           Kelimeyi derinlemesine incele
         </h1>

@@ -113,7 +113,7 @@ export function InspectorEntryCard({
           {withOccurrenceKeys(entry.examples, (example) => example.sentence).map(
             ({ item: example, key }) => (
               <li key={key} className="rounded-2xl border border-slate-200 p-4 sm:p-5">
-                <WordExample word={entry} example={example} compact />
+                <WordExample word={entry} example={example} compact preferPersonal={false} />
               </li>
             ),
           )}

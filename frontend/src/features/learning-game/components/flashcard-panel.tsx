@@ -1,4 +1,4 @@
-import type { WordEntry } from "@yds-atlas/shared";
+import type { OnlineLesson } from "@yds-atlas/shared";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { FlashcardBack, FlashcardFront } from "@/features/learning-game/components/flashcard-faces";
@@ -12,7 +12,8 @@ import { WordCredit } from "@/shared/ui/word-credit";
 import { WordExample } from "@/shared/vocabulary/word-example";
 
 interface FlashcardPanelProps {
-  word: WordEntry;
+  word: OnlineLesson;
+  busy?: boolean;
   onNext: () => void;
   onFlip?: (back: boolean) => void;
   onPronounce?: () => void;
@@ -20,10 +21,10 @@ interface FlashcardPanelProps {
 
 // Remounting per word resets the flip state without an effect (and without a reverse animation).
 export function FlashcardPanel(props: FlashcardPanelProps) {
-  return <FlashcardCard key={props.word.id} {...props} />;
+  return <FlashcardCard key={props.word.word} {...props} />;
 }
 
-function FlashcardCard({ word, onNext, onFlip, onPronounce }: FlashcardPanelProps) {
+function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPanelProps) {
   const { t } = useTranslation();
   const { back, revealed, turning, flip, finishTurn } = useCardFlip({ onFlip });
   const example = word.examples[0];
@@ -38,7 +39,7 @@ function FlashcardCard({ word, onNext, onFlip, onPronounce }: FlashcardPanelProp
         aria-pressed={back}
         aria-disabled={turning}
         onClick={flip}
-        className="group mx-auto block w-full max-w-100 cursor-pointer rounded-3xl text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
+        className="group mx-auto block w-full max-w-[26rem] cursor-pointer rounded-3xl text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
         style={{ perspective: "50rem", WebkitPerspective: "50rem" }}
       >
         <span
@@ -46,7 +47,7 @@ function FlashcardCard({ word, onNext, onFlip, onPronounce }: FlashcardPanelProp
           data-side={back ? "back" : "front"}
           className={cn(
             "relative grid w-full rounded-3xl transform-3d",
-            "transition duration-1000",
+            "transition-transform duration-500 ease-[cubic-bezier(.22,.61,.36,1)] motion-reduce:transition-none",
             back && "transform-[rotateY(180deg)]",
           )}
           style={{
@@ -108,7 +109,7 @@ function FlashcardCard({ word, onNext, onFlip, onPronounce }: FlashcardPanelProp
       <Button
         id="flashcard-next"
         className="flex w-full sm:ml-auto sm:w-auto"
-        disabled={!revealed || turning}
+        disabled={busy || !revealed || turning}
         onClick={onNext}
       >
         {t("game.nextWord")} <ArrowRight size={18} />

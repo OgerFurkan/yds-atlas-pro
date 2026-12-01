@@ -1,5 +1,21 @@
 # Güncel çalışma durumu
 
+- **1 Aralık 2026 · Focused Hero V5.4.4 responsive.** LOCAL ana sayfa, kullanılabilir alana göre yerleşen hero ve kütüphane kartları, dar ekranda taşmayan menü ve ay değişiminde sabit yüksekliğini koruyan çalışma takvimiyle güncellendi. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.4.** LOCAL ana sayfada Atlas AI Coach sabit konumlu yazma alanı, karşılama ekranında tek maskot, aktif sohbette 36 px portre, dış tıklamayla kapanma ve morphing ve açıkken sürekli görünen ışıltılar kullanan kompakt launcher metin geçişleriyle güncellendi. Çalışma takvimi seçili ayın hedef günlerini gösteriyor. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.3.** Ana sayfa takvimi varsayılan açık ve doğal yükseklikle animasyonlu. Gerçek haftalık ritim ve rekor özeti, yalnız tekrar gerektiren kelimelerde görünen öneri, navbar çizgisi ve sahne köşeleri güncellendi. Yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.2.** Ana sayfa hizalaması, %0 hedef çubuğu, çalışma takvimi, kütüphane kartları ve navigasyonun görsel ayrıntıları güncellendi. LOCAL inceleme mevcut 60 FPS videoyu, yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.1.** Ana sayfa gerçek kütüphane durumuna göre çalışma önerir. Düzenlenmiş 60 FPS animasyon mevcut loopback uygulamasındaki manuel inceleme build’inde kullanılır. Yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.** Özel LOCAL inceleme, mevcut 60 FPS Atlas videosunun sürekli oynatılması için güncellendi. Statik Atlas kullanan yayın adayı mevcut ürün işlevlerini koruyor. Teknik ve medya kanıtları V5.4 tesliminde. Manuel kabul ve ayrı STAGING onayı bekleniyor.
+
+- **30 Kasım 2026 · Focused Hero V5.3.** LOCAL aday, statik Atlas maskotu, tekrar grubu, ortak çalışma serisi ve Coach yüzeyleriyle güncellendi. Animasyon karşılaştırması ayrı loopback önizlemesinde. Teknik kabul kanıtı V5.3 tesliminde. Manuel ürün kabulü ve ayrı STAGING onayı bekleniyor.
+
+- **30 Kasım 2026 · Step 7B.4.** Önceki adayın ürün kabulü reddedildi. Premium modernizasyon, yerel izole çalışma ağacında gerçek React ekranlarına uygulandı. Diğer LOCAL oturum korundu. Focused Hero V5 LOCAL çalışıyor. Maskot görselleri korunarak navbar pusulası amblemle eşleştirildi ve ortak renk sistemi ile ana sayfa ayrıntıları düzenlendi. Focused Hero V5.1, navbar tema geçişi, ana sayfa sayaçları, çalışma butonu ve sonuç doğruluğu için Atlas Motion stilini kullanır. Highlighter bağımlılığı mevcut olmadığı için V5 alt çizgisi korundu. Focused Hero V5.2 tema geçişini, sağ alt Coach erişimini ve çalışma serisi takvimini güncelliyor. LOCAL manuel kabul ürün sahibini bekliyor. Gerçek AI ve yayın kapsam dışı.
+
 - **27 Kasım 2026 · LOCAL temel kabul.** Step 1 ön denetimi, Step 2 veri/güvenlik, Step 3 kalite ve Step 4 Recovery kabulü tamamlandı. Ürün sahibi korumalı disk provasını PASS bildirdi. SessionId `3a695cbac73d4c8e89d8f6b3fade7b6b`, PackageId `ca435aec67e14de7b849d7937272b726`, backup 2834 ms. [Recovery kanıtı](../architecture/recovery-operations.md).
 - **Step 5.** Ürün sahibi LOCAL kabulünü tamamladı. Önceki Windows release 25/25 PASS (0). 58 arşiv kaydı ve 30 temizlik sonucu doğrulandı. [Kapanış ve testler](../architecture/quality.md).
 - **Step 6.** Bütünleşik LOCAL release 25/25 PASS (exit 0). Step 6 LOCAL teknik kabulü önerilir. Test edilen fingerprint `9b350f9eaf23b23e3a0712eaa4609b90eb58a1ba72c8f4f6bfc6056bf84e0a00`. Kanıtlar `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364/step-6-local-acceptance-313717aa` altında. PRE, gerçek Gemini ve cihaz testleri bekliyor.

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none">
+  <title>Atlas Compass</title>
+  <g id="atlas-compass">
+    <circle cx="24" cy="24" r="15.5" stroke="var(--atlas-compass-ring, #607089)" stroke-width="1.7"/>
+    <path d="m13 13 11 7 11-7-7 11 7 11-11-7-11 7 7-11Z" fill="var(--atlas-compass-ring, #607089)"/>
+    <path d="m24 1.7 3.85 18.5 18.2 3.8-18.2 3.8L24 46.3l-3.85-18.5L1.95 24l18.2-3.8Z" fill="#d47a0c" stroke="#a34e08" stroke-width=".55" stroke-linejoin="round"/>
+    <path d="M24 1.7V24l-3.85-3.8ZM1.95 24H24l-3.85 3.8ZM46.05 24H24l3.85-3.8ZM24 46.3V24l3.85 3.8Z" fill="#ffbc42"/>
+  </g>
+</svg>

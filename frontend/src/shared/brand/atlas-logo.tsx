@@ -1,6 +1,19 @@
 import { cn } from "@/shared/lib/utils";
 
-export function AtlasLogo({ className }: { className?: string }) {
+export function AtlasLogo({
+  className,
+  variant = "book",
+}: {
+  className?: string;
+  variant?: "book" | "compass";
+}) {
+  if (variant === "compass") {
+    return (
+      <svg viewBox="0 0 48 48" aria-hidden="true" className={cn("size-10", className)}>
+        <use href="/brand/atlas-compass.svg#atlas-compass" />
+      </svg>
+    );
+  }
   return (
     <svg viewBox="0 0 48 48" fill="none" aria-hidden="true" className={cn("size-10", className)}>
       <rect x="1" y="1" width="46" height="46" rx="12" fill="#123b59" />

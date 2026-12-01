@@ -16,7 +16,6 @@ export const tr = {
   dashboard: trDashboard.dashboard,
   goal: trDashboard.goal,
   streak: trDashboard.streak,
-  recentWord: trDashboard.recentWord,
   companion: trDashboard.companion,
   wordStatus: trVocabulary.wordStatus,
   taskIntro: trVocabulary.taskIntro,

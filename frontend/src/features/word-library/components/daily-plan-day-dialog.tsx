@@ -24,6 +24,7 @@ import { DayWordList } from "./day-word-list";
 import { DayWordPicker } from "./day-word-picker";
 
 export function DailyPlanDayDialog({
+  planSynced,
   selectedDay,
   search,
   setSearch,
@@ -47,6 +48,7 @@ export function DailyPlanDayDialog({
   onEditWord,
   onDeleteWord,
 }: {
+  planSynced: boolean;
   selectedDay: number | null;
   search: string;
   setSearch: (value: string) => void;
@@ -231,7 +233,11 @@ export function DailyPlanDayDialog({
                 onDeleteWord={onDeleteWord}
               />
               <p className="px-1 text-[11px] leading-relaxed text-muted-foreground">
-                {t("library.daily.manage.localOnly")}
+                {t(
+                  planSynced
+                    ? "library.daily.manage.accountSynced"
+                    : "library.daily.manage.localOnly",
+                )}
               </p>
             </div>
           </div>

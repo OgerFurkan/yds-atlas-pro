@@ -1,80 +1,85 @@
 import { ChevronDown, History, Plus, X } from "lucide-react";
+import { type Ref, type RefObject, useId } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/shared/ui/dropdown-menu";
+import { CoachPortrait } from "./coach-portrait";
+
 export function ChatHeader({
+  closeRef,
+  panelRef,
+  welcome,
   menuOpen,
   setMenuOpen,
   onClose,
-  onHide,
   onNewChat,
   onHistory,
 }: {
+  closeRef: Ref<HTMLButtonElement>;
+  panelRef: RefObject<HTMLElement | null>;
+  welcome: boolean;
   menuOpen: boolean;
   setMenuOpen: (open: boolean) => void;
   onClose: () => void;
-  onHide: () => void;
   onNewChat: () => void;
   onHistory: () => void;
 }) {
   const { t } = useTranslation();
+  const subtitleId = useId();
   return (
-    <header className="relative z-10 flex shrink-0 items-center justify-between border-b border-border bg-secondary px-5 py-3">
-      <button
-        type="button"
-        className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm font-bold text-foreground hover:bg-accent"
-        aria-expanded={menuOpen}
-        onClick={() => setMenuOpen(!menuOpen)}
-      >
-        YDS Atlas <span className="rounded bg-[#f27637] px-1 text-xs text-white">AI</span>
-        <ChevronDown size={16} />
-      </button>
+    <header className="atlas-chat-header relative z-10 flex shrink-0 items-center gap-2 px-3 sm:px-4">
+      {!welcome && <CoachPortrait className="atlas-chat-portrait atlas-chat-header__portrait" />}
+      <DropdownMenu modal={false} open={menuOpen} onOpenChange={setMenuOpen}>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            className="atlas-chat-header__menu-trigger flex min-h-11 min-w-0 items-center gap-2.5 rounded-xl px-2 text-sm font-bold"
+            aria-label={t("chat.coachName")}
+            aria-describedby={welcome ? undefined : subtitleId}
+          >
+            <span className="grid min-w-0 gap-0.5 text-start leading-tight">
+              <span>{t("chat.coachName")}</span>
+              {!welcome && (
+                <span id={subtitleId} className="atlas-chat-muted text-xs font-medium">
+                  {t("chat.subtitle")}
+                </span>
+              )}
+            </span>
+            <ChevronDown size={15} className="shrink-0" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          className="atlas-chat-menu"
+          portalContainer={panelRef.current}
+          align="start"
+          sideOffset={6}
+          collisionPadding={12}
+        >
+          <DropdownMenuItem className="atlas-chat-menu__item" onSelect={onNewChat}>
+            <Plus aria-hidden="true" />
+            {t("chat.newChat")}
+          </DropdownMenuItem>
+          <DropdownMenuItem className="atlas-chat-menu__item" onSelect={onHistory}>
+            <History aria-hidden="true" />
+            {t("chat.history")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Button
+        ref={closeRef}
         variant="ghost"
         size="icon"
-        className="text-foreground"
+        className="atlas-chat-header__close ml-auto size-11 shrink-0 rounded-xl"
         aria-label={t("chat.close")}
         onClick={onClose}
       >
         <X size={19} />
       </Button>
-      {menuOpen && (
-        <div className="absolute top-14 right-4 left-4 rounded-xl border border-border bg-popover p-2 text-popover-foreground shadow-lg">
-          <button
-            type="button"
-            className="flex min-h-11 w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm hover:bg-muted chat-wide:hidden"
-            onClick={() => {
-              setMenuOpen(false);
-              onClose();
-              onHide();
-            }}
-          >
-            <X size={17} />
-            {t("chat.hideMobileBubble")}
-          </button>
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-muted"
-            onClick={() => {
-              onNewChat();
-              setMenuOpen(false);
-            }}
-          >
-            <Plus size={17} />
-            {t("chat.newChat")}
-          </button>
-          <button
-            type="button"
-            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-left text-sm hover:bg-[#eff5f8]"
-            onClick={() => {
-              onHistory();
-              setMenuOpen(false);
-            }}
-          >
-            <History size={17} />
-            {t("chat.history")}
-          </button>
-        </div>
-      )}
     </header>
   );
 }

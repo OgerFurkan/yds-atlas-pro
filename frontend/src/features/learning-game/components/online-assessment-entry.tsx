@@ -32,7 +32,7 @@ export function OnlineAssessmentEntry({
   if (online.view)
     return (
       <OnlineGame
-        key={online.view.id + ":" + online.view.revision}
+        key={online.view.id}
         view={online.view}
         busy={online.busy}
         act={(action) => void online.act(action)}

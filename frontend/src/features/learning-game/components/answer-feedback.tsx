@@ -1,3 +1,4 @@
+import type { WordExample as Example, OnlineLesson } from "@yds-atlas/shared";
 import { CheckCircle2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { ATLAS_TIER_ORDER, hasAtlasTiers } from "@/features/word-library/model/tiered-examples";
@@ -8,16 +9,23 @@ import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import { WordCredit } from "@/shared/ui/word-credit";
 import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { WordExample } from "@/shared/vocabulary/word-example";
-import { makeQuestion } from "../model/game-engine";
-import type { GameSession } from "../model/game-session";
 
-export function AnswerFeedback({ session }: { session: GameSession }) {
+export function AnswerFeedback({
+  word,
+  context,
+  correct,
+  example,
+  selected,
+  solution,
+}: {
+  word: OnlineLesson;
+  context: boolean;
+  correct: boolean;
+  example?: Example;
+  selected: string;
+  solution: string;
+}) {
   const { t } = useTranslation();
-  const question = makeQuestion(session);
-  if (!question || !session.answer) return null;
-  const { word } = question;
-  const correct = session.answer.correct;
-  const example = question.context ? question.example : word.examples[0];
   return (
     <section
       id="answer-feedback"
@@ -42,7 +50,7 @@ export function AnswerFeedback({ session }: { session: GameSession }) {
           <h3 className="font-semibold">{correct ? t("game.correct") : t("game.incorrect")}</h3>
           <p className="mt-1 text-sm">
             {correct
-              ? question.context
+              ? context
                 ? t("game.correctContext")
                 : t("game.correctMeaning")
               : t("game.feedbackHint")}
@@ -54,11 +62,10 @@ export function AnswerFeedback({ session }: { session: GameSession }) {
           <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-white/80 p-3 text-sm">
             <span className="text-slate-500">
               {t("game.yourAnswer")}{" "}
-              <span className="font-medium text-red-700 line-through">{session.answer.choice}</span>
+              <span className="font-medium text-red-700 line-through">{selected}</span>
             </span>
             <span className="text-slate-600">
-              {t("game.correctAnswer")}{" "}
-              <strong className="text-atlas-navy">{question.correct}</strong>
+              {t("game.correctAnswer")} <strong className="text-atlas-navy">{solution}</strong>
             </span>
           </div>
         )}

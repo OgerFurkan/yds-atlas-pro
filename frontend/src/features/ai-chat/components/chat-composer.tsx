@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-react";
+import { ArrowUp, LoaderCircle } from "lucide-react";
 import type { FormEvent, KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
@@ -8,51 +8,63 @@ export function ChatComposer({
   draft,
   setDraft,
   disabled,
+  busy,
+  error,
   onSubmit,
 }: {
   draft: string;
   setDraft: (draft: string) => void;
   disabled: boolean;
+  busy: boolean;
+  error: boolean;
   onSubmit: () => void;
 }) {
   const { t } = useTranslation();
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    onSubmit();
+    if (!disabled && !busy && draft.trim()) onSubmit();
   }
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      onSubmit();
+      if (!disabled && !busy && draft.trim()) onSubmit();
     }
   }
 
   return (
     <form
       onSubmit={submit}
-      className="shrink-0 rounded-3xl border border-border bg-[#ffffff] p-3 shadow-[0_8px_30px_rgba(18,59,89,0.12)]"
+      className="atlas-chat-composer shrink-0 p-2.5"
+      aria-busy={busy}
+      data-error={error}
     >
-      <div className="flex items-end gap-2 bg">
+      <div className="flex items-end gap-2">
         <Textarea
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
           onKeyDown={handleKeyDown}
           aria-label={t("chat.placeholder")}
           placeholder={t("chat.placeholder")}
-          className="max-h-24 min-h-10 resize-none border-0 bg-transparent px-1 py-2 text-sm text-[#123b59] shadow-none placeholder:text-[#536b7d] focus-visible:ring-0"
+          className="atlas-chat-input max-h-24 min-h-10 resize-none border-0 bg-transparent px-2 py-2 text-sm shadow-none"
           maxLength={1800}
           rows={1}
+          readOnly={busy}
+          aria-disabled={busy || undefined}
           disabled={disabled}
         />
         <Button
           type="submit"
           size="icon"
-          className="size-9 shrink-0 rounded-md"
+          className="atlas-chat-send size-11 shrink-0 rounded-xl"
           aria-label={t("chat.send")}
-          disabled={!draft.trim() || disabled}
+          disabled={!draft.trim() || disabled || busy}
         >
-          <ArrowUp size={18} />
+          {busy ? (
+            <LoaderCircle size={18} className="motion-safe:animate-spin" aria-hidden="true" />
+          ) : (
+            <ArrowUp size={18} aria-hidden="true" />
+          )}
         </Button>
       </div>
     </form>

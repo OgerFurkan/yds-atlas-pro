@@ -90,7 +90,13 @@ export function useDayStudy({
       return currentPlan.current.groups[group.day - 1];
     }
     try {
-      setPreparation({ day: group.day, phase: "connecting", ready, total, contentOnly });
+      setPreparation({
+        day: group.day,
+        phase: contentOnly ? "checking" : "connecting",
+        ready,
+        total,
+        contentOnly,
+      });
       if (!contentOnly) {
         const checked = await checkAiHealth();
         current();

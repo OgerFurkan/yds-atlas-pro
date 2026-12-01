@@ -189,6 +189,22 @@ test("partial readiness is explained and Study runs only the ready words even wi
   expect(fixture.requests.complete).toEqual([]);
 });
 
+async function fixedDayCards(page: Page) {
+  const cards = await page.locator("[data-day-card]").evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const box = node.getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    }),
+  );
+  expect(cards.length).toBeGreaterThan(1);
+  expect(
+    cards.every(
+      (card) => Math.abs(card.width - cards[0].width) < 1 && card.height === cards[0].height,
+    ),
+  ).toBe(true);
+  return cards;
+}
+
 test("saved progress survives cancellation, late results and reload", async ({ page }) => {
   let release = (_status: number) => {};
   const running = new Promise<number>((resolve) => {
@@ -201,16 +217,23 @@ test("saved progress survives cancellation, late results and reload", async ({ p
   });
   try {
     await openPlan(page);
+    const geometry = await fixedDayCards(page);
     await page.getByRole("button", { name: prepare }).click();
     await expect.poll(() => fixture.requests.complete.length).toBe(1);
-    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await expect(
+      page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
+    ).toHaveAttribute("aria-valuenow", "1");
+    expect(await fixedDayCards(page)).toEqual(geometry);
     await expect(page.getByRole("button", { name: study })).toBeDisabled();
     await page.getByRole("button", { name: "Hazırlığı iptal et" }).click();
     release(200);
     await expect(
       page.getByText("Hazırlık iptal edildi. Kaydedilen kelimeler korunuyor."),
     ).toBeVisible();
-    await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
+    await expect(
+      page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
+    ).toHaveAttribute("aria-valuenow", "1");
+    expect(await fixedDayCards(page)).toEqual(geometry);
     expect(fixture.requests.saved).toEqual([incompleteDayWords[0].id]);
     expect(fixture.getSession()).toBeUndefined();
     await page.reload();
@@ -234,7 +257,9 @@ test("a 502 after saving one word leaves partial progress visible and retry open
   await expect(
     page.getByRole("alert").filter({ hasText: /Sentetik Gemini hatası \(HTTP 502\)/ }),
   ).toBeVisible();
-  await expect(page.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(
+    page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
+  ).toHaveAttribute("aria-valuenow", "1");
   await expect(page.getByRole("button", { name: "Hazır kelimelerle çalış" })).toBeEnabled();
   expect(fixture.requests.saved).toEqual([incompleteDayWords[0].id]);
   expect(fixture.getSession()).toBeUndefined();

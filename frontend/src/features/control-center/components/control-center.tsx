@@ -60,8 +60,8 @@ export default function ControlCenter({ owner }: { owner: string }) {
   }
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 py-8 text-atlas-ink">
-      <header className="flex flex-wrap justify-between gap-3">
-        <h1 className="text-2xl font-bold">Atlas Control Center</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-4">
+        <h1 className="font-display text-3xl font-semibold tracking-tight">Atlas Control Center</h1>
         <a href="#home" className="underline">
           Öğrenmeye dön
         </a>

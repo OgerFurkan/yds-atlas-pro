@@ -1,5 +1,7 @@
-import { type OnlineAction, type OnlineView, phaseLabels } from "@yds-atlas/shared";
-import { useState } from "react";
+﻿import type { OnlineAction, OnlineView } from "@yds-atlas/shared";
+import { Pause } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import {
   Dialog,
@@ -9,8 +11,14 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/ui/dialog";
-import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
-import { WordCredit } from "@/shared/ui/word-credit";
+import { gameProgress } from "../model/game-progress";
+import { FlashcardPanel } from "./flashcard-panel";
+import { GameStage } from "./game-play";
+import { GameProgressView } from "./game-progress";
+import { GameResultsView } from "./game-results";
+import { MatchingView } from "./matching-panel";
+import { QuizView } from "./quiz-panel";
+
 export function OnlineGame({
   view,
   busy,
@@ -19,173 +27,151 @@ export function OnlineGame({
 }: {
   view: OnlineView;
   busy: boolean;
-  act: (a: OnlineAction) => void;
+  act: (action: OnlineAction) => void;
   leave: () => void;
 }) {
-  const [revealed, setRevealed] = useState(false);
+  const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
-  const active = view.status === "active";
+  const next = () => act({ kind: "next" });
+  const choose = (token: string) => act({ kind: "choose", token });
+  const choices = (view.choices ?? []).map(({ token, ...option }) => ({ id: token, ...option }));
+  const lesson = view.lesson;
+  const context = view.phase.endsWith("context");
+  const terminal = view.status !== "active";
+  const stage = view.phase.endsWith("matching")
+    ? view.phase
+    : [view.phase, view.done, view.prompt].join("/");
+  const scrollTarget = JSON.stringify([view.id, view.group, stage, terminal]);
+  const lastScrollTarget = useRef<string | null>(null);
+  useEffect(() => {
+    if (lastScrollTarget.current === scrollTarget) return;
+    lastScrollTarget.current = scrollTarget;
+    window.scrollTo({ top: 0 });
+  }, [scrollTarget]);
+
   return (
     <section
-      className="mx-auto max-w-3xl space-y-5 rounded-2xl border border-border bg-card p-4 sm:p-7"
+      className="mx-auto w-full max-w-4xl space-y-5"
       aria-busy={busy}
       data-phase={view.phase}
       data-group={view.group}
     >
-      <h1 className="font-display text-2xl font-semibold">
-        {active
-          ? phaseLabels[view.phase]
-          : view.status === "complete"
-            ? "Değerlendirme tamamlandı"
-            : view.status === "expired"
-              ? "Değerlendirme süresi doldu"
-              : "Değerlendirme iptal edildi"}
-      </h1>
-      {active && (
+      {view.status === "complete" ? (
+        <GameResultsView
+          words={(view.results ?? []).map(({ word, meaning, score }, index) => ({
+            id: String(index),
+            word,
+            meanings: [meaning],
+            score,
+          }))}
+          totals={view.resultTotals}
+          saved
+          title={t("game.onlineComplete")}
+          backLabel={t("nav.home")}
+          onBack={leave}
+        />
+      ) : terminal ? (
+        <div className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-7">
+          <h1 className="font-display text-2xl font-semibold">
+            {t(view.status === "expired" ? "game.onlineExpired" : "game.onlineCancelled")}
+          </h1>
+          <Button onClick={leave}>{t("nav.home")}</Button>
+        </div>
+      ) : (
         <>
-          <p className="text-sm text-muted-foreground">
-            Grup {view.group} · {view.total} kelime
-          </p>
-          {view.prompt && (
-            <h2 className="break-words rounded-xl bg-muted/55 p-4 text-xl font-semibold" lang="en">
-              {view.prompt}
-            </h2>
-          )}
-          {view.phase === "flashcards" && !revealed && (
-            <Button onClick={() => setRevealed(true)}>Kartı çevir ve anlamı göster</Button>
-          )}
-          {view.choices && (
-            <div className="grid gap-2 sm:grid-cols-2">
-              {view.choices.map((option) => (
-                <Button
-                  key={option.token}
-                  data-side={option.side}
-                  className="min-w-0 justify-start whitespace-normal break-words py-2 text-left"
-                  variant={option.selected ? "default" : "outline"}
-                  disabled={
-                    busy ||
-                    option.matched ||
-                    (!option.side && view.feedback !== undefined) ||
-                    (!!option.side && view.feedback === false)
-                  }
-                  onClick={() => act({ kind: "choose", token: option.token })}
-                >
-                  {option.text}
-                </Button>
-              ))}
-            </div>
-          )}
-          {view.feedback !== undefined && (
-            <p role="status" className="text-sm font-semibold">
-              {view.feedback ? "Doğru" : "Yanlış"}
-            </p>
-          )}
-          {view.lesson && (view.phase !== "flashcards" || revealed) && (
-            <div className="space-y-2 rounded-xl border border-border p-4 text-sm leading-relaxed">
-              <p>
-                <strong lang="en">{view.lesson.word}</strong> · {view.lesson.meanings.join(", ")}
-              </p>
-              <p>{[view.lesson.partOfSpeech, view.lesson.cefr].filter(Boolean).join(" · ")}</p>
-              {view.lesson.usageNote && <p>{view.lesson.usageNote}</p>}
-              {view.lesson.sentence && <p lang="en">{view.lesson.sentence}</p>}
-              {view.lesson.translation && <p>{view.lesson.translation}</p>}
-              {view.lesson.examples?.length > 0 && (
-                <details>
-                  <summary className="cursor-pointer font-medium">
-                    Örnek cümleler ({view.lesson.examples.length})
-                  </summary>
-                  <ol className="mt-2 list-decimal space-y-2 pl-5">
-                    {view.lesson.examples.map(({ sentence, translation }) => (
-                      <li key={sentence}>
-                        <p lang="en">{sentence}</p>
-                        <p>{translation}</p>
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-              )}
-              <PronunciationButtons
-                word={view.lesson.word}
-                uk={view.lesson.pronunciationUk}
-                us={view.lesson.pronunciationUs}
-              />
-              {view.lesson.attribution && <WordCredit credit={view.lesson.attribution} />}
-            </div>
-          )}
-          {view.confidence && (
-            <div className="grid gap-2 sm:grid-cols-3">
-              {([-10, 0, 20] as const).map((value, i) => (
-                <Button
-                  key={value}
-                  disabled={busy}
-                  variant="outline"
-                  className="whitespace-normal"
-                  onClick={() => act({ kind: "confidence", value })}
-                >
-                  {["Zor hatırladım", "Hatırladım", "Kolay hatırladım"][i]}
-                </Button>
-              ))}
-            </div>
-          )}
-          {view.next && (view.phase !== "flashcards" || revealed) && (
-            <Button disabled={busy} onClick={() => act({ kind: "next" })}>
-              {view.feedback === false && view.phase.endsWith("matching")
-                ? "Yeniden dene"
-                : "Devam et"}
-            </Button>
-          )}
-          <div className="flex flex-wrap gap-2 border-t border-border pt-4">
-            <Button variant="outline" disabled={busy} onClick={leave}>
-              Ara ver
-            </Button>
-            <Dialog open={confirm} onOpenChange={setConfirm}>
-              <DialogTrigger asChild>
-                <Button variant="ghost" disabled={busy}>
-                  İptal et
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-md" role="alertdialog">
-                <DialogHeader className="block">
-                  <DialogTitle>Değerlendirme iptal edilsin mi?</DialogTitle>
-                  <DialogDescription>
-                    Bu görevin yanıtları puana dönüşmeyecek. Önceki puanların korunur.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="flex flex-wrap justify-end gap-2 p-4">
-                  <Button variant="outline" onClick={() => setConfirm(false)}>
-                    Göreve dön
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h1 className="text-sm font-semibold text-foreground">
+              {view.day
+                ? t("library.daily.manage.dayGameTitle", { day: view.day })
+                : t("taskIntro.title")}
+            </h1>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
+                <Pause size={16} /> {t("game.onlinePause")}
+              </Button>
+              <Dialog open={confirm} onOpenChange={setConfirm}>
+                <DialogTrigger asChild>
+                  <Button size="sm" variant="ghost" disabled={busy}>
+                    {t("game.onlineCancel")}
                   </Button>
-                  <Button
-                    variant="destructive"
-                    disabled={busy}
-                    onClick={() => {
-                      setConfirm(false);
-                      act({ kind: "cancel" });
-                    }}
-                  >
-                    Görevi iptal et
-                  </Button>
-                </div>
-              </DialogContent>
-            </Dialog>
+                </DialogTrigger>
+                <DialogContent className="max-w-md" role="alertdialog">
+                  <DialogHeader className="block">
+                    <DialogTitle>{t("game.onlineCancelTitle")}</DialogTitle>
+                    <DialogDescription>{t("game.onlineCancelDescription")}</DialogDescription>
+                  </DialogHeader>
+                  <div className="flex flex-wrap justify-end gap-2 p-4">
+                    <Button variant="outline" onClick={() => setConfirm(false)}>
+                      {t("game.onlineReturn")}
+                    </Button>
+                    <Button
+                      variant="destructive"
+                      disabled={busy}
+                      onClick={() => {
+                        setConfirm(false);
+                        act({ kind: "cancel" });
+                      }}
+                    >
+                      {t("game.onlineCancelAction")}
+                    </Button>
+                  </div>
+                </DialogContent>
+              </Dialog>
+            </div>
           </div>
-        </>
-      )}
-      {!active && (
-        <>
-          {view.results?.map((w) => (
-            <p key={w.word} className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
-              <strong>{w.word}</strong> · {w.meaning} ·{" "}
-              {w.score === null
-                ? "Kelime değişti veya silindi. Puan işlenmedi."
-                : w.score >= 80
-                  ? "Öğrenilen"
-                  : w.score >= 40
-                    ? "Tekrar gerektiren"
-                    : "Zorlanılan"}
-            </p>
-          ))}
-          <Button onClick={leave}>Ana sayfa</Button>
+          <GameProgressView progress={view} />
+          <GameStage phase={view.phase} done={view.done} total={gameProgress(view).stageTotal}>
+            {view.phase.endsWith("matching") ? (
+              <MatchingView
+                left={choices.filter(({ side }) => side === "left")}
+                right={choices.filter(({ side }) => side === "right")}
+                feedback={view.feedback}
+                pair={view.matchedPair}
+                moreWords={view.moreMatches === true}
+                busy={busy}
+                onSelect={(_, token) => choose(token)}
+                onRetry={next}
+                onNext={next}
+              />
+            ) : view.phase === "flashcards" ? (
+              lesson && (
+                <FlashcardPanel
+                  key={view.group + "/" + view.done}
+                  word={lesson}
+                  busy={busy}
+                  onNext={next}
+                />
+              )
+            ) : (
+              <QuizView
+                context={context}
+                prompt={view.prompt ?? ""}
+                options={choices}
+                feedback={
+                  view.answerFeedback && lesson && view.feedback !== undefined
+                    ? {
+                        word: lesson,
+                        choice: view.answerFeedback.selected,
+                        correct: view.feedback,
+                        solution: view.answerFeedback.correct,
+                        confidence: view.answerFeedback.confidence,
+                        example:
+                          lesson.examples.find(({ sentence }) => sentence === lesson.sentence) ??
+                          (lesson.sentence
+                            ? { sentence: lesson.sentence, translation: lesson.translation ?? "" }
+                            : lesson.examples[0]),
+                      }
+                    : undefined
+                }
+                confidenceEnabled={view.phase.startsWith("final-")}
+                canContinue={view.next === true}
+                busy={busy}
+                onAnswer={choose}
+                onConfidence={(value) => act({ kind: "confidence", value })}
+                onNext={next}
+              />
+            )}
+          </GameStage>
         </>
       )}
     </section>

@@ -21,11 +21,11 @@ export function DailyPlanHero({
     <section
       id="daily-plan-hero"
       data-testid="daily-plan-hero"
-      className="relative overflow-hidden rounded-3xl border border-[#2d627d]/65 bg-[linear-gradient(125deg,#102f45_0%,#15465f_65%,#1a5b74_100%)] text-white shadow-[0_18px_45px_rgba(2,22,37,0.12)]"
+      className="relative overflow-hidden rounded-3xl border border-border bg-[#172e43] text-white shadow-atlas"
     >
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute -right-20 -top-28 size-72 rounded-full bg-cyan-300/10 blur-3xl"
+        className="pointer-events-none absolute -right-20 -top-28 size-72 rounded-full bg-transparent"
       />
       <div className="relative px-5 py-5 sm:px-7 sm:py-6">
         <div className="flex flex-wrap items-center justify-between gap-3">

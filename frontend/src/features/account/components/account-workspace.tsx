@@ -1,6 +1,7 @@
 ﻿import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { withLocalWordWrite } from "@/features/word-library/api/local-word-repository";
 import { supabase } from "@/shared/api/supabase-client";
 import { readStoredText } from "@/shared/lib/storage";
@@ -24,6 +25,7 @@ export function AccountWorkspace({
     initial: AccountBootstrap | null,
   ) => ReactNode;
 }) {
+  const { t, i18n } = useTranslation();
   setStorageScope(userId);
   const api = useMemo(() => (userId ? createAccountApi(userId) : null), [userId]);
   const [initial, setInitial] = useState<AccountBootstrap | null>(null);
@@ -76,7 +78,7 @@ export function AccountWorkspace({
     return (
       <main className="grid min-h-dvh place-items-center bg-atlas-canvas px-4 py-8 text-center">
         <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
-          <img src="/brand/atlas-mascot.png" alt="" className="size-24 object-contain" />
+          <img src="/brand/atlas-library-total.webp" alt="" className="size-24 object-contain" />
           {!error && (
             <LoaderCircle
               aria-hidden="true"
@@ -84,25 +86,24 @@ export function AccountWorkspace({
             />
           )}
           <h1 className="text-xl font-bold text-atlas-navy">
-            {error ? "Hesabın yüklenemedi" : "Hesabın hazırlanıyor"}
+            {t(error ? "dashboard.accountError" : "dashboard.accountLoading")}
           </h1>
           <p
             role={error ? "alert" : "status"}
             className="text-sm leading-relaxed text-muted-foreground"
           >
-            {error || "Kelimelerin ve ilerlemen yükleniyor…"}
+            {error
+              ? i18n.resolvedLanguage === "en"
+                ? t("dashboard.accountErrorDescription")
+                : error
+              : t("dashboard.accountLoadingDescription")}
           </p>
           {error && conflict && userId && api && (
             <Button
               variant="outline"
               disabled={loadingRequested}
               onClick={async () => {
-                if (
-                  !window.confirm(
-                    "Yerel taslağın özgün kopyasını bu cihazda saklayıp buluttaki oturumu kullan? Puan eklenmez.",
-                  )
-                )
-                  return;
+                if (!window.confirm(t("dashboard.draftConfirm"))) return;
                 try {
                   const state = await api.load();
                   if (state.session?.revision !== conflict.revision)
@@ -115,7 +116,7 @@ export function AccountWorkspace({
                 }
               }}
             >
-              Taslağı sakla ve bulut oturumunu kullan
+              {t("dashboard.draftAdopt")}
             </Button>
           )}
           {error && (
@@ -127,7 +128,7 @@ export function AccountWorkspace({
                   setLoadingRequested(true);
                 }}
               >
-                Yeniden dene
+                {t("dashboard.retry")}
               </Button>
               <Button
                 variant="outline"
@@ -140,7 +141,7 @@ export function AccountWorkspace({
                   }
                 }}
               >
-                Çıkış yap
+                {t("dashboard.accountSignOut")}
               </Button>
             </div>
           )}

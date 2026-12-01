@@ -1,72 +1,100 @@
-import { Check, Flame, Trophy } from "lucide-react";
-import { useTranslation } from "react-i18next";
-import { cn } from "@/shared/lib/utils";
-import type { getStreak } from "../model/streak";
+import { CalendarDays, ChevronDown, Circle, Dot, Minus } from "lucide-react";
+import { useId, useState } from "react";
+import { Trans, useTranslation } from "react-i18next";
+import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
+import type { StreakHistory } from "../model/streak-calendar";
+import { streakDayStatus } from "../model/streak-calendar";
+import { StreakCalendar } from "./streak-calendar";
+import { StreakFlame } from "./streak-flame";
+import "./streak-calendar.css";
 
-export function StreakCard({ streak }: { streak: ReturnType<typeof getStreak> }) {
-  const { t } = useTranslation();
-  const weekdays = t("streak.weekdays", { returnObjects: true }) as string[];
+export function StreakCard({ streak }: { streak: StreakHistory }) {
+  const { t, i18n } = useTranslation();
+  const [open, setOpen] = useState(true);
+  const panelId = useId();
+  const weekdays = t("streak.weekdays", { returnObjects: true }) as readonly string[];
+
   return (
-    <aside
-      className="relative min-w-0 overflow-hidden rounded-2xl border border-orange-100 bg-white p-5 sm:p-6"
-      aria-label={t("streak.aria")}
-    >
-      <div className="flex items-center justify-between">
-        <span className="grid size-12 place-items-center rounded-2xl bg-orange-50 text-orange-500">
-          <Flame size={29} fill="currentColor" />
-        </span>
-        <span className="flex items-center gap-1.5 rounded-full bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-500">
-          <Trophy size={14} /> {t("streak.record", { count: streak.longest })}
-        </span>
-      </div>
-      <p className="mt-5 text-3xl font-bold text-atlas-navy">
-        {streak.current}
-        <span className="ml-2 text-lg font-semibold">{t("streak.current")}</span>
-      </p>
-      <p className="mt-2 min-h-12 text-sm leading-6 text-slate-500">
-        {streak.todayCompleted
-          ? t("streak.completedToday")
-          : streak.current
-            ? t("streak.continue")
-            : t("streak.start")}
-      </p>
-      <div className="mt-5 grid grid-cols-7 gap-1.5">
-        {streak.week.map((day, index) => (
-          <div key={day.date} className="space-y-2 text-center">
-            <span
-              className={cn(
-                "text-xs",
-                day.today ? "font-bold text-atlas-orange-dark" : "text-slate-400",
-              )}
-            >
-              {weekdays[index]}
-            </span>
-            <span
-              role="img"
-              title={`${day.date}${day.completed ? ` · ${t("streak.completed")}` : ""}`}
-              aria-label={`${weekdays[index]}${day.today ? `, ${t("streak.today")}` : ""}: ${day.completed ? t("streak.completed") : t("streak.incomplete")}`}
-              className={cn(
-                "mx-auto grid aspect-square w-full max-w-9 place-items-center rounded-full border",
-                day.completed
-                  ? "border-orange-400 bg-orange-500 text-white"
-                  : day.today
-                    ? "border-dashed border-orange-400 bg-orange-50 text-orange-400"
-                    : "border-slate-100 bg-slate-50 text-slate-300",
-                day.future && "opacity-60",
-              )}
-            >
-              {day.completed ? (
-                <Check size={17} strokeWidth={3} />
-              ) : day.today ? (
-                <Flame size={16} />
-              ) : (
-                <span className="size-1.5 rounded-full bg-current" />
-              )}
-            </span>
+    <aside className="focused-streak" aria-label={t("streak.aria")}>
+      <div className="focused-streak__summary">
+        <div className="focused-streak__current">
+          <StreakFlame size={35} />
+          <div>
+            <strong className="focused-streak__value">
+              <span className="sr-only">{t("streak.days", { count: streak.current })}</span>
+              <span aria-hidden="true">
+                <Trans
+                  i18nKey="streak.daysAnimated"
+                  count={streak.current}
+                  components={{
+                    counter: (
+                      <NumberTicker
+                        value={streak.current}
+                        locale={i18n.language}
+                        changesOnly
+                        decorative
+                      />
+                    ),
+                  }}
+                />
+              </span>
+            </strong>
+            <span className="focused-streak__label">{t("streak.label")}</span>
           </div>
-        ))}
+        </div>
+        <ol className="focused-streak__week" aria-label={t("streak.thisWeek")}>
+          {streak.week.map((day, index) => {
+            const status = streakDayStatus(streak, day.date);
+            return (
+              <li
+                key={day.date}
+                data-streak-day={day.date}
+                data-completed={day.completed}
+                data-status={status}
+                aria-current={day.today ? "date" : undefined}
+              >
+                <span>{weekdays[index]}</span>
+                <span className="focused-streak__dot" title={day.date}>
+                  <span className="sr-only">{t(`streak.${status}`)}</span>
+                  {day.completed ? (
+                    <StreakFlame />
+                  ) : status === "future" ? (
+                    <Minus size={11} aria-hidden="true" />
+                  ) : status === "unknown" ? (
+                    <Dot size={14} aria-hidden="true" />
+                  ) : (
+                    <Circle size={8} aria-hidden="true" />
+                  )}
+                </span>
+              </li>
+            );
+          })}
+        </ol>
+        <Button
+          type="button"
+          variant="ghost"
+          className="focused-streak__trigger"
+          aria-expanded={open}
+          aria-controls={panelId}
+          onClick={() => setOpen((value) => !value)}
+        >
+          <CalendarDays size={16} aria-hidden="true" />
+          {t("streak.calendar")}
+          <ChevronDown className="focused-streak__chevron" size={19} aria-hidden="true" />
+        </Button>
       </div>
-      <p className="mt-4 text-xs leading-5 text-slate-400">{t("streak.footer")}</p>
+      <div
+        id={panelId}
+        className="focused-streak__disclosure"
+        data-open={open}
+        aria-hidden={open ? undefined : true}
+        inert={!open}
+      >
+        <div className="focused-streak__reveal">
+          <StreakCalendar streak={streak} panelId={panelId} />
+        </div>
+      </div>
     </aside>
   );
 }

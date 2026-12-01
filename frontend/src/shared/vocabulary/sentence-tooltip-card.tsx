@@ -1,10 +1,12 @@
 import type { LexiconPreview } from "@yds-atlas/shared";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
+import type { TooltipVocabulary } from "./sentence-tooltip";
 
 export function SentenceTooltipCard({
   text,
   token,
   selected,
+  personal,
   matches,
   lookup,
   owner,
@@ -15,6 +17,7 @@ export function SentenceTooltipCard({
   text: string;
   token: string;
   selected?: LexiconPreview;
+  personal?: TooltipVocabulary;
   matches: LexiconPreview[];
   lookup: boolean;
   owner: string | null;
@@ -37,7 +40,31 @@ export function SentenceTooltipCard({
           ×
         </button>
       </span>
-      {selected ? (
+      {personal?.meanings.length ? (
+        <>
+          <span className="block text-xs text-muted-foreground">{personal.partOfSpeech}</span>
+          <PronunciationButtons
+            compact
+            word={token}
+            uk={
+              personal.word.toLowerCase() === token
+                ? (personal.pronunciationUk ?? undefined)
+                : undefined
+            }
+            us={
+              personal.word.toLowerCase() === token
+                ? (personal.pronunciationUs ?? undefined)
+                : undefined
+            }
+          />
+          <strong className="block text-base leading-snug">{personal.meanings[0]}</strong>
+          {personal.meanings.length > 1 && (
+            <span className="mt-1 block text-xs text-muted-foreground">
+              {personal.meanings.slice(1).join(" · ")}
+            </span>
+          )}
+        </>
+      ) : selected ? (
         <>
           <span className="block text-xs text-atlas-muted">
             {selected.partOfSpeech}

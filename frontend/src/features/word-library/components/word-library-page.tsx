@@ -1,6 +1,5 @@
 import type { WordEdit, WordEntry, WordInput } from "@yds-atlas/shared";
 import { CirclePlus, ListFilter } from "lucide-react";
-import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BulkWordDialog } from "@/features/word-library/components/bulk-word-dialog";
 import { DailyPlanView } from "@/features/word-library/components/daily-plan-view";
@@ -32,6 +31,8 @@ import { LibraryWords } from "./library-words";
 
 export interface WordLibraryPageProps {
   initialGroup?: GroupFilter;
+  activeView: LibraryView;
+  onViewChange: (view: LibraryView) => void;
   initialCreate?: boolean;
   words: WordEntry[];
   loading: boolean;
@@ -71,6 +72,8 @@ export interface WordLibraryPageProps {
 
 export function WordLibraryPage({
   initialGroup = "all",
+  activeView,
+  onViewChange,
   initialCreate = false,
   words,
   loading,
@@ -104,9 +107,6 @@ export function WordLibraryPage({
   );
   const daily = cloudPlanEnabled ? cloud : local;
   const selection = useWordSelection();
-  const [activeView, setActiveView] = useState<LibraryView>(() =>
-    sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
-  );
   const maintenance = useLibraryMaintenance({ words, automaticLegacyRepair, accountId, onNotify });
   const libraryGuide = useLibraryGuide({ activeView });
   const {
@@ -183,10 +183,10 @@ export function WordLibraryPage({
     <>
       <div
         id="library-page-header"
-        className="mb-5 flex items-end justify-between gap-6 max-sm:flex-col max-sm:items-stretch"
+        className="mb-5 flex items-end justify-between gap-5 border-b border-border pb-5 max-sm:flex-col max-sm:items-stretch"
       >
         <div>
-          <h1 className="mb-1 text-[clamp(24px,2.4vw,34px)] font-semibold leading-tight text-foreground">
+          <h1 className="mb-1 font-display text-[clamp(2rem,3.4vw,3.1rem)] font-semibold leading-tight tracking-tight text-foreground">
             {t("library.title")}
           </h1>
           <p className="text-sm text-atlas-muted">{t("library.subtitle")}</p>
@@ -207,7 +207,7 @@ export function WordLibraryPage({
         <LocalFixtureControls
           onChange={() => {
             onReload();
-            setActiveView("plan");
+            onViewChange("plan");
           }}
         />
       )}
@@ -216,7 +216,7 @@ export function WordLibraryPage({
           value={activeView}
           wordCount={words.length}
           activeDays={daily.plan.activeDays}
-          onChange={setActiveView}
+          onChange={onViewChange}
         />
       </div>
 
@@ -238,6 +238,7 @@ export function WordLibraryPage({
           listStudyWords={listStudyWords}
           studyBlocked={studyBlocked}
           accountId={accountId}
+          planSynced={cloudPlanEnabled}
           onAddWord={openCreate}
           onBulkAdd={openGeneralBulk}
           onBulkAddForDay={bulkAddForDay}

@@ -50,8 +50,8 @@ export function useChatConversation(
     [],
   );
 
-  async function send(content = draft, previouslyFailed?: AiChatRequest["messages"]) {
-    const trimmed = content.trim();
+  async function send(content?: string, previouslyFailed?: AiChatRequest["messages"]) {
+    const trimmed = (content ?? draft).trim();
     if (assessmentActive || (!trimmed && !previouslyFailed) || activeRequest.current) return;
     // Retrying an overloaded provider with the entire chat history may timeout again.
     // Keep the displayed history, but send only the last question after the first failure.
@@ -65,7 +65,7 @@ export function useChatConversation(
     if (!previouslyFailed) setRetryCount(0);
     else setRetryCount(retryAttempt);
     setMessages(conversation);
-    if (!previouslyFailed) setDraft("");
+    if (content === undefined) setDraft("");
     setError("");
     setRetryMessages(null);
     setNeedsSignIn(false);

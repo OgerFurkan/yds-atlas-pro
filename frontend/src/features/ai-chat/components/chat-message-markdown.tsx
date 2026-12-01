@@ -10,7 +10,7 @@ function renderInline(content: string): ReactNode[] {
     switch (token.kind) {
       case "strong":
         return (
-          <strong key={key} className="font-bold text-[#113d60]">
+          <strong key={key} className="font-bold">
             {token.text}
           </strong>
         );
@@ -24,7 +24,7 @@ function renderInline(content: string): ReactNode[] {
         return (
           <code
             key={key}
-            className="rounded bg-[#edf3f7] px-1 py-0.5 font-mono text-[0.9em] text-[#123b59]"
+            className="rounded bg-[var(--atlas-ui-hover)] px-1 py-0.5 font-mono text-[0.9em]"
           >
             {token.text}
           </code>
@@ -36,7 +36,7 @@ function renderInline(content: string): ReactNode[] {
             href={token.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="break-all font-semibold text-[#17649c] underline decoration-[#a4c3d9] underline-offset-2 hover:text-[#0e436a]"
+            className="break-words font-semibold text-[var(--atlas-ui-accent)] underline underline-offset-2 hover:decoration-2"
           >
             {token.text}
           </a>
@@ -54,13 +54,13 @@ function renderInline(content: string): ReactNode[] {
 export function ChatMessageMarkdown({ content }: { content: string }) {
   const blocks = parseChatBlocks(content);
   return (
-    <div className="min-w-0 space-y-2.5 break-words text-[13px] leading-[1.7] text-[#234961] sm:text-sm">
+    <div className="min-w-0 space-y-2.5 break-words text-sm leading-relaxed">
       {blocks.map((block, index): ReactNode => {
         const key = `${index}-${block.kind}`;
         switch (block.kind) {
           case "heading":
             return (
-              <h3 key={key} className="text-sm font-bold leading-6 text-[#123b59]">
+              <h3 key={key} className="text-sm font-bold leading-6">
                 {renderInline(block.text)}
               </h3>
             );
@@ -70,7 +70,7 @@ export function ChatMessageMarkdown({ content }: { content: string }) {
             return (
               <blockquote
                 key={key}
-                className="border-l-[3px] border-[#9ebbd2] bg-[#f4f8fb] px-3 py-2 text-[#345b74]"
+                className="border-l-[3px] border-[var(--atlas-ui-control-border)] bg-[var(--atlas-ui-hover)] px-3 py-2"
               >
                 {renderInline(block.text)}
               </blockquote>
@@ -80,7 +80,7 @@ export function ChatMessageMarkdown({ content }: { content: string }) {
             return (
               <ListTag
                 key={key}
-                className={`ml-5 space-y-1 pl-0 ${block.ordered ? "list-decimal" : "list-disc"} marker:text-[#3b749d]`}
+                className={`ml-5 space-y-1 pl-0 ${block.ordered ? "list-decimal" : "list-disc"} marker:text-[var(--atlas-ui-accent)]`}
               >
                 {withOccurrenceKeys(block.items, (item) => item).map(({ item, key }) => (
                   <li key={key} className="pl-1">
@@ -94,13 +94,13 @@ export function ChatMessageMarkdown({ content }: { content: string }) {
             return (
               <pre
                 key={key}
-                className="max-w-full overflow-x-auto rounded-xl bg-[#eef4f8] p-3 text-xs leading-5 text-[#183c55]"
+                className="max-w-full overflow-x-auto rounded-xl bg-[var(--atlas-ui-hover)] p-3 text-xs leading-5"
               >
                 <code>{block.text}</code>
               </pre>
             );
           case "rule":
-            return <hr key={key} className="border-[#d5e4ed]" />;
+            return <hr key={key} className="border-[var(--atlas-ui-border)]" />;
         }
         return null;
       })}

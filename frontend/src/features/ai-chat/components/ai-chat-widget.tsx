@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppPreferences } from "@/shared/hooks/use-app-preferences";
 import { useChatConversation } from "../hooks/use-chat-conversation";
@@ -7,6 +7,7 @@ import { ChatComposer } from "./chat-composer";
 import { ChatHeader } from "./chat-header";
 import { ChatLauncher } from "./chat-launcher";
 import { ChatTranscript } from "./chat-transcript";
+import "./coach-dock.css";
 
 export function AiChatWidget({
   onLogin,
@@ -18,61 +19,154 @@ export function AiChatWidget({
   owner: string | null;
 }) {
   const { t } = useTranslation();
-  const { mobileChatVisible, setMobileChatVisible } = useAppPreferences();
+  const { mobileChatVisible } = useAppPreferences();
   const [open, setOpen] = useState(false);
-  const widget = useRef<HTMLDivElement>(null);
+  const [panelMounted, setPanelMounted] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
-  useChatDocking(widget, assessmentActive, open, mobileChatVisible);
+  const widget = useRef<HTMLDivElement>(null);
+  const launcherRef = useRef<HTMLButtonElement>(null);
+  const closeRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const returnFocus = useRef(false);
+  const panelId = useId();
+  useChatDocking(widget, assessmentActive, open);
   const conversation = useChatConversation(owner, assessmentActive, setOpen);
+  const welcome = !(
+    conversation.showHistory ||
+    conversation.messages.length ||
+    conversation.busy ||
+    conversation.error ||
+    conversation.needsSignIn
+  );
+
+  useLayoutEffect(() => {
+    if (assessmentActive) {
+      returnFocus.current = false;
+    } else if (open) {
+      closeRef.current?.focus({ preventScroll: true });
+    } else if (returnFocus.current) {
+      returnFocus.current = false;
+      launcherRef.current?.focus({ preventScroll: true });
+    }
+  }, [assessmentActive, open]);
+
   useEffect(() => {
-    if (!open) return;
-    const closeOnEscape = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") setOpen(false);
+    if (!open || assessmentActive) return;
+    const viewport = window.visualViewport;
+    const dock = widget.current;
+    if (!viewport || !dock) return;
+    function update() {
+      if (!viewport || !dock) return;
+      dock.style.setProperty("--atlas-chat-visual-height", `${viewport.height}px`);
+      dock.style.setProperty(
+        "--atlas-chat-keyboard-inset",
+        `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`,
+      );
+    }
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+      dock.style.removeProperty("--atlas-chat-visual-height");
+      dock.style.removeProperty("--atlas-chat-keyboard-inset");
     };
+  }, [open, assessmentActive]);
+
+  const close = useCallback((restoreFocus = true) => {
+    returnFocus.current = restoreFocus;
+    setMenuOpen(false);
+    setOpen(false);
+  }, []);
+
+  useEffect(() => {
+    if (!open || assessmentActive) return;
+    function closeOnOutsideClick(event: MouseEvent) {
+      const panel = panelRef.current;
+      if (panel && !event.composedPath().includes(panel)) close(false);
+    }
+    // The non-modal menu is portaled into the panel. Outside clicks keep their original target.
+    document.addEventListener("click", closeOnOutsideClick, true);
+    return () => document.removeEventListener("click", closeOnOutsideClick, true);
+  }, [open, assessmentActive, close]);
+
+  useEffect(() => {
+    if (!open || assessmentActive) return;
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== "Escape" || event.defaultPrevented || menuOpen) return;
+      if (
+        document.querySelector(
+          '[role="dialog"][data-state="open"],[role="alertdialog"][data-state="open"]',
+        )
+      )
+        return;
+      close();
+    }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open]);
+  }, [open, assessmentActive, menuOpen, close]);
 
   if (assessmentActive) return null;
   return (
     <div
       ref={widget}
-      className={`fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1rem,env(safe-area-inset-bottom))] z-50 flex-col items-end gap-3 chat-wide:right-6 chat-wide:bottom-6 chat-wide:flex ${mobileChatVisible ? "flex" : "hidden"}`}
+      className={`atlas-chat-dock ${mobileChatVisible ? "flex" : "hidden chat-wide:flex"}`}
+      data-open={open}
     >
-      {open && (
+      {panelMounted && (
         <section
-          className="atlas-chat-panel flex h-[min(590px,calc(100dvh-32px-env(safe-area-inset-bottom)-env(safe-area-inset-top)))] w-[min(390px,calc(100vw-32px))] flex-col gap-2.5"
+          ref={panelRef}
+          id={panelId}
+          className="atlas-chat-panel"
+          data-welcome={welcome}
           role="dialog"
           aria-label={t("chat.title")}
           aria-modal="false"
+          aria-hidden={!open}
+          inert={!open}
         >
-          <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border bg-card text-foreground shadow-[0_14px_45px_rgba(17,36,54,0.16)]">
+          <div className="atlas-chat-surface relative flex min-h-0 flex-1 flex-col overflow-hidden">
             <ChatHeader
+              closeRef={closeRef}
+              panelRef={panelRef}
+              welcome={welcome}
               menuOpen={menuOpen}
               setMenuOpen={setMenuOpen}
-              onClose={() => setOpen(false)}
-              onHide={() => setMobileChatVisible(false)}
+              onClose={() => close()}
               onNewChat={conversation.newChat}
               onHistory={conversation.viewHistory}
             />
             <ChatTranscript
               conversation={conversation}
+              welcome={welcome}
               onLogin={() => {
-                setOpen(false);
+                close(false);
                 onLogin();
               }}
             />
           </div>
-
           <ChatComposer
             draft={conversation.draft}
             setDraft={conversation.setDraft}
-            disabled={conversation.busy || conversation.needsSignIn}
+            disabled={conversation.needsSignIn}
+            busy={conversation.busy}
+            error={Boolean(conversation.error)}
             onSubmit={() => void conversation.send()}
           />
         </section>
       )}
-      {!open && <ChatLauncher onOpen={() => setOpen(true)} />}
+      {!open && (
+        <ChatLauncher
+          launcherRef={launcherRef}
+          panelId={panelId}
+          onOpen={() => {
+            setMenuOpen(false);
+            setPanelMounted(true);
+            setOpen(true);
+          }}
+        />
+      )}
     </div>
   );
 }

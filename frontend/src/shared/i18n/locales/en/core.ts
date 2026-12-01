@@ -34,6 +34,8 @@ export const enCore = {
     new: "New",
     learnWords: "Learn new words",
     moreGames: "More learning games will appear here.",
+    plan: "Study plan",
+    toggleTheme: "Switch theme",
   },
   settings: {
     title: "Appearance and language",

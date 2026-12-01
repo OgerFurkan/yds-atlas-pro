@@ -1,0 +1,238 @@
+/* Semantic palette for the Atlas shell and dashboard. Other routes keep their
+ * established shadcn surface and domain tokens until separately migrated. */
+:root {
+  --atlas-ui-shell-width: 85rem;
+  --atlas-ui-radius: 1rem;
+  --atlas-ui-canvas: #faf8f5;
+  --atlas-ui-nav: #fff;
+  --atlas-ui-surface: #fff;
+  --atlas-ui-elevated: #fff;
+  --atlas-ui-border: #e5e0d9;
+  --atlas-ui-control-border: #887968;
+  --atlas-ui-fg: #132440;
+  --atlas-ui-muted: #52647a;
+  --atlas-ui-primary: #ff8a16;
+  --atlas-ui-primary-fg: #281407;
+  --atlas-ui-primary-hover: #ffab45;
+  --atlas-ui-hover: #f2f0ec;
+  --atlas-ui-active: #eee9e2;
+  --atlas-ui-selected: #fff0dc;
+  --atlas-ui-selected-hover: #ffe6c8;
+  --atlas-ui-selected-fg: #873c0a;
+  --atlas-ui-focus: #a84a04;
+  --atlas-ui-accent: #a84a04;
+  --atlas-ui-accent-soft: #fff0dc;
+  --atlas-ui-progress: #d35c09;
+  --atlas-ui-track: #e5e9f0;
+  --atlas-ui-disabled: #ebeef2;
+  --atlas-ui-disabled-fg: #667383;
+  --atlas-ui-success: #206848;
+  --atlas-ui-success-bg: #e7f4ec;
+  --atlas-ui-warning: #825016;
+  --atlas-ui-warning-bg: #fcf1de;
+  --atlas-ui-error: #9d3029;
+  --atlas-ui-error-bg: #ffefeb;
+  --atlas-ui-letter: #f1f3f7;
+  --atlas-ui-letter-fg: #455771;
+  --atlas-ui-violet-surface: #eae0fb;
+  --atlas-ui-violet-border: #d7c0f5;
+  --atlas-ui-violet-ink: #6936ad;
+  --atlas-ui-amber-surface: #fce6cc;
+  --atlas-ui-amber-border: #eac69a;
+  --atlas-ui-amber-ink: #995014;
+  --atlas-ui-blue-surface: #d9ebfc;
+  --atlas-ui-blue-border: #b6d5f1;
+  --atlas-ui-blue-ink: #24669f;
+  --atlas-ui-green-surface: #d8f0e0;
+  --atlas-ui-green-border: #b4dcc5;
+  --atlas-ui-green-ink: #22774d;
+  --atlas-ui-shadow: 0 1px 2px #19263a0b, 0 5px 16px #19263a08;
+  --atlas-ui-popup-shadow: 0 12px 34px #19263a20;
+  --atlas-compass-ring: #607089;
+}
+
+html[data-theme="dark"] {
+  --atlas-ui-canvas: #101827;
+  --atlas-ui-nav: #151e2d;
+  --atlas-ui-surface: #192435;
+  --atlas-ui-elevated: #202c3e;
+  --atlas-ui-border: #344156;
+  --atlas-ui-control-border: #7e8da4;
+  --atlas-ui-fg: #f1f4fa;
+  --atlas-ui-muted: #a6b3c6;
+  --atlas-ui-primary: #ff941e;
+  --atlas-ui-primary-fg: #251307;
+  --atlas-ui-primary-hover: #ffb466;
+  --atlas-ui-hover: #202d40;
+  --atlas-ui-active: #324159;
+  --atlas-ui-selected: #243145;
+  --atlas-ui-selected-hover: #2e3c51;
+  --atlas-ui-selected-fg: #ffb462;
+  --atlas-ui-focus: #ffb462;
+  --atlas-ui-accent: #ffb462;
+  --atlas-ui-accent-soft: #2d3140;
+  --atlas-ui-progress: #ffa427;
+  --atlas-ui-track: #3a495e;
+  --atlas-ui-disabled: #273447;
+  --atlas-ui-disabled-fg: #a1aec2;
+  --atlas-ui-success: #8bdfb2;
+  --atlas-ui-success-bg: #203c34;
+  --atlas-ui-warning: #f4c183;
+  --atlas-ui-warning-bg: #3c3123;
+  --atlas-ui-error: #ffafa6;
+  --atlas-ui-error-bg: #422a32;
+  --atlas-ui-letter: #253246;
+  --atlas-ui-letter-fg: #c5d1e3;
+  --atlas-ui-violet-surface: #29253b;
+  --atlas-ui-violet-border: #4c4261;
+  --atlas-ui-violet-ink: #d2b8f4;
+  --atlas-ui-amber-surface: #302a2b;
+  --atlas-ui-amber-border: #59473f;
+  --atlas-ui-amber-ink: #efbb98;
+  --atlas-ui-blue-surface: #203043;
+  --atlas-ui-blue-border: #3c546e;
+  --atlas-ui-blue-ink: #a5cdf1;
+  --atlas-ui-green-surface: #203632;
+  --atlas-ui-green-border: #3a5c50;
+  --atlas-ui-green-ink: #a4ddbe;
+  --atlas-ui-shadow: 0 1px 2px #0003, 0 5px 16px #0002;
+  --atlas-ui-popup-shadow: 0 12px 34px #0005;
+  --atlas-compass-ring: #dee7f5;
+}
+
+.atlas-shell-width {
+  max-width: var(--atlas-ui-shell-width);
+}
+
+.atlas-header {
+  color: var(--atlas-ui-fg);
+  background: var(--atlas-ui-nav);
+  border-color: var(--atlas-ui-border);
+}
+
+.atlas-header__brand {
+  color: var(--atlas-ui-fg);
+}
+.atlas-header__brand small,
+.atlas-header__menu-label,
+.atlas-header__menu-description {
+  color: var(--atlas-ui-muted);
+}
+
+.atlas-header__control,
+.atlas-nav-item {
+  color: var(--atlas-ui-fg);
+}
+
+.atlas-header__control:hover,
+.atlas-nav-item:hover {
+  color: var(--atlas-ui-fg);
+  background: var(--atlas-ui-hover);
+}
+
+.atlas-header__control:active,
+.atlas-nav-item:active {
+  background: var(--atlas-ui-active);
+}
+.atlas-header__control--theme {
+  border-color: var(--atlas-ui-control-border);
+}
+.atlas-header__signin,
+.atlas-header__avatar {
+  color: var(--atlas-ui-fg);
+  background: var(--atlas-ui-letter);
+}
+.atlas-header__signin {
+  border: 1px solid var(--atlas-ui-control-border);
+}
+.atlas-nav-item {
+  position: relative;
+  border-radius: 0.65rem;
+}
+.atlas-nav-item[aria-current="page"] {
+  background: var(--atlas-ui-selected);
+  color: var(--atlas-ui-selected-fg);
+}
+.atlas-nav-item[aria-current="page"]:hover {
+  background: var(--atlas-ui-selected-hover);
+}
+.atlas-nav-item__label {
+  position: relative;
+}
+.atlas-nav-item__label::after {
+  position: absolute;
+  inset-inline: 0;
+  inset-block-end: -0.28rem;
+  width: 0;
+  height: 2px;
+  margin-inline: auto;
+  border-radius: 2px;
+  background: var(--atlas-ui-accent);
+  opacity: 0;
+  content: "";
+  transition:
+    width 360ms var(--atlas-motion-ease),
+    opacity 360ms var(--atlas-motion-ease);
+}
+.atlas-nav-item[aria-current="page"] .atlas-nav-item__label::after {
+  width: 78%;
+  opacity: 1;
+}
+.atlas-nav-item:is(:hover, :focus-visible) .atlas-nav-item__label::after {
+  width: 100%;
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-nav-item__label::after {
+    transition: none;
+  }
+}
+.atlas-header__popup {
+  color: var(--atlas-ui-fg);
+  border-color: var(--atlas-ui-border);
+  background: var(--atlas-ui-elevated);
+  box-shadow: var(--atlas-ui-popup-shadow);
+}
+.atlas-header__menu-icon {
+  color: var(--atlas-ui-selected-fg);
+  background: var(--atlas-ui-selected);
+}
+.atlas-header__menu-item:focus {
+  color: var(--atlas-ui-fg);
+  background: var(--atlas-ui-selected);
+}
+.atlas-footer {
+  color: var(--atlas-ui-muted);
+}
+.atlas-footer > div {
+  border-color: var(--atlas-ui-border);
+}
+.atlas-header :focus-visible,
+.atlas-header__popup :focus-visible,
+.focused-dashboard :focus-visible {
+  outline: 2px solid var(--atlas-ui-focus);
+  outline-offset: 3px;
+  box-shadow: none;
+}
+@media (max-width: 767px) {
+  .atlas-header__nav {
+    color: var(--atlas-ui-fg);
+    border-color: var(--atlas-ui-border);
+    background: var(--atlas-ui-elevated);
+  }
+  .atlas-nav-item__label::after {
+    display: none;
+  }
+  .atlas-nav-item[aria-current="page"]::after {
+    position: absolute;
+    inset-inline: auto 0.75rem;
+    top: 0;
+    bottom: 0;
+    width: 2px;
+    height: 1rem;
+    margin: auto 0;
+    border-radius: 2px;
+    background: var(--atlas-ui-accent);
+    content: "";
+  }
+}

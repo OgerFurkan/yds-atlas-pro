@@ -298,12 +298,15 @@ test.skipIf(!adminUrl || !writerUrl)(
       },
     });
     const assessmentWriter = createAssessmentWriter(serviceUrl);
+    const serviceKey = process.env.ATLAS_ISOLATED_SERVICE_KEY;
     const app = createApp(
       readConfig({
         APP_ORIGINS: `http://127.0.0.1:${loopbackPort("ATLAS_ISOLATED_WEB_PORT", 5178)}`,
         SUPABASE_URL: gateway.url.href,
         SUPABASE_PUBLISHABLE_KEY: "isolated-test-only",
         SUPABASE_ASSESSMENT_DATABASE_URL: serviceUrl,
+        SUPABASE_SECRET_KEY: serviceKey,
+        ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
       }),
       { assessmentWriter },
     );
@@ -314,7 +317,6 @@ test.skipIf(!adminUrl || !writerUrl)(
     try {
       expect(await (await api("/api/ready", {})).json()).toEqual({ status: "ready" });
       const [a, b] = await Promise.all([localAccount(), localAccount()]);
-      const serviceKey = process.env.ATLAS_ISOLATED_SERVICE_KEY;
       if (!serviceKey) throw new Error("Synthetic service key required");
       await verifyControlCenter(gateway.url.href, a, b, serviceKey);
       if (process.env.ATLAS_ISOLATED_WEB_BUILD) {
@@ -331,7 +333,7 @@ test.skipIf(!adminUrl || !writerUrl)(
               cefr: "B2",
               usageNote: "Sentetik çalışma.",
               examples: Array.from({ length: 5 }, (_, example) => ({
-                sentence: `Marker ${index} shows ${word} in sentence ${example}.`,
+                sentence: `Marker ${index} includes ${word} and acquire in sentence ${example}.`,
                 translation: `${meaning} örneği ${example}.`,
                 difficulty: ["easy", "easy", "medium", "yds", "yds"][example],
                 translationFocus: [meaning],
@@ -602,6 +604,14 @@ test.skipIf(!adminUrl || !writerUrl)(
           "seed",
         ]) {
           expect(view).not.toHaveProperty(field);
+        }
+        if (view.choices?.some((option) => !option.side) && view.feedback !== undefined) {
+          expect(view.answerFeedback?.selected).toEqual(expect.any(String));
+          expect(view.choices.some((option) => option.text === view.answerFeedback?.correct)).toBe(
+            true,
+          );
+        } else {
+          expect(view.answerFeedback).toBeUndefined();
         }
         let action: OnlineAction;
         if (view.confidence) action = { kind: "confidence", value: 0 };

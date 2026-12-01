@@ -1,4 +1,4 @@
-import { type ReactNode, useLayoutEffect, useState } from "react";
+import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
 type TooltipPlacement = {
@@ -18,15 +18,18 @@ export function ViewportTooltip({
   children,
   onEscape,
   onPointerEnter,
+  onBlur,
   onPointerLeave,
 }: {
   anchor: HTMLElement | null;
   id: string;
   children: ReactNode;
   onEscape: () => void;
+  onBlur: (event: FocusEvent<HTMLElement>) => void;
   onPointerEnter: () => void;
   onPointerLeave: (event: PointerEvent) => void;
 }) {
+  const portal = useRef<HTMLSpanElement>(null);
   const [placement, setPlacement] = useState<TooltipPlacement | null>(null);
   useLayoutEffect(() => {
     if (!anchor) return;
@@ -58,8 +61,10 @@ export function ViewportTooltip({
       }
       const sentence =
         anchor.closest("[data-testid=english-sentence-tooltips]")?.getBoundingClientRect() ?? rect;
-      const belowSpace = bottom - sentence.bottom - 8;
-      const aboveSpace = sentence.top - top - 8;
+      const belowEdge = bottom - sentence.bottom >= 188 ? sentence.bottom : rect.bottom;
+      const aboveEdge = sentence.top - top >= 188 ? sentence.top : rect.top;
+      const belowSpace = bottom - belowEdge - 8;
+      const aboveSpace = aboveEdge - top - 8;
       const sheet =
         Math.max(belowSpace, aboveSpace) < 180 &&
         bottom - rect.bottom >= rect.top - top &&
@@ -69,12 +74,7 @@ export function ViewportTooltip({
       const x = sheet
         ? (left + right) / 2
         : Math.max(left + width / 2, Math.min(right - width / 2, rect.left + rect.width / 2));
-      // Keep the selected line visible even when the complete paragraph is taller than the viewport.
-      const y = sheet
-        ? bottom
-        : below
-          ? Math.min(sentence.bottom + 8, Math.max(rect.bottom + 8, bottom - 180))
-          : Math.max(sentence.top - 8, Math.min(rect.top - 8, top + 180));
+      const y = sheet ? bottom : below ? belowEdge + 8 : aboveEdge - 8;
       setPlacement({
         anchor,
         x,
@@ -101,10 +101,22 @@ export function ViewportTooltip({
       window.removeEventListener("scroll", align, true);
     };
   }, [anchor]);
-  if (!placement || placement.anchor !== anchor || typeof document === "undefined") return null;
+  const visible = placement !== null && placement.anchor === anchor;
+  useLayoutEffect(() => {
+    const node = portal.current;
+    if (!visible || !node || typeof node.showPopover !== "function") return;
+    node.showPopover();
+    return () => {
+      if (node.matches(":popover-open")) node.hidePopover();
+    };
+  }, [visible]);
+  if (!visible || !placement || typeof document === "undefined") return null;
   return createPortal(
     <span
       id={id}
+      ref={portal}
+      popover="manual"
+      onBlur={onBlur}
       role="dialog"
       aria-label="Kelime bilgisi"
       onKeyDown={(event) => {
@@ -119,6 +131,8 @@ export function ViewportTooltip({
       data-layout={placement.sheet ? "sheet" : "popover"}
       style={{
         position: "fixed",
+        inset: "auto",
+        margin: 0,
         top: placement.y,
         left: placement.x,
         width: placement.width,

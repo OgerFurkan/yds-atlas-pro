@@ -32,6 +32,7 @@ export function DailyPlanView({
   listStudyWords,
   studyBlocked,
   accountId = null,
+  planSynced,
   onAddWord,
   onBulkAdd,
   onBulkAddForDay,
@@ -60,6 +61,7 @@ export function DailyPlanView({
   listStudyWords: () => WordEntry[];
   studyBlocked: boolean;
   accountId?: string | null;
+  planSynced: boolean;
   onAddWord: () => void;
   onBulkAdd: () => void;
   onBulkAddForDay: (day: number) => void;
@@ -187,7 +189,7 @@ export function DailyPlanView({
         {selectedDay === null && studyFeedback}
         <div
           id="daily-plan-study-area"
-          className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3"
+          className="grid min-w-0 auto-rows-[17rem] grid-cols-1 gap-3 min-[700px]:grid-cols-2 xl:grid-cols-3"
         >
           {visibleGroups.map((group) => (
             <DailyGroupCard
@@ -200,7 +202,6 @@ export function DailyPlanView({
               studyState={stateFor(group)}
               healthIssue={healthIssue}
               canCompleteContent={Boolean(accountId) && !studyBlocked}
-              onRecheck={recheck}
               onComplete={(group) => {
                 if (studyBlocked || !accountId) {
                   setAiNotice({
@@ -292,6 +293,7 @@ export function DailyPlanView({
         />
       )}
       <DailyPlanDayDialog
+        planSynced={planSynced}
         selectedDay={selectedDay}
         search={search}
         setSearch={setSearch}

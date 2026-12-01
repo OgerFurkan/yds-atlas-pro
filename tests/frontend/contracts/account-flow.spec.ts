@@ -1,7 +1,7 @@
 import { mockOrigin } from "../../../frontend/config/playwright/loopback";
 import { expect, type Page, test } from "../../../frontend/config/playwright/test-fixtures";
 import { createSession } from "../../../packages/shared/src/game-engine";
-import type { GameSession } from "../../../packages/shared/src/index";
+import type { GameSession, OnlineView } from "../../../packages/shared/src/index";
 import { healthyGemini } from "../fixtures/day-study-mock";
 import { readyDayWords } from "../fixtures/day-study-words";
 
@@ -380,18 +380,18 @@ test("chat menu cancels pending requests and restores the previous conversation"
     const chat = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
     await chat.getByRole("button", { name: "Indicate ne demek?", exact: true }).click();
     await expect(chat.getByRole("status")).toBeVisible();
-    await chat.getByRole("button", { name: /YDS Atlas AI/ }).click();
-    await chat.getByRole("button", { name: "Yeni sohbet" }).click();
+    await chat.getByRole("button", { name: "Atlas AI Coach" }).click();
+    await chat.getByRole("menuitem", { name: "Yeni sohbet" }).click();
     await expect(
       chat.getByRole("heading", {
-        name: "Merhaba Ben Atlas, sana nasıl yardımcı olabilirim?",
+        name: "Merhaba! Bugün birlikte ne çalışalım?",
         exact: true,
       }),
     ).toBeVisible();
     releaseResponse();
     await expect(chat.getByText("Late reply")).toHaveCount(0);
-    await chat.getByRole("button", { name: /YDS Atlas AI/ }).click();
-    await chat.getByRole("button", { name: "Sohbet geçmişi" }).click();
+    await chat.getByRole("button", { name: "Atlas AI Coach" }).click();
+    await chat.getByRole("menuitem", { name: "Sohbet geçmişi" }).click();
     await chat.getByRole("button", { name: "Indicate ne demek?", exact: true }).click();
     await expect(chat.getByText("Indicate ne demek?", { exact: true })).toBeVisible();
   } finally {
@@ -1117,16 +1117,24 @@ test("online assessment restores the current question without a browser draft", 
   const routeName = "/api/learning/online";
   const token = "0123456789abcdef0123456789abcdef";
   let cancelled = false;
-  const question = {
+  const question: OnlineView = {
     id,
     revision: 3,
     phase: "final-meaning",
     status: "active",
     total: 5,
+    batchSize: 5,
+    groupMatching: true,
+    finalMatching: true,
     group: 1,
     done: 0,
     prompt: "Evidence",
-    choices: [{ token, text: "Kanıt" }],
+    choices: [
+      { token, text: "Kanıt" },
+      { token: "1123456789abcdef0123456789abcdef", text: "Başarı" },
+      { token: "2123456789abcdef0123456789abcdef", text: "Kaynak" },
+      { token: "3123456789abcdef0123456789abcdef", text: "İhtimal" },
+    ],
   };
   await page.route("**" + routeName + "**", async (route) => {
     const request = route.request();
@@ -1149,9 +1157,13 @@ test("online assessment restores the current question without a browser draft", 
   await page.goto("/");
   await login(page);
   await page.goto("/#game");
-  await expect(page.getByRole("button", { name: "Kanıt", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "A Kanıt", exact: true })).toBeEnabled();
   await page.reload();
-  await expect(page.getByRole("button", { name: "Kanıt", exact: true })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "A Kanıt", exact: true })).toBeEnabled();
+  await expect(page.getByRole("progressbar", { name: "Oyun ilerlemesi" })).toHaveAttribute(
+    "aria-valuenow",
+    "71",
+  );
   expect(
     cloud.requests.filter(
       (request) => request.path === "/api/learning/session" && request.method !== "GET",
@@ -1338,6 +1350,9 @@ test("discarded cloud task does not reappear after reloading", async ({ page }) 
   await page.getByRole("button", { name: "Görevi iptal et" }).click();
   await confirmation.getByRole("button", { name: "Çalışmayı sonlandır" }).click();
   const resume = page.getByRole("button", { name: "Kaldığım yerden devam et" });
+  // The dialog closes after the acknowledged cloud write and local draft commit.
+  await expect(confirmation).toBeHidden();
+  await expect(page.locator("#task-intro")).toBeVisible();
   await expect(resume).toHaveCount(0);
   expect(cloud.accounts[alice].session).toMatchObject({
     snapshot: { id: snapshot.id, discarded: true, saved: false },
@@ -1477,7 +1492,7 @@ test("day preparation cancels late results and reports a quota error on retry", 
     await expect(study).toBeDisabled();
     await expect(
       page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
-    ).toHaveAttribute("value", "0");
+    ).toHaveAttribute("aria-valuenow", "0");
     await page.getByRole("button", { name: "Hazırlığı iptal et" }).click();
     release();
     await expect(page).toHaveURL(/#library$/);
@@ -1514,8 +1529,11 @@ test("day preparation timeout leaves the day visible and stops the progress indi
     page.getByRole("alert").filter({ hasText: /Hazırlık zaman aşımına uğradı/ }),
   ).toBeVisible();
   await expect(
-    page.getByRole("status").filter({ hasText: /Hazırlık zaman aşımına uğradı/ }),
+    page.getByRole("status").filter({ hasText: /Hazırlık tamamlanamadı/ }),
   ).toBeVisible();
+  await expect(
+    page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
+  ).toHaveAttribute("aria-valuenow", "0");
   await expect(page.getByRole("button", { name: "Hazırlığı iptal et" })).toHaveCount(0);
   await expect(page).toHaveURL(/#library$/);
   expect(

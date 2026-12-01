@@ -1,4 +1,4 @@
-﻿import { expect, type Page, test } from "../../../frontend/config/playwright/test-fixtures";
+import { expect, type Page, test } from "../../../frontend/config/playwright/test-fixtures";
 import { readyDayWords } from "../fixtures/day-study-words";
 import { installSpeechMock } from "../helpers/speech-mock";
 
@@ -279,13 +279,27 @@ test("daily task survives reload, shows translated cards and automatically saves
   await expect(
     page.getByText("Puansız pratik tamamlandı. Kelime puanların korundu.", { exact: true }).first(),
   ).toBeVisible();
+  const accuracy = page.getByRole("progressbar", { name: "İlk denemede doğruluk", exact: true });
+  await expect(accuracy).toHaveAttribute("aria-valuenow", "100");
+  await expect(accuracy).toContainText("100%");
+  await expect(
+    page.getByRole("progressbar", { name: "İlk denemede doğruluk", exact: true }),
+  ).toHaveCount(1);
+  await accuracy.screenshot({
+    path: test.info().outputPath(`guest-practice-result-${test.info().project.name}.png`),
+    animations: "disabled",
+  });
   const scores = await page.evaluate(() =>
     JSON.parse(localStorage.getItem("yds-atlas-words-v1") ?? "[]").map(
       (word: { score: number }) => word.score,
     ),
   );
   expect(scores).toEqual([...Array(5).fill(20), ...Array(15).fill(60)]);
-  await page.goto("/#home");
+  await page
+    .getByRole("banner")
+    .getByRole("button", { name: "Ana Sayfa", exact: true })
+    .first()
+    .click();
   await expect(page.getByRole("progressbar", { name: "Günlük kelime hedefi" })).toHaveAttribute(
     "aria-valuenow",
     "100",
@@ -293,6 +307,30 @@ test("daily task survives reload, shows translated cards and automatically saves
   await expect(page.getByRole("complementary", { name: "Günlük çalışma serisi" })).toContainText(
     "1",
   );
+  const mascot = page.locator(".focused-scene__mascot");
+  if (test.info().project.name === "desktop") {
+    await page.waitForFunction(
+      () => {
+        const scene = document.querySelector<HTMLElement>(".focused-scene__mascot");
+        return (
+          scene && !["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(scene).transform)
+        );
+      },
+      undefined,
+      { timeout: 4000 },
+    );
+  } else {
+    await expect(mascot).toHaveAttribute("data-mascot-motion", "static");
+  }
+  await expect(page.getByRole("button", { name: "Takvim", exact: true })).toHaveAttribute(
+    "aria-expanded",
+    "true",
+  );
+  const completedDay = page.locator('.streak-calendar__day[aria-current="date"]');
+  await expect(completedDay).toHaveAttribute("data-status", "completed");
+  await page.screenshot({
+    path: test.info().outputPath(`completed-calendar-${test.info().project.name}.png`),
+  });
   await expectNoOverflow(page);
   expect(errors).toEqual([]);
 });

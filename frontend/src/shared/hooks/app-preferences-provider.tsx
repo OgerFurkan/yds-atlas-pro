@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import i18n from "@/shared/i18n/i18n";
 import {
   type AppLanguage,
@@ -49,7 +49,7 @@ export function AppPreferencesProvider({ children }: { children: ReactNode }) {
     void i18n.changeLanguage(language);
   }, [language]);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const root = document.documentElement;
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     const applyTheme = () => {

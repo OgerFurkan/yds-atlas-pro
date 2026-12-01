@@ -35,6 +35,8 @@ export const trCore = {
     new: "Yeni",
     learnWords: "Yeni kelimeler öğren",
     moreGames: "Yeni öğrenme oyunları burada yerini alacak.",
+    plan: "Çalışma Planı",
+    toggleTheme: "Temayı değiştir",
   },
   settings: {
     title: "Görünüm ve dil",

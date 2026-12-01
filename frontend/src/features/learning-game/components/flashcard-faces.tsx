@@ -13,14 +13,20 @@ const hiddenBackface: CSSProperties = {
 };
 
 const FACE_SIZE =
-  "relative col-start-1 row-start-1 flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-3xl border px-5 py-6 sm:min-h-[480px] sm:px-8 sm:py-8";
+  "relative col-start-1 row-start-1 flex min-h-[340px] min-w-0 flex-col overflow-hidden rounded-3xl border px-5 py-6 sm:min-h-[420px] sm:px-8 sm:py-8";
 
 const frontBackground = {
   background:
-    "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.15), transparent 55%), linear-gradient(153deg, #194561 0%, #113650 46%, #09263B 100%)",
+    "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.15), transparent 55%), linear-gradient(145deg, #1d3652 0%, #162b43 52%, #122438 100%)",
 };
 
-export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: boolean }) {
+export function FlashcardFront({
+  word,
+  hidden,
+}: {
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr" | "usageNote">;
+  hidden: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <span
@@ -82,7 +88,13 @@ export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: bool
   );
 }
 
-export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boolean }) {
+export function FlashcardBack({
+  word,
+  hidden,
+}: {
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr" | "usageNote">;
+  hidden: boolean;
+}) {
   const { t } = useTranslation();
   const meaning = word.meanings.join(" · ");
   const hasCefr = word.cefr && word.cefr !== "Belirtilmedi";
@@ -116,7 +128,7 @@ export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boole
         </span>
       </span>
 
-      <span className="relative z-10 mt-8 flex flex-col items-center gap-3 text-center">
+      <span className="relative z-10 mt-5 flex flex-col items-center gap-3 text-center">
         <FittedWord
           text={word.word}
           maxSize={45}
@@ -143,7 +155,7 @@ export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boole
         </span>
       </span>
 
-      <span className="relative z-10 my-6 flex items-center gap-3">
+      <span className="relative z-10 my-4 flex items-center gap-3">
         <span className="h-px flex-1 bg-slate-200" />
         <span className="size-1.5 rounded-full bg-atlas-orange" />
         <span className="h-px flex-1 bg-slate-200" />

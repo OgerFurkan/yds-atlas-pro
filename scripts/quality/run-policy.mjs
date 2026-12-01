@@ -89,8 +89,7 @@ export function browserSummary(report, name, discovery) {
       title === "sign-up slides the Atlas panel to the right and sign-in slides it back") ||
     (name === "cloud-browser" &&
       project === "desktop" &&
-      title ===
-        "mobile Atlas bubble can be hidden and restored without losing the conversation draft");
+      title === "mobile Atlas dismisses on outside taps without losing the conversation draft");
   let passed = 0,
     skipped = 0;
   const expected = browserInventory(discovery);

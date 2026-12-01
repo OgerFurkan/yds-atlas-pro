@@ -126,7 +126,7 @@ test("a failed second write reports the group setting failure and leaves a reada
 });
 
 async function prepareWord(page: Page, name: string) {
-  await page.getByRole("button", { name: "İlk kelimeni ekle" }).click();
+  await page.getByRole("button", { name: "Kelime ekle", exact: true }).click();
   const input = page.getByRole("textbox", { name: /İngilizce kelime/ });
   await input.fill(name);
   await input.press("Tab");

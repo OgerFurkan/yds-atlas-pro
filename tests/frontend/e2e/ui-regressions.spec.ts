@@ -114,14 +114,118 @@ test("a first dictionary download failure can be retried without losing the prep
   expect(attempts).toBe(2);
 });
 
-test("Atlas introduces himself next to the daily goal on desktop and mobile", async ({ page }) => {
+test("Atlas uses the approved study scene next to the daily goal on desktop and mobile", async ({
+  page,
+}) => {
   await page.goto("/");
   await expect(
     page.getByRole("figure", { name: "Atlas, YDS Atlas maskotu ve öğrenme arkadaşın" }),
   ).toBeVisible();
-  await expect(page.getByText("Ben Atlas, öğrenme arkadaşın!", { exact: true })).toBeVisible();
+  const scene = page.locator(".focused-scene img");
+  await expect(scene).toHaveAttribute("src", "/brand/atlas-hero-study.png");
+  await expect(scene).toHaveJSProperty("naturalWidth", 1536);
+  await expect(page.locator('.focused-module img[src^="/brand/atlas-library-"]')).toHaveCount(4);
+  await expect(page.locator('main img[src="/brand/atlas-mascot.png"]')).toHaveCount(0);
   await expect(page.getByText("YDS Atlas'ın maskotu", { exact: true })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("home reflows at 280 CSS pixels without clipping the menu or shifting between months", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 280, height: 620 });
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00+03:00"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.addInitScript(() => {
+    localStorage.setItem("yds-atlas-completed-days-v1", JSON.stringify({ "2026-11-01": true }));
+  });
+  await page.goto("/");
+  const library = page.locator(".focused-library");
+  const cards = library.locator(".focused-module");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.last()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
+
+  const month = page.locator(".streak-calendar__days");
+  await expect(month.locator("[data-date]")).toHaveCount(31);
+  const height = (await month.boundingBox())?.height;
+  await expect(page.getByRole("button", { name: "Önceki ay" })).toBeEnabled();
+  await page.getByRole("button", { name: "Önceki ay" }).click();
+  await expect(month.locator("[data-date]")).toHaveCount(30);
+  expect((await month.boundingBox())?.height).toBe(height);
+
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.locator('button[aria-controls="main-navigation"]').click();
+  const menu = await page.locator("#main-navigation").boundingBox();
+  expect(menu).not.toBeNull();
+  expect(menu!.x).toBeGreaterThanOrEqual(0);
+  expect(menu!.x + menu!.width).toBeLessThanOrEqual(280);
+  expect(menu!.y + menu!.height).toBeLessThanOrEqual(620);
+});
+
+test("daily goal paints no indicator at zero and keeps exact accessible progress", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-01T12:00:00+03:00"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const progress = page.locator(".focused-goal__progress");
+  const indicator = progress.locator("[data-slot=progress-indicator]");
+  for (const count of [0, 1, 5, 10, 19, 20, 21]) {
+    await page.evaluate((value) => {
+      const key = "yds-atlas-daily-progress-v1";
+      const entries = Array.from({ length: value }, (_, index) => `visual-${index}`);
+      localStorage.setItem(key, JSON.stringify({ "2026-12-01": entries }));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
+    }, count);
+    const completed = Math.min(20, count);
+    await expect(progress).toHaveAttribute("aria-valuenow", String(completed * 5));
+    await expect(progress).toHaveAttribute("aria-valuetext", new RegExp(`^${completed} / 20 `));
+    await expect(indicator).toHaveCSS("visibility", count ? "visible" : "hidden");
+    const ratio = await progress.evaluate((track) => {
+      const { left, width } = track.getBoundingClientRect();
+      const fill = track.firstElementChild?.getBoundingClientRect();
+      return Math.max(0, (Number(fill?.right) - left) / width);
+    });
+    expect(ratio).toBeCloseTo(completed / 20, 2);
+  }
+});
+
+test("calendar opens by default and keeps a closed panel out of keyboard navigation", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const trigger = page.getByRole("button", { name: "Takvim", exact: true });
+  const calendar = page.getByRole("region", { name: /\d{4}/ });
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  await expect(calendar).toBeVisible();
+  const panel = page.locator(".focused-streak__disclosure");
+  await expect(panel).toHaveCSS("transition-duration", "0s");
+  await expect(calendar.getByText("Bu ay hedefe ulaşılan günler")).toBeVisible();
+  await expect(calendar.locator("[data-month-completions]")).toHaveText("0 gün");
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveAttribute("inert", "");
+  await expect(calendar).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("button", { name: "Kütüphaneye git", exact: true })).toBeFocused();
+  await page.getByRole("button", { name: "Temayı değiştir", exact: true }).click();
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await trigger.click();
+  await expect(calendar).toBeVisible();
+});
+
+test("empty home offers one entry into word creation and no filler review card", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await expect(page.locator(".focused-study")).toHaveCount(0);
+  const add = page.getByRole("button", { name: "Kelime ekle", exact: true });
+  await expect(add).toHaveCount(1);
+  await add.click();
+  await expect(page.getByRole("textbox", { name: /İngilizce kelime/ })).toBeVisible();
 });
 
 test("appearance and language preferences persist and library cards stay distinct in dark mode", async ({
@@ -166,7 +270,22 @@ test("appearance and language preferences persist and library cards stay distinc
   });
   await page.goto("/");
   await expect(page).toHaveTitle("YDS Atlas Pro | YDS Kelime Öğrenme");
-  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", "/atlas-pro-mark.svg");
+  const favicon = "/brand/atlas-compass.svg";
+  await expect(page.locator('link[rel="icon"]')).toHaveAttribute("href", favicon);
+  const icon = await page.request.get(favicon);
+  expect(icon.ok()).toBe(true);
+  expect(await icon.text()).toContain('id="atlas-compass"');
+
+  const review = page.getByRole("region", { name: "Tekrar zamanı!" });
+  await expect(review).toContainText("1 kelimeyi tekrar ederek bilgini taze tut.");
+  await review.getByRole("button", { name: "Tekrara başla" }).click();
+  await expect(
+    page.getByRole("button", { name: "Tekrar gerektiren 1", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const reviewWords = page.locator(".library-word-card");
+  await expect(reviewWords).toHaveCount(1);
+  await expect(reviewWords.first()).toContainText("Quokka");
+  await page.goto("/#home");
   await page.getByRole("button", { name: "Menüyü aç" }).click();
   await page.getByRole("button", { name: "Ayarlar" }).click();
   const dialog = page.getByRole("dialog");
@@ -183,7 +302,7 @@ test("appearance and language preferences persist and library cards stay distinc
   await page.getByRole("button", { name: "Close dialog" }).click();
   await page.reload();
   await expect(
-    page.getByRole("heading", { name: "Where would you like to start today?" }),
+    page.getByRole("heading", { name: "Take another step toward your goals." }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.screenshot({
@@ -347,30 +466,57 @@ test("Atlas chat opens as a branded assistant and asks guests to sign in before 
   await page.getByRole("button", { name: "Atlas'a sor" }).click();
   const chat = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
   await expect(chat).toBeVisible();
-  expect(
-    await chat.locator("form").evaluate((element) => getComputedStyle(element).backgroundColor),
-  ).toBe("rgb(255, 255, 255)");
+  await expect(chat.getByRole("heading")).toHaveCSS("text-align", "center");
+  await expect(chat.locator(".atlas-chat-header img")).toHaveCount(0);
+  await expect(chat.locator("img")).toHaveCount(1);
+  await expect(chat.locator(".atlas-chat-surface .atlas-chat-welcome__portrait")).toBeVisible();
+  await expect(chat.locator(".atlas-chat-surface + form")).toBeVisible();
+  await expect(chat.locator("form")).toHaveCSS("background-color", "rgb(25, 36, 53)");
+  await expect(chat.locator("form")).toHaveCSS("color", "rgb(241, 244, 250)");
   await expect(page.getByRole("button", { name: "Atlas'a sor" })).toHaveCount(0);
   await page.screenshot({
     path: test.info().outputPath(`atlas-chat-${test.info().project.name}.png`),
     fullPage: true,
   });
   await expect(
-    chat.getByText("Merhaba! Bir kelime, çeviri veya YDS sorusu sorabilirsin."),
+    chat.getByRole("heading", { name: "Merhaba! Bugün birlikte ne çalışalım?" }),
   ).toBeVisible();
+  const launcher = page.getByRole("button", { name: "Atlas'a sor" });
+  const trigger = chat.getByRole("button", { name: "Atlas AI Coach" });
+  await chat.getByRole("textbox").fill("Korunan taslak");
+  await trigger.click();
+  await expect(chat.getByRole("menuitem")).toHaveCount(2);
+  await page.keyboard.press("Escape");
+  await expect(chat.getByRole("menu")).toBeHidden();
+  await expect(chat).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(chat).toBeHidden();
+  await expect(launcher).toBeFocused();
+  await launcher.click();
+  await expect(chat.getByRole("textbox")).toHaveValue("Korunan taslak");
+  await trigger.click();
+  await page.locator(".atlas-header__control--theme").click();
+  await expect(chat).toBeHidden();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  await launcher.click();
+  await expect(chat.getByRole("textbox")).toHaveValue("Korunan taslak");
   await chat.getByRole("button", { name: "Indicate ne demek?" }).click();
   await expect(chat.getByText("Atlas ile sohbet etmek için hesabına giriş yap.")).toBeVisible();
-  await chat.getByRole("button", { name: /YDS Atlas AI/ }).click();
-  await chat.getByRole("button", { name: "Yeni sohbet" }).click();
+  await expect(chat.getByRole("button", { name: "Atlas AI Coach" })).toHaveAccessibleDescription(
+    "Her kelimede yanında.",
+  );
+  await expect(chat.locator(".atlas-chat-header img")).toBeVisible();
+  await chat.getByRole("button", { name: "Atlas AI Coach" }).click();
+  await chat.getByRole("menuitem", { name: "Yeni sohbet" }).click();
   await expect(
-    chat.getByRole("heading", { name: "Merhaba Ben Atlas, sana nasıl yardımcı olabilirim?" }),
+    chat.getByRole("heading", { name: "Merhaba! Bugün birlikte ne çalışalım?" }),
   ).toBeVisible();
-  await chat.getByRole("button", { name: /YDS Atlas AI/ }).click();
-  await chat.getByRole("button", { name: "Sohbet geçmişi" }).click();
+  await chat.getByRole("button", { name: "Atlas AI Coach" }).click();
+  await chat.getByRole("menuitem", { name: "Sohbet geçmişi" }).click();
   await chat.getByRole("button", { name: "Indicate ne demek?", exact: true }).click();
   await expect(chat.getByText("Indicate ne demek?", { exact: true })).toBeVisible();
-  await chat.getByRole("button", { name: /YDS Atlas AI/ }).click();
-  await chat.getByRole("button", { name: "Yeni sohbet" }).click();
+  await chat.getByRole("button", { name: "Atlas AI Coach" }).click();
+  await chat.getByRole("menuitem", { name: "Yeni sohbet" }).click();
   await chat.getByRole("button", { name: "Indicate ne demek?" }).click();
   await expect(chat.getByText("Atlas ile sohbet etmek için hesabına giriş yap.")).toBeVisible();
   await chat.getByRole("button", { name: "Giriş yap" }).click();

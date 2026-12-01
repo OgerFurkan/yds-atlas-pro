@@ -36,11 +36,13 @@ export function WordExample({
   example,
   compact = false,
   allowDuringGame = false,
+  preferPersonal = true,
 }: {
   word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "examples">;
   example: Example;
   compact?: boolean;
   allowDuringGame?: boolean;
+  preferPersonal?: boolean;
 }) {
   const seed = getStarterWord(word.word)?.examples.find(
     (item) => item.sentence === example.sentence,
@@ -77,6 +79,7 @@ export function WordExample({
           text={example.sentence}
           focusWord={word}
           allowDuringGame={allowDuringGame}
+          preferPersonal={preferPersonal}
         />
       </p>
       <p className="text-sm leading-7 text-slate-600">

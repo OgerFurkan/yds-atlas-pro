@@ -29,7 +29,7 @@ export const onlineCommandSchema = z.strictObject({
 export type OnlineCommand = z.infer<typeof onlineCommandSchema>;
 export type OnlineStart = z.infer<typeof onlineStartSchema>;
 export type OnlineAction = z.infer<typeof onlineActionSchema>;
-type OnlineLesson = Pick<
+export type OnlineLesson = Pick<
   WordEntry,
   | "word"
   | "meanings"
@@ -49,6 +49,14 @@ export type OnlineView = {
   group: number;
   total: number;
   done: number;
+  day?: number;
+  batchSize: OnlineStart["batchSize"];
+  groupMatching: boolean;
+  finalMatching: boolean;
+  moreMatches?: boolean;
+  answerFeedback?: { selected: string; correct: string; confidence: -10 | 0 | 20 | null };
+  matchedPair?: { word: string; meaning: string };
+  resultTotals?: { correct: number; total: number };
   prompt?: string;
   lesson?: OnlineLesson;
   choices?: {

@@ -78,8 +78,8 @@ function WordTableRow({
       </td>
       <td className="px-2.5 py-3 align-middle">
         <div className="flex min-w-[120px] flex-col gap-0.5">
-          <strong className="text-base font-semibold text-atlas-ink">
-            <SentenceWordTooltips text={word.word} focusWord={word} />
+          <strong className="text-base font-semibold tracking-tight text-foreground">
+            <SentenceWordTooltips text={word.word} focusWord={word} preferPersonal />
           </strong>
           {word.alternatives.length > 0 && (
             <small className="text-sm text-atlas-muted">{word.alternatives.join(", ")}</small>
@@ -88,11 +88,13 @@ function WordTableRow({
         </div>
       </td>
       <td className="px-2.5 py-3 align-middle">
-        <div className="max-w-[225px] text-sm leading-6 text-atlas-ink">
+        <div className="max-w-[225px] wrap-break-word text-sm leading-6 text-atlas-ink">
           {word.meanings.length ? (
             word.meanings.join(" · ")
           ) : (
-            <span className="text-sm italic text-slate-400">{t("library.meaningMissing")}</span>
+            <span className="text-sm italic text-muted-foreground">
+              {t("library.meaningMissing")}
+            </span>
           )}
           {word.usageNote && (
             <small className="mt-0.5 block text-xs leading-5 text-atlas-muted">

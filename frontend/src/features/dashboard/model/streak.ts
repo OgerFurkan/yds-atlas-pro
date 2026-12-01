@@ -55,5 +55,23 @@ export function getStreak(now = new Date()) {
       future: date > today,
     };
   });
-  return { ...result, week, todayCompleted: result.completed.has(today) };
+  // The feed carries goal receipts and per-day word completions. A missing
+  // historical goal does not establish that day's result.
+  const observed = [
+    ...new Set([...Object.keys(legacy), ...Object.keys(milestones), ...Object.keys(targets)]),
+  ]
+    .filter((date) => date <= today)
+    .sort();
+  const incomplete = new Set(
+    observed.filter((date) => milestones[date] === false || targets[date] !== undefined),
+  );
+  incomplete.add(today);
+  return {
+    ...result,
+    week,
+    today,
+    firstKnownDay: observed[0] ?? null,
+    incomplete,
+    todayCompleted: result.completed.has(today),
+  };
 }

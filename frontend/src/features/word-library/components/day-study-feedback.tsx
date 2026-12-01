@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
+import { Progress } from "@/shared/ui/progress";
+import { Spinner } from "@/shared/ui/spinner";
 import type { useDayStudy } from "../hooks/use-day-study";
 import type { DailyGroup, DailyPlan } from "../model/daily-groups";
 export function DayStudyFeedback({
@@ -23,10 +25,16 @@ export function DayStudyFeedback({
   const { preparation, preparing, cancelStudy, requestStudy } = study;
   return (
     preparation && (
-      <div className="space-y-2 rounded-lg border border-border bg-muted p-3 text-sm text-foreground">
-        <p role="status">{t(`library.daily.manage.prepare_${preparation.phase}`)}</p>
-        <progress
-          className="block w-full accent-atlas-orange"
+      <div className="space-y-3 rounded-xl border border-border border-l-[3px] border-l-atlas-blue bg-card px-4 py-3 text-sm text-foreground">
+        <p role="status" className="flex items-center gap-2 font-semibold">
+          {preparing && <Spinner aria-hidden="true" />}
+          <span className="text-muted-foreground">
+            {t("library.daily.manage.dayCardLabel", { day: preparation.day })}
+          </span>
+          <span>{t(`library.daily.manage.prepare_${preparation.phase}`)}</span>
+        </p>
+        <Progress
+          className="h-1.5"
           aria-label={t("library.daily.manage.preparationProgress")}
           max={Math.max(1, preparation.total)}
           value={preparation.ready}

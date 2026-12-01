@@ -51,7 +51,7 @@ export function PreferencesDialog({
           </div>
         </DialogHeader>
         <div className="space-y-5 p-4 sm:p-6">
-          <div className="space-y-4 rounded-xl border border-border p-4">
+          <div className="space-y-5 divide-y divide-border">
             <fieldset>
               <legend className="mb-2 text-sm font-semibold text-atlas-ink">
                 {t("settings.language")}
@@ -70,7 +70,7 @@ export function PreferencesDialog({
                 ))}
               </div>
             </fieldset>
-            <fieldset>
+            <fieldset className="pt-4">
               <legend className="mb-2 text-sm font-semibold text-atlas-ink">
                 {t("settings.theme")}
               </legend>

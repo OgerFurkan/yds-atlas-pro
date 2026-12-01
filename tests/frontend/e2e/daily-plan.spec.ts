@@ -36,7 +36,22 @@ test("daily plan groups words by day and starts the selected group directly", as
 
   const days = page.locator("#daily-plan-study-area");
   await page.getByRole("button", { name: "60 günü göster", exact: true }).click();
-  await expect(days.getByRole("article")).toHaveCount(1);
+  const cards = days.getByRole("article");
+  await expect(cards).toHaveCount(60);
+  await expect(
+    cards.filter({ hasNot: page.getByRole("button", { name: /^\d+\. güne kelime ekle$/ }) }),
+  ).toHaveCount(1);
+  const sizes = await cards.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { width, height } = node.getBoundingClientRect();
+      return { width, height };
+    }),
+  );
+  expect(
+    sizes.every(
+      ({ width, height }) => Math.abs(width - sizes[0].width) < 1 && height === sizes[0].height,
+    ),
+  ).toBe(true);
   await expect(days.getByRole("button", { name: /^\d+\. güne kelime ekle$/ })).toHaveCount(59);
   await expect(
     days.getByRole("button", { name: "60. güne kelime ekle", exact: true }),
@@ -45,10 +60,14 @@ test("daily plan groups words by day and starts the selected group directly", as
   const firstGroup = page
     .locator("article")
     .filter({ has: page.getByRole("button", { name: "1. günü aç, 20 kelimeyi yönet" }) });
-  await expect(firstGroup.getByText("15/20")).toBeVisible();
+  await expect(firstGroup.getByText(/^15\s*\/\s*20$/)).toBeVisible();
   await expect(firstGroup.getByText("3 zor")).toBeVisible();
   await expect(firstGroup.getByText("2 tekrar")).toBeVisible();
-  await expect(firstGroup.getByText("15 öğrenilen")).toBeVisible();
+  await expect(firstGroup.getByRole("progressbar", { name: "Öğrenilen kelime" })).toHaveAttribute(
+    "aria-valuenow",
+    "75",
+  );
+  await expect(firstGroup.getByText("Hazır, çalışılabilecek kelime sayısı: 5.")).toBeAttached();
   await page.screenshot({
     path: test.info().outputPath(`daily-plan-${test.info().project.name}.png`),
     fullPage: false,

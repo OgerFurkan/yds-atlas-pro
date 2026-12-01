@@ -61,8 +61,13 @@ export function onlineView(
     group: state.groupIndex + 1,
     total: state.words.length,
     done: state.stageCompleted,
+    day: state.day,
+    batchSize: state.batchSize,
+    groupMatching: state.groupMatching,
+    finalMatching: state.version === 3,
   };
   if (status === "complete") {
+    view.resultTotals = { correct: state.finalCorrect, total: state.finalTotal };
     view.results = state.words.map((word) => ({
       word: word.word,
       meaning: word.meanings[0],
@@ -87,6 +92,11 @@ export function onlineView(
       }),
     );
     view.feedback = board.feedback?.correct;
+    view.moreMatches = state.queue.length > 0;
+    if (board.feedback?.correct) {
+      const matched = state.words.find((item) => item.id === board.feedback?.leftId);
+      if (matched) view.matchedPair = { word: matched.word, meaning: matched.meanings[0] };
+    }
     view.next = board.feedback?.correct === false || board.matched.length === board.left.length;
     return view;
   }
@@ -107,6 +117,11 @@ export function onlineView(
   }));
   if (state.answer) {
     view.feedback = state.answer.correct;
+    view.answerFeedback = {
+      selected: state.answer.choice,
+      correct: q.correct,
+      confidence: state.answer.confidence,
+    };
     view.lesson = lesson(word, q.example);
     view.confidence = isFinal(state) && state.answer.correct && state.answer.confidence === null;
     view.next = !view.confidence;

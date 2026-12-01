@@ -1,5 +1,5 @@
 import { lemmaCandidates } from "@yds-atlas/shared";
-import { useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type FocusEvent, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   normalizeTooltipWord,
   splitSentenceWords,
@@ -10,12 +10,22 @@ import { VocabularyContext } from "./sentence-vocabulary-context";
 import { useSentenceLookup } from "./use-sentence-lookup";
 import { ViewportTooltip } from "./viewport-tooltip";
 
-type Props = { text: string; focusWord?: TooltipVocabulary | null; allowDuringGame?: boolean };
+type Props = {
+  text: string;
+  focusWord?: TooltipVocabulary | null;
+  allowDuringGame?: boolean;
+  preferPersonal?: boolean;
+};
 export function SentenceWordTooltips(props: Props) {
   const ctx = useContext(VocabularyContext);
   return <SentenceTokens key={JSON.stringify([ctx.owner, ctx.lookup, props.text])} {...props} />;
 }
-function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
+function SentenceTokens({
+  text,
+  focusWord,
+  allowDuringGame = false,
+  preferPersonal = false,
+}: Props) {
   const ctx = useContext(VocabularyContext),
     id = useId();
   const parts = useMemo(() => splitSentenceWords(text), [text]);
@@ -78,7 +88,7 @@ function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
           setAnchor(el);
           setKey(token);
           ctx.select(prefix + part.offset);
-          request(true);
+          if (!preferPersonal || !focus || !focusWord?.meanings.length) request(true);
         }
         const clearCloseTimer = () => clearTimeout(timer.current);
         const scheduleClose = (event: PointerEvent) => {
@@ -95,6 +105,15 @@ function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
             220,
           );
         };
+        function closeOnBlur(event: FocusEvent<HTMLElement>) {
+          if (
+            event.relatedTarget instanceof Node &&
+            (anchor?.contains(event.relatedTarget) ||
+              document.getElementById(id)?.contains(event.relatedTarget))
+          )
+            return;
+          if (active) close();
+        }
         if (!interactive)
           return (
             <span key={part.offset} data-headword={focus} className="atlas-sentence-word">
@@ -134,7 +153,7 @@ function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
               aria-haspopup="dialog"
               aria-expanded={active}
               aria-controls={active ? id : undefined}
-              onPointerMove={(e) => {
+              onPointerEnter={(e) => {
                 if (
                   !active &&
                   e.pointerType === "mouse" &&
@@ -154,12 +173,12 @@ function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
                 }
               }}
               onFocus={(e) => activate(e.currentTarget)}
+              onBlur={closeOnBlur}
               onClick={(e) => {
                 if (active && pinned === part.offset) close();
                 else {
                   activate(e.currentTarget);
                   setPinned(part.offset);
-                  document.getElementById(id)?.querySelector<HTMLButtonElement>("button")?.focus();
                 }
               }}
             >
@@ -170,12 +189,14 @@ function SentenceTokens({ text, focusWord, allowDuringGame = false }: Props) {
                 id={id}
                 anchor={anchor}
                 onEscape={() => close(true)}
+                onBlur={closeOnBlur}
                 onPointerEnter={clearCloseTimer}
                 onPointerLeave={scheduleClose}
               >
                 <SentenceTooltipCard
                   text={part.text}
                   token={token}
+                  personal={preferPersonal && focus ? (focusWord ?? undefined) : undefined}
                   selected={selected}
                   matches={matches}
                   lookup={ctx.lookup}

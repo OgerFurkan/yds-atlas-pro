@@ -16,7 +16,6 @@ export const en = {
   dashboard: enDashboard.dashboard,
   goal: enDashboard.goal,
   streak: enDashboard.streak,
-  recentWord: enDashboard.recentWord,
   companion: enDashboard.companion,
   wordStatus: enVocabulary.wordStatus,
   taskIntro: enVocabulary.taskIntro,

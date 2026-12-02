@@ -6,6 +6,7 @@ import { NumberTicker } from "@/shared/ui/number-ticker";
 export function AtlasModuleCard({
   label,
   value,
+  loading,
   hint,
   tone,
   icon: Icon,
@@ -14,6 +15,7 @@ export function AtlasModuleCard({
 }: {
   label: string;
   value: number | null;
+  loading: boolean;
   hint: string;
   tone: "neutral" | "amber" | "blue" | "green";
   icon: LucideIcon;
@@ -56,7 +58,9 @@ export function AtlasModuleCard({
       <span className="focused-module__body">
         <span className="focused-module__details">
           <strong>
-            {value === null ? (
+            {loading && value === null ? (
+              <span className="focused-goal__skeleton h-[0.75em] w-[1.55em]" aria-hidden="true" />
+            ) : value === null ? (
               <>
                 <span aria-hidden="true">—</span>
                 <span className="sr-only">{t("dashboard.countUnavailable")}</span>

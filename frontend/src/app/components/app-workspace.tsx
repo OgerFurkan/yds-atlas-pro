@@ -287,7 +287,7 @@ export function AppWorkspace({
         <AiChatWidget
           owner={auth.user?.id ?? null}
           onLogin={onLogin}
-          assessmentActive={inspectorBlocked}
+          assessmentActive={screen === "game" || inspectorBlocked}
         />
         <ToastContainer
           position="top-right"

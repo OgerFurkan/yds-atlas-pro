@@ -57,6 +57,8 @@ export const enAccountAi = {
     providerUnavailable: "AI is currently unavailable. Try again later.",
     temporarilyBusy: "AI is temporarily unavailable. Try again later.",
     requestProblem: "This message could not be processed. Try a shorter message.",
+    assessmentBlocked:
+      "Chat is paused while a learning task is open. Finish or discard the task to continue.",
     showMobileBubble: "Show the Atlas chat bubble on mobile",
     launcherPlacement:
       "Drag the launcher to any height on either edge. Use Shift and the arrow keys to move it with the keyboard.",

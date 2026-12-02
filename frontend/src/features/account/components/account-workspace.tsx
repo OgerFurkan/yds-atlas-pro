@@ -18,7 +18,9 @@ import {
 export function AccountWorkspace({
   userId,
   children,
+  loadingFallback,
 }: {
+  loadingFallback?: ReactNode;
   userId: string | null;
   children: (
     api: ReturnType<typeof createAccountApi> | null,
@@ -74,6 +76,7 @@ export function AccountWorkspace({
       active = false;
     };
   }, [api, loadingRequested, userId]);
+  if (!ready && !error && loadingFallback) return loadingFallback;
   if (!ready)
     return (
       <main className="grid min-h-dvh place-items-center bg-atlas-canvas px-4 py-8 text-center">

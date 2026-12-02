@@ -3,7 +3,6 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { completedOn, readDailyGoal, stepDailyGoal } from "@/shared/lib/daily-progress";
 import { dateParts } from "@/shared/lib/istanbul-date";
-import { Button } from "@/shared/ui/button";
 import { type GroupFilter, wordCounts } from "@/shared/vocabulary/word-groups";
 import { useDashboardSummary } from "../hooks/use-dashboard-summary";
 import { getStreak } from "../model/streak";
@@ -118,53 +117,39 @@ export function DashboardPage({
 
   return (
     <div className="focused-dashboard" aria-busy={remote.pending || undefined}>
-      {dailyGoal !== null && history ? (
-        <DailyGoalHero
-          goal={dailyGoal}
-          completed={history.words}
-          dateLabel={today.label}
-          onChange={changeGoal}
-          onStart={onStartLearning}
-          onOpenPlan={onOpenPlan}
-          celebrate={celebrationDay === today.key}
-          onCelebrated={onCelebrated}
-        />
-      ) : (
-        <section className="rounded-2xl border border-border bg-card p-5 sm:p-8">
-          <p className="focused-hero__date">{today.label}</p>
-          <h1 className="focused-hero__title">
-            {t("goal.title")} {t("goal.titleSecond")}
-          </h1>
-          <div
-            role={owner && !remote.error ? "status" : "alert"}
-            className="focused-dashboard__error mt-5 flex flex-wrap items-center gap-3 rounded-lg p-3 text-sm"
-          >
-            <p>
-              {t(
-                owner && !remote.error
-                  ? "dashboard.summaryLoading"
-                  : dailyGoal === null
-                    ? "dashboard.goalError"
-                    : "dashboard.historyError",
-              )}
-            </p>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                if (owner) setRefresh((value) => value + 1);
-                else setDailyGoalState(loadGoal());
-                setNow(new Date());
-              }}
-            >
-              {t("dashboard.retry")}
-            </Button>
-          </div>
-          <Button className="mt-4" variant="outline" onClick={onOpenPlan}>
-            {t("dashboard.openPlan")}
-          </Button>
-        </section>
-      )}
+      <DailyGoalHero
+        progress={
+          dailyGoal !== null && history
+            ? { status: "ready", goal: dailyGoal, completed: history.words }
+            : remote.pending
+              ? { status: "loading" }
+              : {
+                  status: "unavailable",
+                  message: t(
+                    owner
+                      ? remote.error === "offline"
+                        ? "dashboard.summaryOffline"
+                        : remote.error === "timeout"
+                          ? "dashboard.summaryTimeout"
+                          : "dashboard.summaryUnavailable"
+                      : dailyGoal === null
+                        ? "dashboard.goalError"
+                        : "dashboard.historyError",
+                  ),
+                }
+        }
+        dateLabel={today.label}
+        onChange={changeGoal}
+        onStart={onStartLearning}
+        onOpenPlan={onOpenPlan}
+        onRetry={() => {
+          if (owner) setRefresh((value) => value + 1);
+          else setDailyGoalState(loadGoal());
+          setNow(new Date());
+        }}
+        celebrate={celebrationDay === today.key}
+        onCelebrated={onCelebrated}
+      />
       {history && (
         <StreakCard
           streak={history.streak}

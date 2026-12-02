@@ -37,7 +37,7 @@ export function AiChatWidget({
   const panelRef = useRef<HTMLElement>(null);
   const returnFocus = useRef(false);
   const panelId = useId();
-  const placement = useChatCorner(widget, !open && !assessmentActive);
+  const placement = useChatCorner(widget, !open);
   const conversation = useChatConversation(owner, assessmentActive, setOpen);
   const welcome = !(
     conversation.showHistory ||
@@ -48,18 +48,16 @@ export function AiChatWidget({
   );
 
   useLayoutEffect(() => {
-    if (assessmentActive) {
-      returnFocus.current = false;
-    } else if (open) {
+    if (open) {
       closeRef.current?.focus({ preventScroll: true });
     } else if (returnFocus.current) {
       returnFocus.current = false;
       launcherRef.current?.focus({ preventScroll: true });
     }
-  }, [assessmentActive, open]);
+  }, [open]);
 
   useEffect(() => {
-    if (!open || assessmentActive) return;
+    if (!open) return;
     const viewport = window.visualViewport;
     const dock = widget.current;
     if (!viewport || !dock) return;
@@ -78,7 +76,7 @@ export function AiChatWidget({
       viewport.removeEventListener("scroll", update);
       dock.style.removeProperty("--atlas-chat-keyboard-inset");
     };
-  }, [open, assessmentActive]);
+  }, [open]);
 
   const close = useCallback((restoreFocus = true) => {
     returnFocus.current = restoreFocus;
@@ -87,7 +85,7 @@ export function AiChatWidget({
   }, []);
 
   useEffect(() => {
-    if (!open || assessmentActive) return;
+    if (!open) return;
     function closeOnOutsideClick(event: MouseEvent) {
       const panel = panelRef.current;
       if (panel && !event.composedPath().includes(panel)) close(false);
@@ -95,10 +93,10 @@ export function AiChatWidget({
     // The non-modal menu is portaled into the panel. Outside clicks keep their original target.
     document.addEventListener("click", closeOnOutsideClick, true);
     return () => document.removeEventListener("click", closeOnOutsideClick, true);
-  }, [open, assessmentActive, close]);
+  }, [open, close]);
 
   useEffect(() => {
-    if (!open || assessmentActive) return;
+    if (!open) return;
     function closeOnEscape(event: KeyboardEvent) {
       if (event.key !== "Escape" || event.defaultPrevented || menuOpen) return;
       if (
@@ -111,9 +109,8 @@ export function AiChatWidget({
     }
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [open, assessmentActive, menuOpen, close]);
+  }, [open, menuOpen, close]);
 
-  if (assessmentActive) return null;
   return (
     <div
       ref={widget}
@@ -128,7 +125,7 @@ export function AiChatWidget({
           ref={panelRef}
           id={panelId}
           className="atlas-chat-panel"
-          data-welcome={welcome}
+          data-welcome={welcome && !assessmentActive}
           role="dialog"
           aria-label={t("chat.title")}
           aria-modal="false"
@@ -139,26 +136,32 @@ export function AiChatWidget({
             <ChatHeader
               closeRef={closeRef}
               panelRef={panelRef}
-              welcome={welcome}
+              welcome={welcome && !assessmentActive}
               menuOpen={menuOpen}
               setMenuOpen={setMenuOpen}
               onClose={() => close()}
               onNewChat={conversation.newChat}
               onHistory={conversation.viewHistory}
             />
-            <ChatTranscript
-              conversation={conversation}
-              welcome={welcome}
-              onLogin={() => {
-                close(false);
-                onLogin();
-              }}
-            />
+            {assessmentActive ? (
+              <p role="status" className="px-5 py-4 text-sm text-muted-foreground">
+                {t("chat.assessmentBlocked")}
+              </p>
+            ) : (
+              <ChatTranscript
+                conversation={conversation}
+                welcome={welcome && !assessmentActive}
+                onLogin={() => {
+                  close(false);
+                  onLogin();
+                }}
+              />
+            )}
           </div>
           <ChatComposer
             draft={conversation.draft}
             setDraft={conversation.setDraft}
-            disabled={conversation.needsSignIn}
+            disabled={assessmentActive || conversation.needsSignIn}
             busy={conversation.busy}
             error={Boolean(conversation.error)}
             onSubmit={() => void conversation.send()}

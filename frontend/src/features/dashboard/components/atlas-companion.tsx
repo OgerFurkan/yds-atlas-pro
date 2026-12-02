@@ -7,9 +7,11 @@ import { LocalHeroVideo } from "./local-hero-video";
 export function AtlasCompanion({
   celebrate,
   onCelebrated,
+  bootstrapping,
 }: {
-  celebrate: boolean;
-  onCelebrated: () => void;
+  celebrate?: boolean;
+  onCelebrated?: () => void;
+  bootstrapping?: boolean;
 }) {
   const { t } = useTranslation();
   const scene = useRef<HTMLElement>(null);
@@ -52,7 +54,7 @@ export function AtlasCompanion({
       { duration: 0.52 },
     );
     void reaction.then(() => {
-      if (current) onCelebrated();
+      if (current) onCelebrated?.();
     });
     return () => {
       current = false;
@@ -78,7 +80,9 @@ export function AtlasCompanion({
             fetchPriority="high"
           />
         </picture>
-        {localPlayback && <LocalHeroVideo visible={visible && inView} reduced={reduced} />}
+        {localPlayback && !bootstrapping && (
+          <LocalHeroVideo visible={visible && inView} reduced={reduced} />
+        )}
       </div>
     </figure>
   );

@@ -375,6 +375,88 @@ test("chat keeps a mounted account's messages local if the browser session chang
   ).toBeVisible();
   expect(cloud.requests.filter((request) => request.path === "/api/ai/chat")).toHaveLength(0);
 });
+test("the home hero keeps its layout while account metrics load and retries only on failure", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  let releaseSummary = () => {};
+  const gate = new Promise<void>((resolve) => {
+    releaseSummary = resolve;
+  });
+  let fail = false;
+  await page.route("**/api/account/dashboard", async (route) => {
+    await gate;
+    if (fail) await route.fulfill({ status: 503, json: { code: "DATABASE_UNAVAILABLE" } });
+    else await route.fallback();
+  });
+  try {
+    await page.goto("/");
+    await login(page);
+    const hero = page.locator(".focused-hero");
+    await expect(hero.locator(".focused-scene img")).toBeVisible();
+    await expect(hero.locator(".focused-hero__summary")).toHaveCount(0);
+    await expect(hero.locator(".focused-goal")).toHaveAttribute("aria-busy", "true");
+    await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(hero.getByRole("alert")).toHaveCount(0);
+    await expect(hero.getByRole("progressbar")).toHaveCount(0);
+    await expect(hero.locator(".focused-hero__primary")).toBeDisabled();
+    await expect(hero.locator(".focused-goal__skeleton")).toHaveCount(2);
+    const geometry = await hero.locator(".focused-goal").boundingBox();
+    fail = true;
+    releaseSummary();
+    await expect(hero.getByRole("alert")).toBeVisible();
+    await expect(hero.getByRole("progressbar")).toHaveCount(0);
+    fail = false;
+    await hero.getByRole("button", { name: "Yeniden dene" }).click();
+    await expect(hero.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+    await expect(hero.locator(".focused-hero__primary")).toBeEnabled();
+    const settled = await hero.locator(".focused-goal").boundingBox();
+    expect(Math.abs((geometry?.height ?? 0) - (settled?.height ?? 0))).toBeLessThan(2);
+    expect(cloud.requests.filter((x) => x.path === "/api/account/dashboard")).toHaveLength(1);
+  } finally {
+    releaseSummary();
+  }
+});
+
+test("Coach explains an unusable task draft and reopens when the task is completed", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  await page.goto("/");
+  await login(page);
+  const launcher = page.locator(".atlas-chat-launcher");
+  const gameKey = `yds-atlas-learning-session-v2:${alice}`;
+  const corruptDraft = "an unreadable draft";
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+      window.dispatchEvent(new Event("atlas-learning-session-changed"));
+    },
+    [gameKey, corruptDraft],
+  );
+  await launcher.click();
+  const coach = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
+  await expect(coach.getByRole("textbox")).toBeDisabled();
+  expect(cloud.requests.filter((request) => request.path === "/api/ai/chat")).toHaveLength(0);
+  expect(await page.evaluate((key) => localStorage.getItem(key), gameKey)).toBe(corruptDraft);
+
+  const complete = {
+    ...createSession([word("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Evidence")], 5),
+    phase: "complete",
+    queue: [],
+    saved: true,
+  };
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+      window.dispatchEvent(new Event("atlas-learning-session-changed"));
+    },
+    [gameKey, JSON.stringify(complete)],
+  );
+  await expect(coach.getByRole("textbox")).toBeEnabled();
+  await expect(coach.getByRole("status")).toHaveCount(0);
+});
+
 test("chat menu cancels pending requests and restores the previous conversation", async ({
   page,
 }) => {

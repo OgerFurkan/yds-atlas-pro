@@ -27,7 +27,7 @@ export function useChatConversation(
     if (assessmentActive) {
       activeRequest.current?.abort();
       activeRequest.current = null;
-      // Let cancellation settle, and keep the launcher hidden immediately via assessmentActive.
+      // Close the conversation when a task starts. The launcher can still explain the restriction.
       let current = true;
       queueMicrotask(() => {
         if (current) {
@@ -87,7 +87,8 @@ export function useChatConversation(
         return;
       }
       // Preserve the failed conversation and let the user retry it once manually.
-      setRetryMessages(conversation);
+      if (!(reason instanceof ApiError && reason.code === "INSPECTOR_ACTIVE_ASSESSMENT"))
+        setRetryMessages(conversation);
       setError(chatError(reason, retryAttempt, t));
     } finally {
       if (activeRequest.current === controller) {

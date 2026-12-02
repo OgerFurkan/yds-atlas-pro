@@ -1,13 +1,13 @@
 import { type DashboardSummary, dashboardSummarySchema } from "@yds-atlas/shared";
 import { useEffect, useState } from "react";
-import { accountRequest } from "@/shared/api/api-client";
+import { ApiError, accountRequest } from "@/shared/api/api-client";
 
 type Result = {
   key: string;
   revision: unknown;
   refresh: number;
   summary: DashboardSummary | null;
-  error: boolean;
+  error: "offline" | "timeout" | "unavailable" | null;
 };
 
 export function useDashboardSummary(
@@ -29,11 +29,16 @@ export function useDashboardSummary(
         if (controller.signal.aborted) return;
         const summary = dashboardSummarySchema.parse(payload);
         if (summary.owner !== owner || (month && summary.month !== month)) throw new Error();
-        setResult({ key, revision, refresh, summary, error: false });
+        setResult({ key, revision, refresh, summary, error: null });
       })
-      .catch(() => {
-        if (!controller.signal.aborted)
-          setResult({ key, revision, refresh, summary: null, error: true });
+      .catch((reason: unknown) => {
+        if (controller.signal.aborted) return;
+        const error = !navigator.onLine
+          ? "offline"
+          : reason instanceof ApiError && reason.code === "AI_TIMEOUT"
+            ? "timeout"
+            : "unavailable";
+        setResult({ key, revision, refresh, summary: null, error });
       });
     return () => controller.abort();
   }, [key, owner, month, revision, refresh]);
@@ -41,7 +46,7 @@ export function useDashboardSummary(
   const checked = current?.revision === revision && current?.refresh === refresh;
   return {
     summary: current?.summary ?? null,
-    error: checked && current.error,
+    error: checked ? current.error : null,
     pending: Boolean(owner) && !checked,
   };
 }

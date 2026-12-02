@@ -2,6 +2,8 @@
 export const trDashboard = {
   dashboard: {
     summaryLoading: "Hesap özeti yükleniyor…",
+    summaryOffline: "Çevrimdışısın. Bağlantı geri geldiğinde hesap özetini yeniden yükle.",
+    summaryTimeout: "Hesap özeti zamanında yüklenemedi.",
     summaryUnavailable: "Hesap özeti alınamadı.",
     accountError: "Hesabın yüklenemedi",
     accountLoading: "Hesabın hazırlanıyor",

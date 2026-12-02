@@ -58,6 +58,8 @@ export const trAccountAi = {
     temporarilyBusy: "Yapay zekâ geçici olarak yanıt veremiyor. Daha sonra yeniden dene.",
     requestProblem: "Bu mesaj işlenemedi. Daha kısa bir mesaj deneyebilirsin.",
     timeoutAgain: "Yanıt yine zamanında gelmedi. Daha sonra yeniden dene.",
+    assessmentBlocked:
+      "Açık öğrenme görevi nedeniyle sohbet duraklatıldı. Devam etmek için görevi tamamla veya iptal et.",
     showMobileBubble: "Mobilde Atlas sohbet balonunu göster",
     launcherPlacement:
       "Balonu sağ veya sol kenarda sürükle. Klavyeyle taşımak için Shift ve yön tuşlarını kullan.",

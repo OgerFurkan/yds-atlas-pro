@@ -357,7 +357,11 @@ test("active saved game denies Inspector without deleting progress or contacting
   await expect(page.getByRole("alert")).toContainText(
     "Devam eden oyunun sırasında Word Inspector kapalı",
   );
-  await expect(page.locator(".atlas-chat-launcher")).toHaveCount(0);
+  await page.locator(".atlas-chat-launcher").click();
+  const coach = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
+  await expect(coach.getByRole("status")).toContainText("sohbet duraklatıldı");
+  await expect(coach.getByRole("textbox")).toBeDisabled();
+  expect(seen.filter((x) => x.path === "/api/ai/chat")).toHaveLength(0);
   const gameAfterInspector = await readPersistedGame();
   expect(gameAfterInspector).not.toBeNull();
   expect(gameAfterInspector).toEqual(savedGame);

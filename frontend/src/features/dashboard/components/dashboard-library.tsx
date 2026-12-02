@@ -69,6 +69,7 @@ export function DashboardLibrary({
             {...card}
             label={t(label)}
             value={counts?.[group] ?? null}
+            loading={loading}
             hint={
               counts === null
                 ? t(loading ? "dashboard.summaryLoading" : "dashboard.summaryUnavailable")

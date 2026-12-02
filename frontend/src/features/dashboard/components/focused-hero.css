@@ -140,6 +140,7 @@
 }
 .focused-goal__percent {
   min-width: 3rem;
+  min-height: 1.425rem;
   padding: 0.15rem 0.35rem;
   border-radius: 1rem;
   background: var(--atlas-ui-track);
@@ -151,6 +152,26 @@
   display: flex;
   justify-content: center;
   align-items: baseline;
+}
+.focused-goal__placeholder-track {
+  flex: 1;
+  border-radius: 999px;
+}
+.focused-goal__skeleton {
+  display: inline-block;
+  border-radius: 999px;
+  background: var(--atlas-ui-track);
+  vertical-align: 0.05em;
+}
+.focused-goal__skeleton--count {
+  width: 3.4em;
+  height: 0.75em;
+}
+.focused-goal__skeleton--percent {
+  width: 1.7em;
+  height: 0.65em;
+  align-self: center;
+  background: color-mix(in srgb, var(--atlas-ui-fg) 22%, transparent);
 }
 @container dashboard (width < 30rem) {
   .focused-hero__accent {
@@ -274,7 +295,7 @@
 .focused-hero__primary:not(:disabled):hover {
   background: var(--atlas-ui-primary-hover);
 }
-.focused-hero__primary:disabled {
+.focused-hero__primary[data-goal-complete="true"]:disabled {
   background: var(--atlas-ui-success-bg);
   color: var(--atlas-ui-success);
   opacity: 1;

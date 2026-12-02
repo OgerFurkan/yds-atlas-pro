@@ -2,6 +2,8 @@
 export const enDashboard = {
   dashboard: {
     summaryLoading: "Loading account summary…",
+    summaryOffline: "You are offline. Reload the account summary when your connection returns.",
+    summaryTimeout: "The account summary took too long to load.",
     summaryUnavailable: "Account summary unavailable.",
     accountError: "Your account could not be loaded",
     accountLoading: "Getting your account ready",

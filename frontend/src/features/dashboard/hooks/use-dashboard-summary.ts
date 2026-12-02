@@ -1,6 +1,7 @@
 import { type DashboardSummary, dashboardSummarySchema } from "@yds-atlas/shared";
 import { useEffect, useState } from "react";
 import { ApiError, accountRequest } from "@/shared/api/api-client";
+import { storageKeys } from "@/shared/lib/storage-keys";
 
 type Result = {
   key: string;
@@ -21,11 +22,24 @@ export function useDashboardClock(enabled: boolean) {
       setNow(date);
       timer = window.setTimeout(refresh, 60_000 - (date.getTime() % 60_000));
     };
+    const refreshProgress = ({ key }: StorageEvent) => {
+      if (
+        key === null ||
+        key === storageKeys.dailyProgress ||
+        key === storageKeys.dailyGoal ||
+        key === storageKeys.completedDays ||
+        key === storageKeys.goalPerDay
+      ) {
+        refresh();
+      }
+    };
     refresh();
     document.addEventListener("visibilitychange", refresh);
+    window.addEventListener("storage", refreshProgress);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", refresh);
+      window.removeEventListener("storage", refreshProgress);
     };
   }, [enabled]);
   return now;

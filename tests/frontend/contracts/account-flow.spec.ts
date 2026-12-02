@@ -384,6 +384,14 @@ test("the home hero keeps its layout while account metrics load and retries only
     releaseSummary = resolve;
   });
   let fail = false;
+  let releaseBootstrap = () => {};
+  const bootstrap = new Promise<void>((resolve) => {
+    releaseBootstrap = resolve;
+  });
+  await page.route("**/api/account", async (route) => {
+    await bootstrap;
+    await route.fallback();
+  });
   await page.route("**/api/account/dashboard", async (route) => {
     await gate;
     if (fail) await route.fulfill({ status: 503, json: { code: "DATABASE_UNAVAILABLE" } });
@@ -391,9 +399,23 @@ test("the home hero keeps its layout while account metrics load and retries only
   });
   try {
     await page.goto("/");
-    await login(page);
+    const dashboardRequest = page.waitForRequest(
+      (request) => new URL(request.url()).pathname === "/api/account/dashboard",
+    );
+    const signingIn = login(page);
+    await dashboardRequest;
+    const main = page.locator("main[aria-busy='true']");
+    await expect(main).toBeVisible();
+    await expect(page.locator("header").first()).toBeVisible();
+    await expect(main.locator(".focused-streak")).toBeVisible();
+    await expect(main.locator(".focused-module")).toHaveCount(4);
+    await expect(main.locator(".atlas-discovery-card")).toHaveCount(2);
+    await expect(page.locator(".atlas-chat-launcher")).toBeVisible();
+    await expect(main.getByRole("alert")).toHaveCount(0);
+    releaseBootstrap();
+    await signingIn;
     const hero = page.locator(".focused-hero");
-    await expect(hero.locator(".focused-scene img")).toBeVisible();
+    await expect(hero.locator(".focused-scene")).toBeVisible();
     await expect(hero.locator(".focused-hero__summary")).toHaveCount(0);
     await expect(hero.locator(".focused-goal")).toHaveAttribute("aria-busy", "true");
     await expect(hero.getByRole("heading", { level: 1 })).toBeVisible();
@@ -414,13 +436,12 @@ test("the home hero keeps its layout while account metrics load and retries only
     expect(Math.abs((geometry?.height ?? 0) - (settled?.height ?? 0))).toBeLessThan(2);
     expect(cloud.requests.filter((x) => x.path === "/api/account/dashboard")).toHaveLength(1);
   } finally {
+    releaseBootstrap();
     releaseSummary();
   }
 });
 
-test("Coach explains an unusable task draft and reopens when the task is completed", async ({
-  page,
-}) => {
+test("Coach ignores an unusable local draft and protects only an active task", async ({ page }) => {
   const cloud = await mockCloud(page);
   await page.goto("/");
   await login(page);
@@ -436,12 +457,23 @@ test("Coach explains an unusable task draft and reopens when the task is complet
   );
   await launcher.click();
   const coach = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
-  await expect(coach.getByRole("textbox")).toBeDisabled();
-  expect(cloud.requests.filter((request) => request.path === "/api/ai/chat")).toHaveLength(0);
+  await expect(coach.getByRole("textbox")).toBeEnabled();
   expect(await page.evaluate((key) => localStorage.getItem(key), gameKey)).toBe(corruptDraft);
+  const active = createSession([word("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Evidence")], 5);
+  await page.evaluate(
+    ([key, value]) => {
+      localStorage.setItem(key, value);
+      window.dispatchEvent(new Event("atlas-learning-session-changed"));
+    },
+    [gameKey, JSON.stringify(active)],
+  );
+  await expect(coach.getByRole("textbox")).toBeDisabled();
+  await expect(coach.getByRole("button", { name: "Göreve dön" })).toBeVisible();
+  await expect(coach.getByRole("button", { name: "Görevi iptal et" })).toBeVisible();
+  expect(cloud.requests.filter((request) => request.path === "/api/ai/chat")).toHaveLength(0);
 
   const complete = {
-    ...createSession([word("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "Evidence")], 5),
+    ...active,
     phase: "complete",
     queue: [],
     saved: true,
@@ -1244,7 +1276,9 @@ test("online assessment restores the current question without a browser draft", 
         json:
           new URL(request.url()).pathname === routeName
             ? { current: cancelled ? null : question }
-            : question,
+            : cancelled
+              ? { ...question, status: "cancelled", revision: 4, choices: undefined }
+              : question,
       });
       return;
     }
@@ -1275,9 +1309,18 @@ test("online assessment restores the current question without a browser draft", 
   await expect(confirmation).toBeVisible();
   await confirmation.getByRole("button", { name: "Göreve dön" }).click();
   expect(cancelled).toBe(false);
-  await page.getByRole("button", { name: "İptal et", exact: true }).click();
+  await page.goto("/");
+  await page.locator(".atlas-chat-launcher").click();
+  const coach = page.getByRole("dialog", { name: "YDS Atlas Pro Asistanı" });
+  await expect(coach.getByRole("textbox")).toBeDisabled();
+  await coach.getByRole("button", { name: "Görevi iptal et" }).click();
+  await expect(confirmation).toBeVisible();
+  expect(cancelled).toBe(false);
   await confirmation.getByRole("button", { name: "Görevi iptal et" }).click();
   await expect(page.getByRole("heading", { name: "Değerlendirme iptal edildi" })).toBeVisible();
+  await page.goto("/");
+  await page.locator(".atlas-chat-launcher").click();
+  await expect(coach.getByRole("textbox")).toBeEnabled();
 });
 
 test("a signed-in account finishes local practice completely offline without recording a score", async ({

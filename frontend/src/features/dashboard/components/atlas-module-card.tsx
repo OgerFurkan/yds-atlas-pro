@@ -20,7 +20,7 @@ export function AtlasModuleCard({
   tone: "neutral" | "amber" | "blue" | "green";
   icon: LucideIcon;
   image: { src: string; width: number; height: number };
-  onClick: () => void;
+  onClick?: () => void;
 }) {
   const { t, i18n } = useTranslation();
   return (
@@ -29,6 +29,7 @@ export function AtlasModuleCard({
       className="focused-module"
       data-tone={tone}
       onClick={onClick}
+      disabled={!onClick}
       onPointerMove={(event) => {
         if (
           event.pointerType !== "mouse" ||

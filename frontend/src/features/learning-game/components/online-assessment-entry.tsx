@@ -5,12 +5,16 @@ import { OnlineGame } from "./online-game";
 
 export function OnlineAssessmentEntry({
   online,
+  cancelOnEntry,
+  onCancelEntryHandled,
   onPresetHandled,
   onOnlineFinished,
   onBack,
   onNotify,
 }: Pick<LearningGamePageProps, "onPresetHandled" | "onOnlineFinished" | "onBack" | "onNotify"> & {
   online: ReturnType<typeof useOnlineAssessment>;
+  cancelOnEntry: boolean;
+  onCancelEntryHandled: () => void;
 }) {
   if (online.error)
     return (
@@ -35,6 +39,8 @@ export function OnlineAssessmentEntry({
         key={online.view.id}
         view={online.view}
         busy={online.busy}
+        cancelOnEntry={cancelOnEntry}
+        onCancelEntryHandled={onCancelEntryHandled}
         act={(action) => void online.act(action)}
         leave={() => {
           onPresetHandled?.();

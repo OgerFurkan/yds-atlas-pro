@@ -4,12 +4,13 @@ import { ApiError, accountRequest } from "@/shared/api/api-client";
 import { readStorage, writeStorage } from "@/shared/lib/storage";
 import { getStorageScope } from "@/shared/lib/storage-scope";
 
-export function useOnlineAssessment(owner: string | undefined) {
+export function useOnlineAssessment(owner: string | undefined, enabled = true) {
   const api = useMemo(() => (owner ? accountRequest(owner) : null), [owner]);
   const root = "/api/learning/online";
   const receiptKey = "atlas-online-assessment-receipt-v1";
   const [view, setView] = useState<OnlineView | null>(null);
-  const [busy, setBusy] = useState(!!owner);
+  const [busy, setBusy] = useState(false);
+  const [checked, setChecked] = useState(false);
   const [error, setError] = useState("");
   const [practice, setPractice] = useState(false);
   const pending = useRef<{ path: string; body: string } | null>(null);
@@ -23,6 +24,8 @@ export function useOnlineAssessment(owner: string | undefined) {
     try {
       const receipt: unknown = readStorage(receiptKey, null);
       const resume = async () => {
+        const { current } = await api<{ current: OnlineView | null }>(root);
+        if (current) return current;
         if (typeof receipt === "string" && /^[a-f0-9-]{36}$/i.test(receipt)) {
           try {
             return await api<OnlineView>(root + "/" + receipt);
@@ -30,10 +33,11 @@ export function useOnlineAssessment(owner: string | undefined) {
             if (!(error instanceof ApiError) || error.status !== 404) throw error;
           }
         }
-        return (await api<{ current: OnlineView | null }>(root)).current;
+        return null;
       };
       const response = await resume();
       if (current()) {
+        setChecked(true);
         setView(response);
         if (response)
           try {
@@ -44,7 +48,10 @@ export function useOnlineAssessment(owner: string | undefined) {
         setError("");
       }
     } catch (e) {
-      if (current()) setError(e instanceof Error ? e.message : "Oturum okunamadı.");
+      if (current()) {
+        setChecked(false);
+        setError(e instanceof Error ? e.message : "Oturum okunamadı.");
+      }
     } finally {
       lock.current = false;
       if (current()) setBusy(false);
@@ -52,13 +59,14 @@ export function useOnlineAssessment(owner: string | undefined) {
   }, [api, current, owner]);
   useEffect(() => {
     alive.current = true;
-    void Promise.resolve().then(() => {
-      if (alive.current) return refresh();
-    });
+    if (enabled)
+      void Promise.resolve().then(() => {
+        if (alive.current) return refresh();
+      });
     return () => {
       alive.current = false;
     };
-  }, [refresh]);
+  }, [enabled, refresh]);
   async function send(path: string, body: string) {
     if (!api || lock.current) return;
     lock.current = true;
@@ -89,10 +97,12 @@ export function useOnlineAssessment(owner: string | undefined) {
   }
   return {
     view,
-    busy,
+    checked,
+    busy: busy || Boolean(owner && enabled && !checked && !error),
     error,
     practice,
     setPractice,
+    refresh,
     retry() {
       const p = pending.current;
       return p ? send(p.path, p.body) : refresh();
@@ -114,6 +124,7 @@ export function useOnlineAssessment(owner: string | undefined) {
         );
     },
     forget() {
+      setView(null);
       try {
         writeStorage(receiptKey, null, owner);
       } catch {

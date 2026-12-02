@@ -10,6 +10,27 @@ type Result = {
   error: "offline" | "timeout" | "unavailable" | null;
 };
 
+export function useDashboardClock(enabled: boolean) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (!enabled) return;
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      const date = new Date();
+      setNow(date);
+      timer = window.setTimeout(refresh, 60_000 - (date.getTime() % 60_000));
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [enabled]);
+  return now;
+}
+
 export function useDashboardSummary(
   owner: string | null,
   month: string | null,

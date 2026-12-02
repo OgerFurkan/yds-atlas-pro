@@ -4,7 +4,7 @@ import { isDayStudyReady } from "@/features/word-library/model/daily-groups";
 import { Button } from "@/shared/ui/button";
 import { useLearningSession } from "../hooks/use-learning-session";
 import { useLearningTutorial } from "../hooks/use-learning-tutorial";
-import { useOnlineAssessment } from "../hooks/use-online-assessment";
+import type { useOnlineAssessment } from "../hooks/use-online-assessment";
 import { readSession } from "../model/game-storage";
 import { createTask, type LearningGamePageProps } from "../model/learning-task";
 import { DayTaskStart } from "./day-task-start";
@@ -16,6 +16,9 @@ import { TaskDiscardDialog } from "./task-discard-dialog";
 
 export function LearningGamePage({
   onlineOwner,
+  online,
+  discardOnEntry,
+  onDiscardEntryHandled,
   onOnlineFinished,
   words,
   onBack,
@@ -28,9 +31,12 @@ export function LearningGamePage({
   onPresetHandled,
   onPersistSession,
   onCompleteSession,
-}: LearningGamePageProps) {
+}: LearningGamePageProps & {
+  online: ReturnType<typeof useOnlineAssessment>;
+  discardOnEntry: boolean;
+  onDiscardEntryHandled: () => void;
+}) {
   const { t } = useTranslation();
-  const online = useOnlineAssessment(onlineOwner);
   const wantsOnline = !!onlineOwner && !online.practice;
   const modeSwitch = onlineOwner && (
     <fieldset className="min-w-0">
@@ -89,15 +95,28 @@ export function LearningGamePage({
     onCompleteSession,
     onApplyScores,
   });
+  const activeOnline = online.view?.status === "active";
+  const entryTarget =
+    discardOnEntry && !activeOnline && saved && !saved.saved && saved.phase !== "complete"
+      ? saved
+      : null;
+  const requestedDiscard = discardTarget ?? entryTarget;
   const { tutorial, nextGuide, guide } = useLearningTutorial(session, commit);
   const discardDialog = (
     <TaskDiscardDialog
-      open={discardTarget !== null}
+      open={requestedDiscard !== null}
       discarding={discarding}
       discardError={discardError}
       discardTrigger={discardTrigger}
-      onClose={() => setDiscardTarget(null)}
-      onDiscard={() => void discardSavedTask()}
+      onClose={() => {
+        setDiscardTarget(null);
+        if (discardOnEntry) onDiscardEntryHandled();
+      }}
+      onDiscard={() =>
+        void discardSavedTask(requestedDiscard).then((discarded) => {
+          if (discarded && discardOnEntry) onDiscardEntryHandled();
+        })
+      }
     />
   );
 
@@ -105,6 +124,8 @@ export function LearningGamePage({
     return (
       <OnlineAssessmentEntry
         online={online}
+        cancelOnEntry={discardOnEntry && activeOnline}
+        onCancelEntryHandled={onDiscardEntryHandled}
         onPresetHandled={onPresetHandled}
         onOnlineFinished={onOnlineFinished}
         onBack={onBack}

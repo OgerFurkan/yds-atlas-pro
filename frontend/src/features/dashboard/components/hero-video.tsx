@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 
-export function LocalHeroVideo({ visible, reduced }: { visible: boolean; reduced: boolean }) {
+export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boolean }) {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
   const [preference, setPreference] = useState<boolean>();
@@ -11,6 +11,7 @@ export function LocalHeroVideo({ visible, reduced }: { visible: boolean; reduced
   const [failed, setFailed] = useState(false);
   const requested = preference ?? !reduced;
   const shouldPlay = visible && requested && !failed;
+  const staticForMotion = reduced && preference === undefined;
 
   useEffect(() => {
     const player = video.current;
@@ -37,11 +38,15 @@ export function LocalHeroVideo({ visible, reduced }: { visible: boolean; reduced
       <video
         ref={video}
         className="focused-scene__video"
-        data-ready={ready}
-        src="/__atlas-local/Atlas-Hero-Clean-60fps.webm"
+        data-ready={ready && !staticForMotion}
+        src={
+          !staticForMotion && (requested || ready)
+            ? "/brand/atlas-hero-study-60fps.webm"
+            : undefined
+        }
         tabIndex={-1}
         aria-hidden="true"
-        preload="none"
+        preload={requested && visible ? "auto" : "none"}
         autoPlay={shouldPlay}
         loop
         muted

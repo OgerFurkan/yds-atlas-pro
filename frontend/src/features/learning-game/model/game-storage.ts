@@ -44,6 +44,17 @@ function playableSession(value: unknown): GameSession | null {
   return session;
 }
 
+export function hasCoachLocalGame() {
+  const session = readSession();
+  return (
+    !!session &&
+    !session.saved &&
+    !session.tutorial &&
+    !session.localPractice &&
+    session.phase !== "complete"
+  );
+}
+
 export function hasActiveLocalGame() {
   try {
     const raw = readStoredJson(gameStorageKey);

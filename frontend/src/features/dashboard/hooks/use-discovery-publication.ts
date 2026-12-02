@@ -44,12 +44,13 @@ export function useDiscoveryPublication(
   zone: string,
   owner: string | null,
   retry: number,
+  enabled = true,
 ) {
   const [value, setValue] = useState<PublicationState | null>(null);
   const pin = useRef<{ day: string; mode: "canonical" | "local" } | null>(null);
   // biome-ignore lint/correctness/useExhaustiveDependencies: Retry revalidates the pinned package.
   useEffect(() => {
-    if (!base && !owner) return;
+    if (!enabled || (!base && !owner)) return;
     if (!owner && pin.current?.day === day && pin.current.mode === "local") return;
     const controller = new AbortController();
     const path = `/api/discovery?${new URLSearchParams({ day, zone })}`;
@@ -95,7 +96,8 @@ export function useDiscoveryPublication(
         }
       });
     return () => controller.abort();
-  }, [day, zone, owner, retry]);
+  }, [day, zone, owner, retry, enabled]);
+  if (!enabled) return { publication: null, state: "loading" } as const;
   if (!base && !owner) return { publication: null, state: "local" } as const;
   if (value?.day !== day) return { publication: null, state: "loading" } as const;
   return value;

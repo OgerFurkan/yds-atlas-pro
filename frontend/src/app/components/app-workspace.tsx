@@ -3,6 +3,7 @@ import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from "rea
 import { useTranslation } from "react-i18next";
 import { ToastContainer } from "react-toastify";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
+import { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
 import "react-toastify/dist/ReactToastify.css";
 
 import { AppFooter } from "@/app/components/app-footer";
@@ -17,9 +18,11 @@ import { AiChatWidget } from "@/features/ai-chat/components/ai-chat-widget";
 import { AccountDialog } from "@/features/auth/components/account-dialog";
 import type { useAuth } from "@/features/auth/hooks/use-auth";
 import { DashboardPage } from "@/features/dashboard/components/dashboard-page";
+import type { useDashboardSummary } from "@/features/dashboard/hooks/use-dashboard-summary";
 import { useGoalCelebration } from "@/features/dashboard/hooks/use-goal-celebration";
 import {
   hasActiveLocalGame,
+  hasCoachLocalGame,
   readSession,
   subscribeGameChanges,
 } from "@/features/learning-game/task-storage";
@@ -47,11 +50,17 @@ export function AppWorkspace({
   api,
   initial,
   onLogin,
+  now,
+  dashboard,
+  onRefreshDashboard,
 }: {
   auth: ReturnType<typeof useAuth>;
   api: ReturnType<typeof createAccountApi> | null;
   initial: AccountBootstrap | null;
   onLogin: () => void;
+  now: Date;
+  dashboard: ReturnType<typeof useDashboardSummary>;
+  onRefreshDashboard: () => void;
 }) {
   const { t } = useTranslation();
   const notify = useNotify();
@@ -81,6 +90,12 @@ export function AppWorkspace({
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
+  const [coachOpen, setCoachOpen] = useState(false);
+  const [discardOnEntry, setDiscardOnEntry] = useState(false);
+  const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
+  const online = useOnlineAssessment(onlineOwner, coachOpen || screen === "game");
+  const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
+  const coachBlocked = coachSession || online.view?.status === "active";
   const [libraryView, setLibraryView] = useState<LibraryView>(() =>
     sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
   );
@@ -178,6 +193,9 @@ export function AppWorkspace({
           )}
           {screen === "home" ? (
             <DashboardPage
+              now={now}
+              dashboard={dashboard}
+              onRefreshDashboard={onRefreshDashboard}
               words={library.words}
               libraryReady={!library.loading && !library.loadError}
               celebrationDay={celebrationDay}
@@ -190,7 +208,11 @@ export function AppWorkspace({
               }
               discovery={{
                 owner: auth.user?.id ?? null,
-                save: (word) => library.addMany([word]),
+                save: async (word) => {
+                  const result = await library.addMany([word]);
+                  onRefreshDashboard();
+                  return result;
+                },
                 onLogin,
               }}
               onOpenLibrary={navigateLibrary}
@@ -222,13 +244,19 @@ export function AppWorkspace({
               }
             >
               <LearningGamePage
-                onlineOwner={initial?.onlineProtocol === 1 ? auth.user?.id : undefined}
+                onlineOwner={onlineOwner}
+                online={online}
+                discardOnEntry={discardOnEntry}
+                onDiscardEntryHandled={() => setDiscardOnEntry(false)}
                 onOnlineFinished={refreshProgress}
                 words={library.words}
                 listWords={library.list}
                 preset={gamePreset}
                 onPresetHandled={clearGamePreset}
-                onBack={() => navigate("home")}
+                onBack={() => {
+                  setDiscardOnEntry(false);
+                  navigate("home");
+                }}
                 onNotify={notify}
                 onAddMany={addWords}
                 onApplyScores={applyScores}
@@ -287,7 +315,20 @@ export function AppWorkspace({
         <AiChatWidget
           owner={auth.user?.id ?? null}
           onLogin={onLogin}
-          assessmentActive={screen === "game" || inspectorBlocked}
+          assessmentActive={coachBlocked}
+          assessmentPending={Boolean(onlineOwner && !online.checked && !online.error)}
+          onOpenChange={setCoachOpen}
+          onAssessment={() => {
+            setDiscardOnEntry(false);
+            if (online.view?.status === "active") online.setPractice(false);
+            navigate("game");
+          }}
+          onAssessmentRejected={() => void online.refresh()}
+          onCancelAssessment={() => {
+            if (online.view?.status === "active") online.setPractice(false);
+            setDiscardOnEntry(true);
+            navigate("game");
+          }}
         />
         <ToastContainer
           position="top-right"

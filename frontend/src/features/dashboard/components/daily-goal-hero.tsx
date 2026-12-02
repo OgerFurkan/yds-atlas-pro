@@ -30,11 +30,9 @@ export function DailyGoalHero({
   celebrate,
   onCelebrated,
   onRetry,
-  bootstrapping = false,
 }: {
   progress: GoalProgress;
   onRetry?: () => void;
-  bootstrapping?: boolean;
   dateLabel: string;
   onChange?: (step: number) => void;
   onStart?: () => void;
@@ -62,11 +60,7 @@ export function DailyGoalHero({
 
   return (
     <section className="focused-hero" aria-labelledby="focused-title">
-      <AtlasCompanion
-        celebrate={celebrate}
-        onCelebrated={onCelebrated}
-        bootstrapping={bootstrapping}
-      />
+      <AtlasCompanion celebrate={celebrate} onCelebrated={onCelebrated} />
       <div className="focused-hero__body">
         <div className="focused-hero__intro">
           <p className="focused-hero__date">{dateLabel}</p>

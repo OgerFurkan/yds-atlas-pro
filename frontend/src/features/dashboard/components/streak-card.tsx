@@ -14,14 +14,14 @@ export function StreakCard({
   words,
   summary,
 }: {
-  streak: StreakHistory;
+  streak: StreakHistory | null;
   words: readonly WordEntry[] | null;
   summary: DashboardSummary | null;
 }) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const note = !streak.firstKnownDay
+  const note = !streak?.firstKnownDay
     ? "noHistory"
     : streak.todayCompleted
       ? "completedToday"
@@ -36,37 +36,48 @@ export function StreakCard({
         <div className="focused-streak__current">
           <StreakFlame size={35} />
           <strong className="focused-streak__value">
-            <StreakDayCount days={streak.current} streakLabel />
+            {streak ? (
+              <StreakDayCount days={streak.current} streakLabel />
+            ) : (
+              <span className="focused-goal__skeleton h-[0.75em] w-[1.65em]" aria-hidden="true" />
+            )}
           </strong>
         </div>
         {open && <p className="focused-streak__label">{t(`streak.${note}`)}</p>}
         <ol className="focused-streak__week" hidden={open} aria-label={t("streak.thisWeek")}>
-          {streak.week.map((day, index) => {
-            const status = streakDayStatus(streak, day.date);
-            return (
-              <li
-                key={day.date}
-                data-streak-day={day.date}
-                data-completed={day.completed}
-                data-status={status}
-                aria-current={day.today ? "date" : undefined}
-              >
-                <span>{weekdays[index]}</span>
-                <span className="focused-streak__dot" title={day.date}>
-                  <span className="sr-only">{t(`streak.${status}`)}</span>
-                  {day.completed ? (
-                    <StreakFlame />
-                  ) : status === "future" ? (
-                    <Minus size={11} aria-hidden="true" />
-                  ) : status === "unknown" ? (
-                    <Dot size={14} aria-hidden="true" />
-                  ) : (
-                    <Circle size={8} aria-hidden="true" />
-                  )}
-                </span>
-              </li>
-            );
-          })}
+          {streak
+            ? streak.week.map((day, index) => {
+                const status = streakDayStatus(streak, day.date);
+                return (
+                  <li
+                    key={day.date}
+                    data-streak-day={day.date}
+                    data-completed={day.completed}
+                    data-status={status}
+                    aria-current={day.today ? "date" : undefined}
+                  >
+                    <span>{weekdays[index]}</span>
+                    <span className="focused-streak__dot" title={day.date}>
+                      <span className="sr-only">{t(`streak.${status}`)}</span>
+                      {day.completed ? (
+                        <StreakFlame />
+                      ) : status === "future" ? (
+                        <Minus size={11} aria-hidden="true" />
+                      ) : status === "unknown" ? (
+                        <Dot size={14} aria-hidden="true" />
+                      ) : (
+                        <Circle size={8} aria-hidden="true" />
+                      )}
+                    </span>
+                  </li>
+                );
+              })
+            : weekdays.map((day) => (
+                <li key={day}>
+                  <span>{day}</span>
+                  <span aria-hidden="true" className="focused-streak__dot focused-goal__skeleton" />
+                </li>
+              ))}
         </ol>
         <Button
           type="button"
@@ -74,6 +85,7 @@ export function StreakCard({
           className="focused-streak__trigger"
           aria-label={t("streak.calendar")}
           aria-expanded={open}
+          disabled={!streak}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
         >
@@ -90,7 +102,9 @@ export function StreakCard({
         inert={!open}
       >
         <div className="focused-streak__reveal">
-          <StreakCalendar streak={streak} panelId={panelId} words={words} summary={summary} />
+          {streak && (
+            <StreakCalendar streak={streak} panelId={panelId} words={words} summary={summary} />
+          )}
         </div>
       </div>
     </aside>

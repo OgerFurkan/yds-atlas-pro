@@ -135,12 +135,12 @@ export function useLearningSession({
     setDiscardTarget(saved);
   }
 
-  async function discardSavedTask() {
-    if (!discardTarget || discardLock.current || saveLock.current) return;
+  async function discardSavedTask(target = discardTarget) {
+    if (!target || discardLock.current || saveLock.current) return;
     const current = readSession();
     if (
       !current ||
-      !sameSession(current, discardTarget) ||
+      !sameSession(current, target) ||
       current.saved ||
       current.phase === "complete"
     ) {
@@ -168,6 +168,7 @@ export function useLearningSession({
           null,
         );
       }
+      return true;
     } catch {
       if (alive.current && getStorageScope() === storageOwner.current)
         setDiscardError(t("taskIntro.discardFailed"));

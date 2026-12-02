@@ -2,16 +2,14 @@ import { useAnimate, useInView } from "motion/react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePrefersReducedMotion } from "@/shared/hooks/use-prefers-reduced-motion";
-import { LocalHeroVideo } from "./local-hero-video";
+import { HeroVideo } from "./hero-video";
 
 export function AtlasCompanion({
   celebrate,
   onCelebrated,
-  bootstrapping,
 }: {
   celebrate?: boolean;
   onCelebrated?: () => void;
-  bootstrapping?: boolean;
 }) {
   const { t } = useTranslation();
   const scene = useRef<HTMLElement>(null);
@@ -34,15 +32,6 @@ export function AtlasCompanion({
     };
   }, []);
 
-  const localPlayback =
-    import.meta.env.MODE === "manual-review" &&
-    [
-      "http://127.0.0.1:56241",
-      "http://127.0.0.1:56251",
-      "http://127.0.0.1:56261",
-      "http://127.0.0.1:56271",
-      "http://127.0.0.1:56281",
-    ].includes(location.origin);
   const animate = desktop && visible && inView && !reduced;
   useEffect(() => {
     if (!animate || !celebrate || !mascot.current) return;
@@ -68,7 +57,7 @@ export function AtlasCompanion({
       <div
         ref={mascot}
         className="focused-scene__mascot"
-        data-mascot-motion={animate && !localPlayback ? "active" : "static"}
+        data-mascot-motion={animate ? "active" : "static"}
       >
         <picture>
           <source srcSet="/brand/atlas-hero-study.webp" type="image/webp" />
@@ -80,9 +69,7 @@ export function AtlasCompanion({
             fetchPriority="high"
           />
         </picture>
-        {localPlayback && !bootstrapping && (
-          <LocalHeroVideo visible={visible && inView} reduced={reduced} />
-        )}
+        <HeroVideo visible={visible && inView} reduced={reduced} />
       </div>
     </figure>
   );

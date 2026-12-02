@@ -1,41 +1,41 @@
-import { lazy, Suspense, useCallback, useRef } from "react";
+import { lazy, Suspense, useCallback, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AppScreen } from "@/app/components/app-header";
+import { AppStartup } from "@/app/components/app-startup";
 import { AppWorkspace } from "@/app/components/app-workspace";
 import { useHashScreen } from "@/app/hooks/use-hash-screen";
 import { AccountWorkspace } from "@/features/account/components/account-workspace";
-import { DailyGoalHero } from "@/features/dashboard/components/daily-goal-hero";
-import "@/features/dashboard/components/focused-hero.css";
 import { LoginPage } from "@/features/auth/components/login-page";
 import { useAuth } from "@/features/auth/hooks/use-auth";
-
-import { dateParts } from "@/shared/lib/istanbul-date";
+import {
+  useDashboardClock,
+  useDashboardSummary,
+} from "@/features/dashboard/hooks/use-dashboard-summary";
+import { localDateKey } from "@/shared/lib/istanbul-date";
 
 const ControlCenter = lazy(() => import("@/features/control-center/components/control-center"));
 
 export default function App() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const auth = useAuth();
   const { screen, navigate } = useHashScreen();
+  const now = useDashboardClock(screen === "home");
+  const [dashboardRefresh, setDashboardRefresh] = useState(0);
+  const dashboard = useDashboardSummary(
+    screen === "home" && !auth.loading ? (auth.user?.id ?? null) : null,
+    null,
+    null,
+    localDateKey(now),
+    dashboardRefresh,
+  );
+  const refreshDashboard = () => setDashboardRefresh((value) => value + 1);
   const returnScreen = useRef<AppScreen>(screen === "login" ? "home" : screen);
   const openLogin = useCallback(() => {
     returnScreen.current = screen === "login" ? "home" : screen;
     navigate("login");
   }, [screen, navigate]);
   const finishLogin = useCallback(() => navigate(returnScreen.current), [navigate]);
-  const homeLoading = screen === "home" && (
-    <main className="focused-home-shell mx-auto atlas-shell-width w-full px-4 pt-3 sm:px-7 sm:pt-6 lg:px-10">
-      <div className="focused-dashboard">
-        <DailyGoalHero
-          progress={{ status: "loading" }}
-          dateLabel={
-            dateParts(new Date(), i18n.resolvedLanguage === "en" ? "en-US" : "tr-TR").label
-          }
-          bootstrapping
-        />
-      </div>
-    </main>
-  );
+  const homeLoading = screen === "home" && <AppStartup now={now} />;
   if (auth.loading)
     return (
       homeLoading || (
@@ -76,7 +76,15 @@ export default function App() {
       loadingFallback={homeLoading}
     >
       {(api, initial) => (
-        <AppWorkspace auth={auth} api={api} initial={initial} onLogin={openLogin} />
+        <AppWorkspace
+          auth={auth}
+          api={api}
+          initial={initial}
+          onLogin={openLogin}
+          now={now}
+          dashboard={dashboard}
+          onRefreshDashboard={refreshDashboard}
+        />
       )}
     </AccountWorkspace>
   );

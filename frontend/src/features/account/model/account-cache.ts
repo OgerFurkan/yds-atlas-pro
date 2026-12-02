@@ -83,9 +83,25 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
     owner,
   );
   if (includeSession) {
-    const raw = readStoredJson(storageKeys.gameSession);
-    const draft = raw === undefined ? null : gameSessionSchema.parse(raw);
+    const stored = readStoredText(storageKeys.gameSession, owner);
     const remote = state.session?.snapshot;
+    let draft: GameSession | null = null;
+    if (stored !== null) {
+      try {
+        const parsed = gameSessionSchema.safeParse(JSON.parse(stored));
+        if (parsed.success) draft = parsed.data;
+      } catch {
+        // Preserve unreadable browser data before adopting a verified cloud snapshot.
+      }
+      if (!draft) {
+        if (!remote || remote.discarded) return;
+        const archived = readStoredJson("atlas-preserved-drafts-v1");
+        const archive = z.array(z.string()).parse(archived === undefined ? [] : archived);
+        if (!archive.includes(stored))
+          writeStorage("atlas-preserved-drafts-v1", [...archive, stored], owner);
+        removeStorage(storageKeys.pendingSession, owner);
+      }
+    }
     if (draft?.localPractice) return;
     if (draft && !draft.saved && !draft.discarded) {
       if (!remote) return;

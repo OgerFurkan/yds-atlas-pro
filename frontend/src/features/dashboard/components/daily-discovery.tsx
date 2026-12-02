@@ -107,14 +107,20 @@ function DailyExpression({
   );
 }
 
-export function DailyDiscovery({ library }: { library: DiscoveryLibrary }) {
+export function DailyDiscovery({
+  library,
+  bootstrapping = false,
+}: {
+  library: DiscoveryLibrary;
+  bootstrapping?: boolean;
+}) {
   const [date, setDate] = useState(() => {
     const zone = deviceTimeZone();
     return { zone, day: discoveryDayFormatter(zone)(Date.now()) };
   });
   const { day, zone } = date;
   const [retry, setRetry] = useState(0);
-  const published = useDiscoveryPublication(day, zone, library.owner, retry);
+  const published = useDiscoveryPublication(day, zone, library.owner, retry, !bootstrapping);
   const { t } = useTranslation();
   const id = useId();
   const content = published.publication ?? (published.state === "local" ? discoveryFor(day) : null);
@@ -145,7 +151,7 @@ export function DailyDiscovery({ library }: { library: DiscoveryLibrary }) {
         </h2>
         <DiscoveryClock onDay={setDate} />
       </header>
-      {published.state !== "online" && (
+      {published.state !== "online" && published.state !== "loading" && (
         <div
           className="atlas-discovery__countdown"
           role={published.state === "error" ? "alert" : "status"}
@@ -156,6 +162,25 @@ export function DailyDiscovery({ library }: { library: DiscoveryLibrary }) {
               {t("dashboard.retry")}
             </Button>
           )}
+        </div>
+      )}
+      {published.state === "loading" && (
+        <div className="atlas-discovery__grid" aria-busy="true">
+          {(["exam", "academic"] as const).map((tone) => (
+            <DiscoveryCard
+              key={tone}
+              tone={tone}
+              heading={t(tone === "exam" ? "discovery.questionTitle" : "discovery.expressionTitle")}
+              intro={<span className="focused-goal__skeleton h-4 w-4/5" aria-hidden="true" />}
+            >
+              <div className="grid gap-3" aria-hidden="true">
+                <span className="focused-goal__skeleton h-4 w-full" />
+                <span className="focused-goal__skeleton h-4 w-3/4" />
+              </div>
+              <div className="h-20" aria-hidden="true" />
+              <div className="h-11" aria-hidden="true" />
+            </DiscoveryCard>
+          ))}
         </div>
       )}
       {content && (

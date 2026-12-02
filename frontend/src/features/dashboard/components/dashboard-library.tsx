@@ -47,7 +47,7 @@ export function DashboardLibrary({
 }: {
   counts: WordCounts | null;
   loading: boolean;
-  onOpenLibrary: (group?: GroupFilter) => void;
+  onOpenLibrary?: (group?: GroupFilter) => void;
 }) {
   const { t } = useTranslation();
 
@@ -58,7 +58,13 @@ export function DashboardLibrary({
           <LibraryBig size={21} strokeWidth={1.7} aria-hidden="true" />
           {t("dashboard.summary")}
         </h2>
-        <Button variant="ghost" size="sm" type="button" onClick={() => onOpenLibrary()}>
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          disabled={!onOpenLibrary}
+          onClick={() => onOpenLibrary?.()}
+        >
           {t("dashboard.openLibrary")} <ArrowRight size={15} aria-hidden="true" />
         </Button>
       </div>
@@ -75,7 +81,7 @@ export function DashboardLibrary({
                 ? t(loading ? "dashboard.summaryLoading" : "dashboard.summaryUnavailable")
                 : t(counts[group] === 0 ? `dashboard.emptyLibraryGroup.${group}` : hint)
             }
-            onClick={() => onOpenLibrary(group)}
+            onClick={onOpenLibrary && (() => onOpenLibrary(group))}
           />
         ))}
       </div>

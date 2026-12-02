@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import { useAppPreferences } from "@/shared/hooks/use-app-preferences";
+import { Button } from "@/shared/ui/button";
 import { useChatConversation } from "../hooks/use-chat-conversation";
 import { useChatCorner } from "../hooks/use-chat-corner";
 import { ChatComposer } from "./chat-composer";
@@ -20,10 +21,22 @@ import "./coach-dock.css";
 export function AiChatWidget({
   onLogin,
   assessmentActive,
+  assessmentPending = false,
+  bootstrapping = false,
+  onOpenChange,
+  onAssessment,
+  onAssessmentRejected,
+  onCancelAssessment,
   owner,
 }: {
   onLogin: () => void;
   assessmentActive: boolean;
+  assessmentPending?: boolean;
+  bootstrapping?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  onAssessment?: () => void;
+  onAssessmentRejected?: () => void;
+  onCancelAssessment?: () => void;
   owner: string | null;
 }) {
   const { t } = useTranslation();
@@ -38,7 +51,12 @@ export function AiChatWidget({
   const returnFocus = useRef(false);
   const panelId = useId();
   const placement = useChatCorner(widget, !open);
-  const conversation = useChatConversation(owner, assessmentActive, setOpen);
+  const [serverBlocked, setServerBlocked] = useState(false);
+  const blocked = assessmentActive || serverBlocked;
+  const conversation = useChatConversation(owner, blocked || assessmentPending, () => {
+    setServerBlocked(true);
+    onAssessmentRejected?.();
+  });
   const welcome = !(
     conversation.showHistory ||
     conversation.messages.length ||
@@ -78,11 +96,15 @@ export function AiChatWidget({
     };
   }, [open]);
 
-  const close = useCallback((restoreFocus = true) => {
-    returnFocus.current = restoreFocus;
-    setMenuOpen(false);
-    setOpen(false);
-  }, []);
+  const close = useCallback(
+    (restoreFocus = true) => {
+      returnFocus.current = restoreFocus;
+      setMenuOpen(false);
+      setOpen(false);
+      onOpenChange?.(false);
+    },
+    [onOpenChange],
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -115,6 +137,7 @@ export function AiChatWidget({
     <div
       ref={widget}
       className={`atlas-chat-dock ${mobileChatVisible ? "flex" : "hidden chat-wide:flex"}`}
+      inert={bootstrapping}
       data-edge={placement.position.edge}
       data-panel-origin={placement.position.offset < 0.5 ? "top" : "bottom"}
       style={{ "--coach-position": placement.position.offset } as CSSProperties}
@@ -125,7 +148,7 @@ export function AiChatWidget({
           ref={panelRef}
           id={panelId}
           className="atlas-chat-panel"
-          data-welcome={welcome && !assessmentActive}
+          data-welcome={welcome && !blocked && !assessmentPending}
           role="dialog"
           aria-label={t("chat.title")}
           aria-modal="false"
@@ -136,21 +159,47 @@ export function AiChatWidget({
             <ChatHeader
               closeRef={closeRef}
               panelRef={panelRef}
-              welcome={welcome && !assessmentActive}
+              welcome={welcome && !blocked && !assessmentPending}
               menuOpen={menuOpen}
               setMenuOpen={setMenuOpen}
               onClose={() => close()}
               onNewChat={conversation.newChat}
               onHistory={conversation.viewHistory}
             />
-            {assessmentActive ? (
-              <p role="status" className="px-5 py-4 text-sm text-muted-foreground">
-                {t("chat.assessmentBlocked")}
-              </p>
+            {blocked || assessmentPending ? (
+              <div className="space-y-3 px-5 py-4">
+                <p role="status" className="text-sm text-muted-foreground">
+                  {t(blocked ? "chat.assessmentBlocked" : "chat.assessmentChecking")}
+                </p>
+                {blocked && onAssessment && onCancelAssessment && (
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        close(false);
+                        onAssessment();
+                      }}
+                    >
+                      {t("chat.assessmentResume")}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        close(false);
+                        onCancelAssessment();
+                      }}
+                    >
+                      {t("chat.assessmentCancel")}
+                    </Button>
+                  </div>
+                )}
+              </div>
             ) : (
               <ChatTranscript
                 conversation={conversation}
-                welcome={welcome && !assessmentActive}
+                welcome={welcome && !blocked && !assessmentPending}
                 onLogin={() => {
                   close(false);
                   onLogin();
@@ -161,7 +210,7 @@ export function AiChatWidget({
           <ChatComposer
             draft={conversation.draft}
             setDraft={conversation.setDraft}
-            disabled={assessmentActive || conversation.needsSignIn}
+            disabled={blocked || assessmentPending || conversation.needsSignIn}
             busy={conversation.busy}
             error={Boolean(conversation.error)}
             onSubmit={() => void conversation.send()}
@@ -174,9 +223,11 @@ export function AiChatWidget({
           panelId={panelId}
           placement={placement}
           onOpen={() => {
+            setServerBlocked(false);
             setMenuOpen(false);
             setPanelMounted(true);
             setOpen(true);
+            onOpenChange?.(true);
           }}
         />
       )}

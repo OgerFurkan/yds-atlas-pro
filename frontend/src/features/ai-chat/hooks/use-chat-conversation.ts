@@ -9,7 +9,7 @@ import { lastFailedUserQuestion } from "../model/chat-retry";
 export function useChatConversation(
   owner: string | null,
   assessmentActive: boolean,
-  setOpen: (open: boolean) => void,
+  onAssessmentRejected: () => void,
 ) {
   const { t } = useTranslation();
   const [draft, setDraft] = useState("");
@@ -27,19 +27,17 @@ export function useChatConversation(
     if (assessmentActive) {
       activeRequest.current?.abort();
       activeRequest.current = null;
-      // Close the conversation when a task starts. The launcher can still explain the restriction.
       let current = true;
       queueMicrotask(() => {
         if (current) {
           setBusy(false);
-          setOpen(false);
         }
       });
       return () => {
         current = false;
       };
     }
-  }, [assessmentActive, setOpen]);
+  }, [assessmentActive]);
 
   useEffect(
     () => () => {
@@ -87,8 +85,13 @@ export function useChatConversation(
         return;
       }
       // Preserve the failed conversation and let the user retry it once manually.
-      if (!(reason instanceof ApiError && reason.code === "INSPECTOR_ACTIVE_ASSESSMENT"))
-        setRetryMessages(conversation);
+      if (reason instanceof ApiError && reason.code === "INSPECTOR_ACTIVE_ASSESSMENT") {
+        setDraft(trimmed);
+        setMessages((current) => current.slice(0, -1));
+        onAssessmentRejected();
+        return;
+      }
+      setRetryMessages(conversation);
       setError(chatError(reason, retryAttempt, t));
     } finally {
       if (activeRequest.current === controller) {

@@ -22,16 +22,24 @@ import { QuizView } from "./quiz-panel";
 export function OnlineGame({
   view,
   busy,
+  cancelOnEntry = false,
+  onCancelEntryHandled,
   act,
   leave,
 }: {
   view: OnlineView;
   busy: boolean;
+  cancelOnEntry?: boolean;
+  onCancelEntryHandled?: () => void;
   act: (action: OnlineAction) => void;
   leave: () => void;
 }) {
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
+  function changeConfirm(open: boolean) {
+    setConfirm(open);
+    if (!open && cancelOnEntry) onCancelEntryHandled?.();
+  }
   const next = () => act({ kind: "next" });
   const choose = (token: string) => act({ kind: "choose", token });
   const choices = (view.choices ?? []).map(({ token, ...option }) => ({ id: token, ...option }));
@@ -89,7 +97,7 @@ export function OnlineGame({
               <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
                 <Pause size={16} /> {t("game.onlinePause")}
               </Button>
-              <Dialog open={confirm} onOpenChange={setConfirm}>
+              <Dialog open={confirm || cancelOnEntry} onOpenChange={changeConfirm}>
                 <DialogTrigger asChild>
                   <Button size="sm" variant="ghost" disabled={busy}>
                     {t("game.onlineCancel")}
@@ -101,14 +109,14 @@ export function OnlineGame({
                     <DialogDescription>{t("game.onlineCancelDescription")}</DialogDescription>
                   </DialogHeader>
                   <div className="flex flex-wrap justify-end gap-2 p-4">
-                    <Button variant="outline" onClick={() => setConfirm(false)}>
+                    <Button variant="outline" onClick={() => changeConfirm(false)}>
                       {t("game.onlineReturn")}
                     </Button>
                     <Button
                       variant="destructive"
                       disabled={busy}
                       onClick={() => {
-                        setConfirm(false);
+                        changeConfirm(false);
                         act({ kind: "cancel" });
                       }}
                     >

@@ -1,4 +1,4 @@
-import { ArrowRight, BadgeCheck, CirclePlus, LibraryBig, RotateCcw, Target } from "lucide-react";
+import { ArrowRight, BadgeCheck, LibraryBig, RotateCcw, Target } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import type { GroupFilter, WordCounts } from "@/shared/vocabulary/word-groups";
@@ -10,7 +10,7 @@ const modules = [
     group: "all",
     label: "dashboard.total",
     hint: "dashboard.totalHint",
-    tone: "violet",
+    tone: "neutral",
     icon: LibraryBig,
     image: { src: "/brand/atlas-library-total.webp", width: 621, height: 610 },
   },
@@ -42,11 +42,11 @@ const modules = [
 
 export function DashboardLibrary({
   counts,
-  onAddWord,
+  loading,
   onOpenLibrary,
 }: {
   counts: WordCounts | null;
-  onAddWord: () => void;
+  loading: boolean;
   onOpenLibrary: (group?: GroupFilter) => void;
 }) {
   const { t } = useTranslation();
@@ -54,15 +54,13 @@ export function DashboardLibrary({
   return (
     <section className="focused-library" aria-labelledby="focused-library-heading">
       <div className="focused-library__heading">
-        <h2 id="focused-library-heading">{t("dashboard.summary")}</h2>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="ghost" size="sm" type="button" onClick={() => onOpenLibrary()}>
-            {t("dashboard.openLibrary")} <ArrowRight size={15} />
-          </Button>
-          <Button variant="outline" size="sm" type="button" onClick={onAddWord}>
-            <CirclePlus size={17} /> {t("dashboard.addWord")}
-          </Button>
-        </div>
+        <h2 id="focused-library-heading" className="focused-section-heading">
+          <LibraryBig size={21} strokeWidth={1.7} aria-hidden="true" />
+          {t("dashboard.summary")}
+        </h2>
+        <Button variant="ghost" size="sm" type="button" onClick={() => onOpenLibrary()}>
+          {t("dashboard.openLibrary")} <ArrowRight size={15} aria-hidden="true" />
+        </Button>
       </div>
       <div className="focused-library__grid">
         {modules.map(({ group, label, hint, ...card }) => (
@@ -71,7 +69,11 @@ export function DashboardLibrary({
             {...card}
             label={t(label)}
             value={counts?.[group] ?? null}
-            hint={t(hint)}
+            hint={
+              counts === null
+                ? t(loading ? "dashboard.summaryLoading" : "dashboard.summaryUnavailable")
+                : t(counts[group] === 0 ? `dashboard.emptyLibraryGroup.${group}` : hint)
+            }
             onClick={() => onOpenLibrary(group)}
           />
         ))}

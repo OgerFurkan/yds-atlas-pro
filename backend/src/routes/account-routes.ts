@@ -1,4 +1,4 @@
-import { dailyGoalSchema } from "@yds-atlas/shared";
+import { dailyGoalSchema, dashboardMonthSchema, dashboardSummarySchema } from "@yds-atlas/shared";
 import { z } from "zod";
 import { accountData } from "../features/learning/account-data";
 import { accountState } from "../features/learning/learning-service";
@@ -9,7 +9,22 @@ import { type RouteContext, unmatchedRoute } from "./route-context";
 export async function accountRoutes({ request, path, ctx, config }: RouteContext) {
   let result: unknown;
   if (path === "/api/account" && request.method === "GET") result = await accountState(ctx);
-  else if (
+  else if (path === "/api/account/dashboard" && request.method === "GET") {
+    const params = new URL(request.url).searchParams;
+    const month = dashboardMonthSchema.optional().parse(params.get("month") ?? undefined);
+    const summary = await ctx.db.rpc("atlas_dashboard", { p_month: month ?? null });
+    if (summary.error?.code === "22023")
+      throw new HttpError(422, "Takvim ayı geçersiz.", "INVALID_DASHBOARD_MONTH");
+    databaseError(summary.error);
+    const parsed = dashboardSummarySchema.safeParse(summary.data);
+    if (
+      !parsed.success ||
+      parsed.data.owner !== ctx.userId ||
+      (month && parsed.data.month !== month)
+    )
+      throw new HttpError(503, "Özet doğrulanamadı.", "DASHBOARD_UNCONFIRMED");
+    result = parsed.data;
+  } else if (
     [
       "/api/account/plan",
       "/api/account/plan/import",

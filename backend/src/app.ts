@@ -5,6 +5,7 @@ import { createOperations } from "./features/operations/operations";
 import { accountRoutes } from "./routes/account-routes";
 import { aiRoutes } from "./routes/ai-routes";
 import { controlRoutes } from "./routes/control-routes";
+import { discoveryAnswerRoutes, discoveryPublicRoute } from "./routes/discovery-routes";
 import { learningRoutes } from "./routes/learning-routes";
 import { lexiconRoutes } from "./routes/lexicon-routes";
 import { operationsRoutes } from "./routes/operations-routes";
@@ -14,7 +15,14 @@ import { errorResponse } from "./shared/error-response";
 import { HttpError } from "./shared/errors";
 import { authenticate } from "./shared/supabase";
 
-const domainRoutes = [lexiconRoutes, wordsRoutes, accountRoutes, learningRoutes, aiRoutes];
+const domainRoutes = [
+  lexiconRoutes,
+  wordsRoutes,
+  accountRoutes,
+  learningRoutes,
+  aiRoutes,
+  discoveryAnswerRoutes,
+];
 
 export function createApp(config: ServerConfig, dependencies: Dependencies = {}) {
   const assessmentWriter =
@@ -58,6 +66,8 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
       const path = new URL(request.url).pathname;
       const publicResponse = await operationsRoutes(request, path, headers, config, operations);
       if (publicResponse) return publicResponse;
+      const discovery = await discoveryPublicRoute(request, path, headers, config);
+      if (discovery) return discovery;
       if (!path.startsWith("/api/")) throw new HttpError(404, "İstek bulunamadı.", "NOT_FOUND");
       const ctx = await (dependencies.authenticate?.(request) ?? authenticate(request, config));
       const route = {

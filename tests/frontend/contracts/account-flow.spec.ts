@@ -4,6 +4,7 @@ import { createSession } from "../../../packages/shared/src/game-engine";
 import type { GameSession, OnlineView } from "../../../packages/shared/src/index";
 import { healthyGemini } from "../fixtures/day-study-mock";
 import { readyDayWords } from "../fixtures/day-study-words";
+import { mockDashboard } from "../fixtures/mock-dashboard";
 
 const alice = "11111111-1111-4111-8111-111111111111";
 const bob = "22222222-2222-4222-8222-222222222222";
@@ -105,6 +106,10 @@ async function mockCloud(page: Page, waitForSessionSave?: Promise<void>) {
       await route.continue();
       return;
     }
+    if (path === "/api/discovery") {
+      await route.fulfill({ status: 503, json: { code: "FIXTURE_NOT_CONFIGURED" } });
+      return;
+    }
     if (path === "/api/health") {
       await route.fulfill({ json: healthyGemini });
       return;
@@ -121,6 +126,17 @@ async function mockCloud(page: Page, waitForSessionSave?: Promise<void>) {
       body,
       expectedUpdatedAt: headers["x-atlas-expected-updated-at"],
     });
+    if (path === "/api/account/dashboard") {
+      await route.fulfill({
+        json: mockDashboard(
+          id,
+          libraries[id],
+          accounts[id].dailyGoal,
+          new URL(request.url()).searchParams.get("month"),
+        ),
+      });
+      return;
+    }
     if (path === "/api/account") {
       await route.fulfill({ json: accounts[id] });
       return;
@@ -860,6 +876,7 @@ test("Gemini suggestion is previewed before application and explicit cloud save"
   const cloud = await mockCloud(page);
   await page.goto("/");
   await login(page);
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: /İngilizce kelime/ }).fill("Resilient");
@@ -890,6 +907,7 @@ test("new account words are completed automatically before saving", async ({ pag
   const cloud = await mockCloud(page);
   await page.goto("/");
   await login(page);
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: /İngilizce kelime/ }).fill("Resilient");
@@ -911,6 +929,7 @@ test("Hello with a typed Turkish meaning keeps it when AI saves five examples", 
   const cloud = await mockCloud(page);
   await page.goto("/");
   await login(page);
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: /İngilizce kelime/ }).fill("hello");

@@ -59,6 +59,8 @@ export const trAccountAi = {
     requestProblem: "Bu mesaj işlenemedi. Daha kısa bir mesaj deneyebilirsin.",
     timeoutAgain: "Yanıt yine zamanında gelmedi. Daha sonra yeniden dene.",
     showMobileBubble: "Mobilde Atlas sohbet balonunu göster",
+    launcherPlacement:
+      "Balonu sağ veya sol kenarda sürükle. Klavyeyle taşımak için Shift ve yön tuşlarını kullan.",
     launcher: "Atlas'a sor",
     title: "YDS Atlas Pro Asistanı",
     subtitle: "Her kelimede yanında.",

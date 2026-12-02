@@ -1,8 +1,16 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { useAppPreferences } from "@/shared/hooks/use-app-preferences";
 import { useChatConversation } from "../hooks/use-chat-conversation";
-import { useChatDocking } from "../hooks/use-chat-docking";
+import { useChatCorner } from "../hooks/use-chat-corner";
 import { ChatComposer } from "./chat-composer";
 import { ChatHeader } from "./chat-header";
 import { ChatLauncher } from "./chat-launcher";
@@ -29,7 +37,7 @@ export function AiChatWidget({
   const panelRef = useRef<HTMLElement>(null);
   const returnFocus = useRef(false);
   const panelId = useId();
-  useChatDocking(widget, assessmentActive, open);
+  const placement = useChatCorner(widget, !open && !assessmentActive);
   const conversation = useChatConversation(owner, assessmentActive, setOpen);
   const welcome = !(
     conversation.showHistory ||
@@ -57,7 +65,6 @@ export function AiChatWidget({
     if (!viewport || !dock) return;
     function update() {
       if (!viewport || !dock) return;
-      dock.style.setProperty("--atlas-chat-visual-height", `${viewport.height}px`);
       dock.style.setProperty(
         "--atlas-chat-keyboard-inset",
         `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`,
@@ -69,7 +76,6 @@ export function AiChatWidget({
     return () => {
       viewport.removeEventListener("resize", update);
       viewport.removeEventListener("scroll", update);
-      dock.style.removeProperty("--atlas-chat-visual-height");
       dock.style.removeProperty("--atlas-chat-keyboard-inset");
     };
   }, [open, assessmentActive]);
@@ -112,6 +118,9 @@ export function AiChatWidget({
     <div
       ref={widget}
       className={`atlas-chat-dock ${mobileChatVisible ? "flex" : "hidden chat-wide:flex"}`}
+      data-edge={placement.position.edge}
+      data-panel-origin={placement.position.offset < 0.5 ? "top" : "bottom"}
+      style={{ "--coach-position": placement.position.offset } as CSSProperties}
       data-open={open}
     >
       {panelMounted && (
@@ -160,6 +169,7 @@ export function AiChatWidget({
         <ChatLauncher
           launcherRef={launcherRef}
           panelId={panelId}
+          placement={placement}
           onOpen={() => {
             setMenuOpen(false);
             setPanelMounted(true);

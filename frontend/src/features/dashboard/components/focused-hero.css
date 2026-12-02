@@ -8,6 +8,18 @@
   gap: clamp(1rem, 1.8vw, 1.55rem);
   color: var(--atlas-ui-fg);
 }
+.focused-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: clamp(1.3rem, 2.6vw, 1.75rem);
+  font-weight: 700;
+  letter-spacing: -0.045em;
+}
+.focused-section-heading > svg {
+  flex: 0 0 auto;
+  color: var(--atlas-ui-accent);
+}
 .focused-hero {
   display: grid;
   grid-template-areas: "art" "intro" "controls";
@@ -36,12 +48,12 @@
   line-height: 1.04;
   text-wrap: balance;
 }
-.focused-hero__title span {
+.focused-hero__accent {
   display: block;
   position: relative;
   width: fit-content;
 }
-.focused-hero__title span::after {
+.focused-hero__accent::after {
   position: absolute;
   inset-inline-end: 0.07em;
   bottom: -0.25em;
@@ -91,6 +103,16 @@
   width: 1.25rem;
   height: 1.25rem;
 }
+.focused-goal__details {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.focused-goal__meter {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+}
 .focused-goal__status {
   display: flex;
   flex-wrap: wrap;
@@ -117,21 +139,123 @@
   visibility: hidden;
 }
 .focused-goal__percent {
-  display: grid;
   min-width: 3rem;
   padding: 0.15rem 0.35rem;
-  place-items: center;
   border-radius: 1rem;
   background: var(--atlas-ui-track);
   color: var(--atlas-ui-fg);
   font-size: 0.75rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  display: flex;
+  justify-content: center;
+  align-items: baseline;
+}
+@container dashboard (width < 30rem) {
+  .focused-hero__accent {
+    display: inline;
+    color: color-mix(in srgb, var(--atlas-ui-fg) 78%, var(--atlas-ui-accent));
+  }
+  .focused-hero__accent::after {
+    content: none;
+  }
+  .focused-hero__underline {
+    display: inline-block;
+    position: relative;
+    white-space: nowrap;
+  }
+  .focused-hero__underline::after {
+    position: absolute;
+    inset-inline: 0.035em;
+    bottom: -0.22em;
+    height: 0.13em;
+    border-top: 0.075em solid var(--atlas-ui-accent);
+    border-radius: 60%;
+    pointer-events: none;
+    content: "";
+  }
+  .focused-goal {
+    grid-template-columns: 1.875rem minmax(0, 1fr) auto;
+    gap: 0.26rem 0.58rem;
+    padding: 0.34rem 0.75rem 0.7rem;
+    background: var(--atlas-ui-surface);
+  }
+  .focused-goal__details,
+  .focused-goal__status,
+  .focused-goal__meter {
+    display: contents;
+  }
+  .focused-goal__icon {
+    grid-area: 1 / 1;
+    width: 1.875rem;
+    height: 1.875rem;
+    border-radius: 0.55rem;
+  }
+  .focused-goal__icon > svg {
+    width: 0.95rem;
+    height: 0.95rem;
+  }
+  .focused-goal__status h2 {
+    grid-area: 1 / 2;
+    font-size: 0.875rem;
+    line-height: 1.25;
+  }
+  .focused-goal__status strong {
+    grid-area: 2 / 1 / auto / 3;
+    align-self: end;
+    font-size: 1.58rem;
+    letter-spacing: -0.035em;
+  }
+  .focused-goal__target {
+    color: var(--atlas-ui-muted);
+    font-size: 0.64em;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  .focused-goal__edit {
+    grid-area: 1 / 3;
+    justify-self: end;
+  }
+  .focused-goal__edit > svg {
+    width: 1.05rem;
+    height: 1.05rem;
+  }
+  .focused-goal__progress {
+    grid-area: 3 / 1 / auto / -1;
+    margin-block-start: 0.16rem;
+    height: 0.3125rem;
+  }
+  .focused-goal__progress [data-slot="progress-indicator"] {
+    border-radius: inherit;
+    background: linear-gradient(90deg, var(--atlas-ui-progress), var(--atlas-ui-accent));
+  }
+  .focused-goal__percent {
+    grid-area: 2 / 3;
+    align-self: end;
+    min-width: 0;
+    justify-content: end;
+    padding: 0 0 0.05rem;
+    background: transparent;
+    color: var(--atlas-ui-muted);
+    font-size: 0.75rem;
+  }
 }
 .focused-hero__actions {
   display: grid;
   gap: 0.6rem;
   margin-top: 0.75rem;
+}
+@media (width <= 33rem) and (height <= 44rem) {
+  .focused-hero {
+    gap: 0.8rem;
+  }
+  .focused-hero .focused-scene {
+    max-inline-size: 16.25rem;
+  }
+  .focused-hero__description {
+    max-inline-size: min(30ch, calc(100% - 3rem));
+  }
 }
 .focused-hero__primary,
 .focused-hero__plan {
@@ -286,6 +410,11 @@
   }
   .focused-goal {
     padding: 0.9rem;
+  }
+}
+@container dashboard (min-width: 64rem) {
+  .focused-hero__description {
+    max-width: 32rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

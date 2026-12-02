@@ -12,6 +12,7 @@ import { useTranslation } from "react-i18next";
 import { AnimatedCircularProgressBar } from "@/shared/ui/animated-circular-progress-bar";
 import { Badge } from "@/shared/ui/badge";
 import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
 import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { resultScore } from "../model/game-engine";
 import type { GameSession } from "../model/game-session";
@@ -83,7 +84,7 @@ export function GameResultsView({
   onSave?: () => void;
   onBack: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const accuracy =
     (saved || tutorial) &&
     totals &&
@@ -177,7 +178,9 @@ export function GameResultsView({
                 <div className={`border-b p-4 ${group.tone}`}>
                   <div className="flex items-center justify-between">
                     <group.icon size={23} />
-                    <strong className="text-2xl">{groupedWords.length}</strong>
+                    <strong className="text-2xl">
+                      <NumberTicker value={groupedWords.length} locale={i18n.language} />
+                    </strong>
                   </div>
                   <h2 className="mt-3 text-sm font-semibold">{group.label}</h2>
                   <p className="mt-1 text-xs leading-6">{group.description}</p>

@@ -87,7 +87,7 @@ export function WordFormDialog({
           id="atlas-word-form"
           className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4 pb-6 [scrollbar-color:var(--color-border)_transparent] sm:px-6"
           onSubmit={(event) => {
-            void handleSubmit((values) => save(values))(event);
+            void handleSubmit((values) => save(values, canUseAi ? "auto" : "manual"))(event);
           }}
         >
           <section className="space-y-3" aria-label="Temel bilgiler">

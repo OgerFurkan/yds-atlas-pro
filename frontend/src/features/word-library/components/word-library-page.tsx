@@ -33,7 +33,6 @@ export interface WordLibraryPageProps {
   initialGroup?: GroupFilter;
   activeView: LibraryView;
   onViewChange: (view: LibraryView) => void;
-  initialCreate?: boolean;
   words: WordEntry[];
   loading: boolean;
   verifyPlanWords: (words: WordEntry[]) => boolean;
@@ -67,14 +66,12 @@ export interface WordLibraryPageProps {
   onRemoveMany: (ids: string[], beforeRemove?: () => void) => Promise<void>;
   onStudyGroup: (group: DailyGroup) => void;
   onNotify: Notify;
-  onInitialCreateHandled?: () => void;
 }
 
 export function WordLibraryPage({
   initialGroup = "all",
   activeView,
   onViewChange,
-  initialCreate = false,
   words,
   loading,
   verifyPlanWords,
@@ -94,7 +91,6 @@ export function WordLibraryPage({
   onRemoveMany,
   onStudyGroup,
   onNotify,
-  onInitialCreateHandled,
 }: WordLibraryPageProps) {
   const { t } = useTranslation();
   const view = useWordLibraryView(words, initialGroup);
@@ -135,7 +131,6 @@ export function WordLibraryPage({
     deleteSelection,
     deleteAll,
   } = useLibraryMutations({
-    initialCreate,
     words,
     accountId,
     cloudPlanEnabled,
@@ -150,7 +145,6 @@ export function WordLibraryPage({
     onRemoveMany,
     onRemove,
     onNotify,
-    onInitialCreateHandled,
   });
   if (cloudPlanEnabled && cloud.pending && !cloud.busy && !loading && !loadError && !cloud.loading)
     return (

@@ -85,7 +85,7 @@ test("a speech failure stays on the guide step with an explicit accessible fallb
     (window as unknown as { __speechMock: { fail: () => void } }).__speechMock.fail(),
   );
   await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/28");
-  await expect(page.getByRole("status")).toContainText("İngilizce ses oynatılamadı");
+  await expect(page.getByRole("status")).toContainText("Ses oynatılamadı.");
   await page.getByRole("button", { name: "Bu adımı sessiz geç" }).click();
   await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/28");
 });
@@ -146,6 +146,7 @@ test("home reflows at 280 CSS pixels without clipping the menu or shifting betwe
   await expect(cards.last()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(280);
 
+  await page.locator(".focused-streak__trigger").click();
   const month = page.locator(".streak-calendar__days");
   await expect(month.locator("[data-date]")).toHaveCount(31);
   const height = (await month.boundingBox())?.height;
@@ -191,19 +192,36 @@ test("daily goal paints no indicator at zero and keeps exact accessible progress
   }
 });
 
-test("calendar opens by default and keeps a closed panel out of keyboard navigation", async ({
-  page,
-}) => {
+test("calendar starts closed and stays accessible after keyboard disclosure", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-02T12:00:00Z"));
+  await page.addInitScript(() => {
+    localStorage.setItem("yds-atlas-words-v1", "[]");
+    localStorage.setItem("yds-atlas-completed-days-v1", '{"2026-12-01":false}');
+  });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/");
   const trigger = page.getByRole("button", { name: "Takvim", exact: true });
   const calendar = page.getByRole("region", { name: /\d{4}/ });
+  const panel = page.locator(".focused-streak__disclosure");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
+  await expect(panel).toHaveAttribute("inert", "");
+  await expect(calendar).toHaveCount(0);
+  await trigger.focus();
+  await page.keyboard.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expect(calendar).toBeVisible();
-  const panel = page.locator(".focused-streak__disclosure");
   await expect(panel).toHaveCSS("transition-duration", "0s");
-  await expect(calendar.getByText("Bu ay hedefe ulaşılan günler")).toBeVisible();
-  await expect(calendar.locator("[data-month-completions]")).toHaveText("0 gün");
+  await expect(calendar.getByRole("heading", { name: "Aralık 2026" })).toBeVisible();
+  await expect(calendar.getByText("Tamamlanan günler", { exact: true })).toBeVisible();
+  await expect(calendar.getByText("Aralık 2026", { exact: true })).toHaveCount(1);
+  const monthlyMetric = calendar.locator("[data-month-completions]");
+  await expect(monthlyMetric.locator(".sr-only")).toHaveText("0 gün");
+  await expect(monthlyMetric.locator(".atlas-ticker__visual")).toHaveAttribute(
+    "data-ticker-current",
+    "0",
+  );
+  await expect(monthlyMetric.locator(".streak-day-count__unit")).toHaveText("gün");
+  await expect(page.locator(".focused-module .atlas-ticker__visual")).toHaveCount(4);
   await trigger.focus();
   await page.keyboard.press("Enter");
   await expect(trigger).toHaveAttribute("aria-expanded", "false");
@@ -217,12 +235,33 @@ test("calendar opens by default and keeps a closed panel out of keyboard navigat
   await expect(calendar).toBeVisible();
 });
 
-test("empty home offers one entry into word creation and no filler review card", async ({
+test("empty calendar crosses years, returns to now and distinguishes unavailable history from zero", async ({
   page,
 }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.clock.setFixedTime(new Date("2027-01-15T12:00:00Z"));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Takvim", exact: true }).click();
+  const month = page.locator(".streak-calendar__month-bar h2");
+  await expect(month).toHaveText("Ocak 2027");
+  await expect(page.getByRole("button", { name: "Sonraki ay" })).toBeDisabled();
+  await expect(page.locator("[data-month-completions]")).toHaveAttribute(
+    "data-month-completions",
+    "unknown",
+  );
+  await page.getByRole("button", { name: "Önceki ay" }).click();
+  await expect(month).toHaveText("Aralık 2026");
+  await page.getByRole("button", { name: "Güncel aya dön" }).click();
+  await expect(month).toHaveText("Ocak 2027");
+});
+
+test("empty home links to the library and word creation stays in the library", async ({ page }) => {
   await page.goto("/");
   await expect(page.locator(".focused-study")).toHaveCount(0);
   const add = page.getByRole("button", { name: "Kelime ekle", exact: true });
+  await expect(add).toHaveCount(0);
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await expect(add).toHaveCount(1);
   await add.click();
   await expect(page.getByRole("textbox", { name: /İngilizce kelime/ })).toBeVisible();
@@ -525,6 +564,7 @@ test("Atlas chat opens as a branded assistant and asks guests to sign in before 
 
 test("notifications include Atlas branding and an explicit dismiss button", async ({ page }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
   const form = page.getByRole("dialog", { name: "Yeni kelime ekle" });
   const word = form.getByRole("textbox", { name: /İngilizce kelime/ });

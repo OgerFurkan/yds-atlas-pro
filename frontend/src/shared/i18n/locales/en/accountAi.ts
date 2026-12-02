@@ -58,6 +58,8 @@ export const enAccountAi = {
     temporarilyBusy: "AI is temporarily unavailable. Try again later.",
     requestProblem: "This message could not be processed. Try a shorter message.",
     showMobileBubble: "Show the Atlas chat bubble on mobile",
+    launcherPlacement:
+      "Drag the launcher to any height on either edge. Use Shift and the arrow keys to move it with the keyboard.",
     launcher: "Ask Atlas",
     title: "YDS Atlas Pro Assistant",
     subtitle: "Here for every word.",

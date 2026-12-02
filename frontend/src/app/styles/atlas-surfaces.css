@@ -110,6 +110,11 @@ html[data-theme="dark"] {
   border-color: var(--atlas-ui-border);
 }
 
+@media (width <= 33rem) and (height <= 44rem) {
+  .atlas-header[data-screen="home"] {
+    position: relative;
+  }
+}
 .atlas-header__brand {
   color: var(--atlas-ui-fg);
 }

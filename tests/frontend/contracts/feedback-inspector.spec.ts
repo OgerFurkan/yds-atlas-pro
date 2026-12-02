@@ -1,7 +1,7 @@
 import { mockOrigin } from "../../../frontend/config/playwright/loopback";
 import { expect, type Page, test } from "../../../frontend/config/playwright/test-fixtures";
-
 import { readyDayWords } from "../fixtures/day-study-words";
+import { mockDashboard } from "../fixtures/mock-dashboard";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const entryId = "22222222-2222-4222-8222-222222222222";
@@ -95,7 +95,16 @@ async function mockInspectorCloud(
       });
       return;
     }
-    if (url.pathname === "/api/account") {
+    if (url.pathname === "/api/account/dashboard") {
+      await route.fulfill({
+        json: mockDashboard(
+          currentSession.user.id,
+          libraryWords,
+          20,
+          url.searchParams.get("month"),
+        ),
+      });
+    } else if (url.pathname === "/api/account") {
       await route.fulfill({
         json: { dailyGoal: 20, session: savedAccountSession, progress: [], completedDays: [] },
       });
@@ -423,11 +432,15 @@ for (const theme of ["light", "dark"]) {
             text: string;
             lang: string;
             voice: { lang: string };
+            onstart: () => void;
             onend: () => void;
           }) => {
             signals.push(u.text + "|" + u.lang + "|" + u.voice.lang);
             document.documentElement.dataset.testVoice = signals.join(",");
-            queueMicrotask(() => u.onend());
+            queueMicrotask(() => {
+              u.onstart();
+              u.onend();
+            });
           },
         },
       });
@@ -489,7 +502,16 @@ for (const theme of ["light", "dark"]) {
       "data-test-voice",
       /measures\|en-GB\|en-GB$/,
     );
-    await expect(page.locator(".atlas-chat-launcher")).toBeHidden();
+    const launcher = page.locator(".atlas-chat-launcher");
+    await expect(launcher).toBeVisible();
+    expect(
+      await launcher.evaluate((node) => {
+        const rect = node.getBoundingClientRect();
+        return node.contains(
+          document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2),
+        );
+      }),
+    ).toBe(true);
     await expect(tip).toContainText("önlem");
     await expect(tip).toContainText("measure");
     await expect(row).toContainText("4 / 5 · YDS");

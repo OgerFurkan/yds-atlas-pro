@@ -1,6 +1,6 @@
 import { CalendarDays, Check, Flag, Minus, Play, Plus, Settings2 } from "lucide-react";
 import { useState } from "react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { DAILY_GOAL_MAX, DAILY_GOAL_MIN } from "@/shared/lib/daily-progress";
 import { Button } from "@/shared/ui/button";
 import {
@@ -12,6 +12,7 @@ import {
   DialogTrigger,
 } from "@/shared/ui/dialog";
 import { InteractiveHoverButton } from "@/shared/ui/interactive-hover-button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
 import { Progress } from "@/shared/ui/progress";
 import { AtlasCompanion } from "./atlas-companion";
 
@@ -34,11 +35,14 @@ export function DailyGoalHero({
   celebrate: boolean;
   onCelebrated: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [settings, setSettings] = useState(false);
   const count = Math.min(completed, goal);
   const percent = Math.round((count / goal) * 100);
   const finished = completed >= goal;
+  const ending = t("goal.titleSecond");
+  const words = ending.split(" ");
+  const accent = words.splice(-2).join(" ");
 
   return (
     <section className="focused-hero" aria-labelledby="focused-title">
@@ -47,7 +51,11 @@ export function DailyGoalHero({
         <div className="focused-hero__intro">
           <p className="focused-hero__date">{dateLabel}</p>
           <h1 id="focused-title" className="focused-hero__title">
-            {t("goal.title")} <span>{t("goal.titleSecond")}</span>
+            {t("goal.title")}{" "}
+            <span className="focused-hero__accent">
+              {words.length ? `${words.join(" ")} ` : ""}
+              <span className="focused-hero__underline">{accent}</span>
+            </span>
           </h1>
           <p className="focused-hero__description">{t("dashboard.subtitle")}</p>
         </div>
@@ -57,25 +65,36 @@ export function DailyGoalHero({
               {t("goal.complete")}
             </p>
           )}
-          <div className="focused-goal">
+          <div className="focused-goal" data-coach-avoid="">
             <span className="focused-goal__icon" aria-hidden="true">
               <Flag size={22} strokeWidth={1.9} />
             </span>
-            <div className="min-w-0 space-y-2">
+            <div className="focused-goal__details">
               <div className="focused-goal__status">
                 <h2 className="text-sm font-bold sm:text-base">{t("goal.aria")}</h2>
                 <strong className="leading-none tabular-nums">
-                  {count} / {goal}
+                  <NumberTicker value={count} locale={i18n.language} changesOnly />
+                  <span className="focused-goal__target">
+                    {" / "}
+                    <NumberTicker value={goal} locale={i18n.language} changesOnly />
+                  </span>
                 </strong>
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2.5">
+              <div className="focused-goal__meter">
                 <Progress
                   value={percent}
                   aria-valuetext={`${count} / ${goal} ${t("goal.completed")}`}
                   aria-label={t("goal.aria")}
                   className="focused-goal__progress"
                 />
-                <span className="focused-goal__percent">{t("goal.percent", { percent })}</span>
+                <span className="focused-goal__percent">
+                  <Trans
+                    i18nKey="goal.percent"
+                    components={{
+                      counter: <NumberTicker value={percent} locale={i18n.language} changesOnly />,
+                    }}
+                  />
+                </span>
               </div>
             </div>
             <Dialog open={settings} onOpenChange={setSettings}>
@@ -110,7 +129,9 @@ export function DailyGoalHero({
                       <Minus size={18} />
                     </Button>
                     <output aria-live="polite" className="min-w-24 text-center">
-                      <strong className="block text-4xl text-atlas-navy">{goal}</strong>
+                      <strong className="block text-4xl text-atlas-navy">
+                        <NumberTicker value={goal} locale={i18n.language} changesOnly />
+                      </strong>
                       <span className="text-sm text-muted-foreground">{t("goal.perDay")}</span>
                     </output>
                     <Button

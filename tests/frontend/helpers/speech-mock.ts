@@ -4,12 +4,22 @@ export async function installSpeechMock(page: Page, automatic = true) {
   await page.addInitScript(
     ({ automatic }) => {
       type MockUtterance = {
+        onstart?: (() => void) | null;
+        lang?: string;
+        text: string;
         onend?: (() => void) | null;
         onerror?: ((event: { error: string }) => void) | null;
       };
       let current: MockUtterance | null = null;
       let timer: ReturnType<typeof setTimeout> | undefined;
+      let voices = ["en-GB", "en-US"];
+      const events = new EventTarget();
       const controls = {
+        calls: [] as { text: string; lang?: string }[],
+        setVoices(next: string[]) {
+          voices = next;
+          events.dispatchEvent(new Event("voiceschanged"));
+        },
         finish() {
           const playing = current;
           current = null;
@@ -33,7 +43,9 @@ export async function installSpeechMock(page: Page, automatic = true) {
       Object.defineProperty(window, "speechSynthesis", {
         configurable: true,
         value: {
-          getVoices: () => [{ lang: "en-GB" }, { lang: "en-US" }],
+          getVoices: () => voices.map((lang) => ({ lang, localService: true })),
+          addEventListener: events.addEventListener.bind(events),
+          removeEventListener: events.removeEventListener.bind(events),
           cancel() {
             const playing = current;
             current = null;
@@ -42,6 +54,8 @@ export async function installSpeechMock(page: Page, automatic = true) {
           },
           speak(utterance: MockUtterance) {
             current = utterance;
+            controls.calls.push({ text: utterance.text, lang: utterance.lang });
+            utterance.onstart?.();
             if (automatic) timer = setTimeout(controls.finish, 350);
           },
         },

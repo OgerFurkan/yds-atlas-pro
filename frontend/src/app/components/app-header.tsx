@@ -89,7 +89,7 @@ export function AppHeader({
     setHelpOpen(false);
   }
   return (
-    <header className="atlas-header sticky top-0 z-40 border-b">
+    <header className="atlas-header sticky top-0 z-40 border-b" data-screen={screen}>
       <div className="atlas-shell-width relative mx-auto flex min-h-16 w-full items-center gap-2 px-4 sm:gap-3 sm:px-7 md:flex-wrap md:gap-y-0 lg:px-10 xl:flex-nowrap">
         <button
           type="button"

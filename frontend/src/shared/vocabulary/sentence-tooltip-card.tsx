@@ -1,4 +1,6 @@
 import type { LexiconPreview } from "@yds-atlas/shared";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import type { TooltipVocabulary } from "./sentence-tooltip";
 
@@ -6,6 +8,7 @@ export function SentenceTooltipCard({
   text,
   token,
   selected,
+  action,
   personal,
   matches,
   lookup,
@@ -17,6 +20,7 @@ export function SentenceTooltipCard({
   text: string;
   token: string;
   selected?: LexiconPreview;
+  action?: ReactNode;
   personal?: TooltipVocabulary;
   matches: LexiconPreview[];
   lookup: boolean;
@@ -25,14 +29,15 @@ export function SentenceTooltipCard({
   onClose: () => void;
   onRetry: () => void;
 }) {
+  const { t, i18n } = useTranslation();
   return (
-    <span lang="tr" className="block">
+    <span lang={!owner && !personal ? i18n.resolvedLanguage : "tr"} className="block">
       <span className="flex items-center justify-between gap-4">
         <strong lang="en" className="atlas-tooltip-title">
           {text}
         </strong>
         <button
-          aria-label="Kapat"
+          aria-label={t("sentenceLookup.close")}
           type="button"
           className="atlas-tooltip-close"
           onClick={() => onClose()}
@@ -101,6 +106,7 @@ export function SentenceTooltipCard({
               </a>
             </span>
           )}
+          {action && <span className="mt-2 block">{action}</span>}
           {selected.meanings.length > 1 && (
             <details className="mt-3 border-t border-border pt-2 text-xs">
               <summary className="cursor-pointer font-semibold">Daha fazla bilgi</summary>
@@ -119,9 +125,7 @@ export function SentenceTooltipCard({
         </>
       ) : !lookup ? (
         <span>
-          {owner
-            ? "Bu oturumda ortak sözlük kullanılamıyor."
-            : "Ortak sözlükteki anlamları görmek için giriş yap."}
+          {owner ? "Bu oturumda ortak sözlük kullanılamıyor." : t("sentenceLookup.guest")}
         </span>
       ) : status === "error" ? (
         <button type="button" onClick={onRetry}>

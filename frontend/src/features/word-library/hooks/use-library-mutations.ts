@@ -15,7 +15,6 @@ type LocalPlan = ReturnType<typeof useDailyPlan>;
 type CloudPlan = ReturnType<typeof useAccountPlan>;
 
 export function useLibraryMutations({
-  initialCreate,
   words,
   accountId,
   cloudPlanEnabled,
@@ -30,7 +29,6 @@ export function useLibraryMutations({
   onRemoveMany,
   onRemove,
   onNotify,
-  onInitialCreateHandled,
 }: Pick<
   WordLibraryPageProps,
   | "words"
@@ -41,9 +39,7 @@ export function useLibraryMutations({
   | "onRemoveMany"
   | "onRemove"
   | "onNotify"
-  | "onInitialCreateHandled"
 > & {
-  initialCreate: boolean;
   accountId: string | null;
   cloudPlanEnabled: boolean;
   selection: ReturnType<typeof useWordSelection>;
@@ -52,7 +48,7 @@ export function useLibraryMutations({
   cloud: CloudPlan;
 }) {
   const { t } = useTranslation();
-  const [formOpen, setFormOpen] = useState(initialCreate);
+  const [formOpen, setFormOpen] = useState(false);
   const [bulkOpen, setBulkOpen] = useState(false);
   const [bulkTargetDay, setBulkTargetDay] = useState<number | null>(null);
   const [editingWord, setEditingWord] = useState<WordEntry>();
@@ -170,11 +166,6 @@ export function useLibraryMutations({
     setFormOpen(true);
   }
 
-  function changeFormOpen(open: boolean) {
-    setFormOpen(open);
-    if (!open && initialCreate) onInitialCreateHandled?.();
-  }
-
   async function deleteWord(word: WordEntry) {
     if (!window.confirm(t("library.confirmDelete", { word: word.word }))) return;
     try {
@@ -229,7 +220,7 @@ export function useLibraryMutations({
     addWordToDay,
     ...dayCommands,
     openCreate,
-    changeFormOpen,
+    changeFormOpen: setFormOpen,
     deleteWord,
     deleteSelection,
     deleteAll,

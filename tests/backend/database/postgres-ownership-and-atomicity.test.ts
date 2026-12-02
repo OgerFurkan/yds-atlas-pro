@@ -421,6 +421,7 @@ describe("Postgres ownership, atomicity and quotas", () => {
     expect(result.rows.map((row) => row.relname)).toEqual(
       [
         ...baselineTables,
+        "atlas_dashboard_targets",
         "atlas_lexicon_entries",
         "atlas_lexicon_jobs",
         "atlas_lexicon_entry_revisions",
@@ -428,7 +429,24 @@ describe("Postgres ownership, atomicity and quotas", () => {
       ].sort(),
     );
     expect(result.rows.every((row) => row.relrowsecurity)).toBe(true);
-    // The exact reviewed three-table ledger keeps RLS and denies all public-role access.
+    const dashboardGrants = await db.query<{ grantee: string; privilege_type: string }>(
+      "select grantee,privilege_type from information_schema.role_table_grants where table_schema='public' and table_name='atlas_dashboard_targets' and grantee in ('anon','authenticated','service_role') order by grantee,privilege_type",
+    );
+    expect(dashboardGrants.rows).toEqual([{ grantee: "authenticated", privilege_type: "SELECT" }]);
+    const discoveryTables = await db.query<{ relname: string; relrowsecurity: boolean }>(
+      "select relname,relrowsecurity from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname='atlas_discovery_private' and relkind='r' order by relname",
+    );
+    expect(discoveryTables.rows).toEqual(
+      ["answers", "jobs", "packages"].map((relname) => ({ relname, relrowsecurity: true })),
+    );
+    for (const role of ["anon", "authenticated", "service_role"] as const) {
+      const privateAccess = await db.query<{ allowed: boolean }>(
+        "select has_schema_privilege($1,'atlas_discovery_private','USAGE') as allowed",
+        [role],
+      );
+      expect(privateAccess.rows[0].allowed).toBe(false);
+    }
+    // The reviewed shared Lexicon tables stay service-only.
     const servicePermissions: Record<string, string[]> = {
       atlas_lexicon_entries: ["SELECT", "INSERT", "UPDATE"],
       atlas_lexicon_jobs: ["SELECT", "INSERT", "UPDATE"],
@@ -453,6 +471,10 @@ describe("Postgres ownership, atomicity and quotas", () => {
       }
     }
     const reviewed: Record<string, { args: string; count: number; role: string }> = {
+      atlas_discovery_answer: { args: "date,text,integer", count: 3, role: "authenticated" },
+      atlas_discovery_document: { args: "date,boolean", count: 2, role: "service_role" },
+      atlas_discovery_job: { args: "date,integer,text,uuid", count: 4, role: "service_role" },
+      atlas_discovery_publish: { args: "date,integer,jsonb,uuid", count: 4, role: "service_role" },
       atlas_export_account: { args: "uuid", count: 1, role: "authenticated" },
       atlas_finish_learning_session: {
         args: "uuid,uuid,integer",

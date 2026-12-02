@@ -3,6 +3,7 @@ import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
 import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
 import { Progress } from "@/shared/ui/progress";
 import { Spinner } from "@/shared/ui/spinner";
@@ -103,8 +104,11 @@ export function DailyGroupCard({
           <>
             <div className="flex items-baseline justify-between gap-2">
               <div className="text-[1.6rem] font-semibold leading-tight tracking-tight tabular-nums">
-                {group.learned}
-                <span className="text-sm font-medium text-muted-foreground"> / {group.total}</span>
+                <NumberTicker value={group.learned} locale={i18n.language} changesOnly />
+                <span className="text-sm font-medium text-muted-foreground">
+                  {" / "}
+                  <NumberTicker value={group.total} locale={i18n.language} changesOnly />
+                </span>
               </div>
               <span className="text-right text-xs text-muted-foreground">
                 {t(done ? "library.daily.manage.completed" : "library.daily.manage.learnedWord")}

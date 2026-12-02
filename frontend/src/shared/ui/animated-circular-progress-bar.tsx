@@ -4,6 +4,8 @@ import "./animated-circular-progress-bar.css";
 
 const circumference = 2 * Math.PI * 45;
 
+import { NumberTicker } from "./number-ticker";
+
 export function AnimatedCircularProgressBar({
   value,
   label,
@@ -39,7 +41,14 @@ export function AnimatedCircularProgressBar({
         )}
       </svg>
       <span aria-hidden="true" className="font-display font-semibold tabular-nums">
-        {max === 100 ? `${value}%` : `${value}/${max}`}
+        <NumberTicker value={value} />
+        {max === 100 ? (
+          "%"
+        ) : (
+          <>
+            /<NumberTicker value={max} changesOnly />
+          </>
+        )}
       </span>
     </div>
   );

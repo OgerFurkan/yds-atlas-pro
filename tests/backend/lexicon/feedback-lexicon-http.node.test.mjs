@@ -132,6 +132,8 @@ Object.assign(
   source("../../../backend/src/shared/error-response.ts", bindings, "errorResponse"),
 );
 bindings.unmatchedRoute = Symbol("unmatched");
+bindings.discoveryPublicRoute = async () => null;
+bindings.discoveryAnswerRoutes = async () => bindings.unmatchedRoute;
 function loadApp(scoped) {
   for (const name of ["operations", "control", "lexicon", "words", "account", "learning", "ai"]) {
     Object.assign(

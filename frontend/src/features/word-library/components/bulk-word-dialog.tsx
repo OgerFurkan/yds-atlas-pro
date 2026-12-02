@@ -170,7 +170,9 @@ export function BulkWordDialog({
               setSavedCount(0);
               setSubmitError("");
             }}
-            onAcceptEntries={(words, onProgress) => submitWords(words, onProgress)}
+            onAcceptEntries={(words, onProgress) =>
+              submitWords(words, onProgress, canUseAi ? "auto" : "manual")
+            }
             onAcceptEntriesManual={
               canUseAi ? (words) => submitWords(words, undefined, "manual") : undefined
             }

@@ -5,8 +5,11 @@ import { completedOn, readDailyGoal, stepDailyGoal } from "@/shared/lib/daily-pr
 import { dateParts } from "@/shared/lib/istanbul-date";
 import { Button } from "@/shared/ui/button";
 import { type GroupFilter, wordCounts } from "@/shared/vocabulary/word-groups";
+import { useDashboardSummary } from "../hooks/use-dashboard-summary";
 import { getStreak } from "../model/streak";
+import { dashboardStreak } from "../model/streak-calendar";
 import "./focused-hero.css";
+import { DailyDiscovery, type DiscoveryLibrary } from "./daily-discovery";
 import { DailyGoalHero } from "./daily-goal-hero";
 import { DashboardLibrary } from "./dashboard-library";
 import { DashboardStudySuggestion } from "./dashboard-study-suggestion";
@@ -15,8 +18,8 @@ import { StreakCard } from "./streak-card";
 interface DashboardPageProps {
   words: WordEntry[];
   libraryReady: boolean;
+  discovery: Omit<DiscoveryLibrary, "words" | "ready">;
   onGoalChange: (goal: number, previous: number) => Promise<boolean>;
-  onAddWord: () => void;
   onOpenLibrary: (group?: GroupFilter) => void;
   onStartLearning: () => void;
   celebrationDay: string | null;
@@ -35,8 +38,8 @@ function loadGoal() {
 export function DashboardPage({
   words,
   libraryReady,
+  discovery,
   onGoalChange,
-  onAddWord,
   onOpenLibrary,
   onStartLearning,
   celebrationDay,
@@ -46,11 +49,26 @@ export function DashboardPage({
   const { t, i18n } = useTranslation();
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const timer = window.setInterval(() => setNow(new Date()), 60000);
-    return () => window.clearInterval(timer);
+    let timer: number;
+    const refresh = () => {
+      window.clearTimeout(timer);
+      const date = new Date();
+      setNow(date);
+      timer = window.setTimeout(refresh, 60_000 - (date.getTime() % 60_000));
+    };
+    refresh();
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
   }, []);
   const today = dateParts(now, i18n.resolvedLanguage === "en" ? "en-US" : "tr-TR");
-  const [dailyGoal, setDailyGoalState] = useState(loadGoal);
+  const [guestGoal, setDailyGoalState] = useState(loadGoal);
+  const [refresh, setRefresh] = useState(0);
+  const owner = discovery.owner;
+  const remote = useDashboardSummary(owner, null, words, today.key, refresh);
+  const dailyGoal = owner ? (remote.summary?.goal ?? null) : guestGoal;
   const goalRequest = useRef(0);
   useEffect(() => {
     const refresh = () => {
@@ -64,13 +82,25 @@ export function DashboardPage({
     words: ReturnType<typeof completedOn>;
     streak: ReturnType<typeof getStreak>;
   } | null;
-  try {
-    history = { words: completedOn(now), streak: getStreak(now) };
-  } catch {
-    history = null;
+  if (owner) {
+    history = remote.summary
+      ? { words: remote.summary.todayCount, streak: dashboardStreak(remote.summary) }
+      : null;
+  } else {
+    try {
+      history = { words: completedOn(now), streak: getStreak(now) };
+    } catch {
+      history = null;
+    }
   }
 
-  const counts = libraryReady ? wordCounts(words) : null;
+  const counts = owner
+    ? remote.summary
+      ? { ...remote.summary.counts, all: remote.summary.counts.total }
+      : null
+    : libraryReady
+      ? wordCounts(words)
+      : null;
 
   async function changeGoal(step: number) {
     if (dailyGoal === null) return;
@@ -78,13 +108,16 @@ export function DashboardPage({
     if (goal === dailyGoal) return;
     const request = ++goalRequest.current;
     setNow(new Date());
-    setDailyGoalState(goal);
+    if (!owner) setDailyGoalState(goal);
     const saved = await onGoalChange(goal, dailyGoal);
-    if (request === goalRequest.current && !saved) setDailyGoalState(loadGoal());
+    if (request === goalRequest.current) {
+      if (owner) setRefresh((value) => value + 1);
+      else if (!saved) setDailyGoalState(loadGoal());
+    }
   }
 
   return (
-    <div className="focused-dashboard">
+    <div className="focused-dashboard" aria-busy={remote.pending || undefined}>
       {dailyGoal !== null && history ? (
         <DailyGoalHero
           goal={dailyGoal}
@@ -103,15 +136,24 @@ export function DashboardPage({
             {t("goal.title")} {t("goal.titleSecond")}
           </h1>
           <div
-            role="alert"
+            role={owner && !remote.error ? "status" : "alert"}
             className="focused-dashboard__error mt-5 flex flex-wrap items-center gap-3 rounded-lg p-3 text-sm"
           >
-            <p>{t(dailyGoal === null ? "dashboard.goalError" : "dashboard.historyError")}</p>
+            <p>
+              {t(
+                owner && !remote.error
+                  ? "dashboard.summaryLoading"
+                  : dailyGoal === null
+                    ? "dashboard.goalError"
+                    : "dashboard.historyError",
+              )}
+            </p>
             <Button
               variant="outline"
               size="sm"
               onClick={() => {
-                setDailyGoalState(loadGoal());
+                if (owner) setRefresh((value) => value + 1);
+                else setDailyGoalState(loadGoal());
                 setNow(new Date());
               }}
             >
@@ -123,9 +165,19 @@ export function DashboardPage({
           </Button>
         </section>
       )}
-      {history && <StreakCard streak={history.streak} />}
+      {history && (
+        <StreakCard
+          streak={history.streak}
+          words={libraryReady ? words : null}
+          summary={remote.summary}
+        />
+      )}
 
-      <DashboardLibrary counts={counts} onAddWord={onAddWord} onOpenLibrary={onOpenLibrary} />
+      <DashboardLibrary counts={counts} loading={remote.pending} onOpenLibrary={onOpenLibrary} />
+      <DailyDiscovery
+        key={discovery.owner ?? "guest"}
+        library={{ ...discovery, words, ready: libraryReady }}
+      />
 
       {counts && counts.review > 0 && (
         <DashboardStudySuggestion

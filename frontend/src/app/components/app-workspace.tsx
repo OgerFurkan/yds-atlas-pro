@@ -85,30 +85,19 @@ export function AppWorkspace({
     sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
   );
   const [initialGroup, setInitialGroup] = useState<WordGroup | "all">("all");
-  const [openCreateOnLibrary, setOpenCreateOnLibrary] = useState(false);
   const [gamePreset, setGamePreset] = useState<DailyGroupPreset | null>(null);
   const clearGamePreset = useCallback(() => setGamePreset(null), []);
 
   function navigateLibrary(group: WordGroup | "all" = "all") {
     setInitialGroup(group);
     setLibraryView("words");
-    setOpenCreateOnLibrary(false);
     setGamePreset(null);
     navigate("library");
   }
 
   function openLibraryPlan() {
-    setOpenCreateOnLibrary(false);
     setGamePreset(null);
     setLibraryView("plan");
-    navigate("library");
-  }
-
-  function openLibraryForNewWord() {
-    setLibraryView("words");
-    setInitialGroup("all");
-    setOpenCreateOnLibrary(true);
-    setGamePreset(null);
     navigate("library");
   }
 
@@ -139,7 +128,7 @@ export function AppWorkspace({
       allowPoolLookup={!!auth.user && screen !== "game" && !inspectorBlocked}
     >
       <div
-        className={`flex min-h-screen flex-col bg-atlas-canvas ${screen === "home" ? "focused-home-shell" : ""}`}
+        className={`flex min-h-dvh flex-col bg-atlas-canvas ${screen === "home" ? "focused-home-shell" : ""}`}
       >
         <AppHeader
           onOpenAccount={() => (auth.user ? setAccountOpen(true) : onLogin())}
@@ -159,7 +148,6 @@ export function AppWorkspace({
                 sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
               );
             }
-            setOpenCreateOnLibrary(false);
             setGamePreset(null);
             navigate(nextScreen);
           }}
@@ -167,7 +155,7 @@ export function AppWorkspace({
         <main
           className={
             screen === "home"
-              ? "mx-auto atlas-shell-width w-full min-w-0 px-4 pt-3 pb-8 sm:px-7 sm:pt-6 lg:px-10"
+              ? "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 pt-3 pb-8 sm:px-7 sm:pt-6 lg:px-10"
               : "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-9 lg:px-10"
           }
         >
@@ -200,7 +188,11 @@ export function AppWorkspace({
                   return saved;
                 })
               }
-              onAddWord={openLibraryForNewWord}
+              discovery={{
+                owner: auth.user?.id ?? null,
+                save: (word) => library.addMany([word]),
+                onLogin,
+              }}
               onOpenLibrary={navigateLibrary}
               onOpenPlan={openLibraryPlan}
               onStartLearning={() => navigate("game")}
@@ -255,11 +247,10 @@ export function AppWorkspace({
               }
             >
               <WordLibraryPage
-                key={`${initialGroup}-${openCreateOnLibrary}`}
+                key={initialGroup}
                 initialGroup={initialGroup}
                 activeView={libraryView}
                 onViewChange={setLibraryView}
-                initialCreate={openCreateOnLibrary}
                 words={library.words}
                 loading={library.loading}
                 verifyPlanWords={library.verifyPlanWords}
@@ -279,7 +270,6 @@ export function AppWorkspace({
                 onStudyGroup={studyDailyGroup}
                 studyBlocked={inspectorBlocked}
                 onNotify={notify}
-                onInitialCreateHandled={() => setOpenCreateOnLibrary(false)}
               />
             </Suspense>
           )}

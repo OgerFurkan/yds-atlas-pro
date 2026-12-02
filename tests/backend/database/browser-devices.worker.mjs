@@ -454,8 +454,19 @@ async function playAssessment(page, second) {
   const accountResponse = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/account" && r.request().method() === "GET",
   );
+  const dashboardResponse = page.waitForResponse(
+    (r) => new URL(r.url()).pathname === "/api/account/dashboard" && r.request().method() === "GET",
+  );
   await board().getByRole("button", { name: "Ana Sayfa", exact: true }).click();
   const account = await (await accountResponse).json();
+  const dashboardReply = await dashboardResponse;
+  assert.equal(dashboardReply.status(), 200);
+  const dashboard = await dashboardReply.json();
+  assert.equal(dashboard.goal, 20);
+  assert.equal(dashboard.todayCount, 20);
+  assert.equal(dashboard.days[dashboard.today], "completed");
+  assert.equal(dashboard.counts.learned, 20);
+  await page.locator('.focused-goal [role="progressbar"][aria-valuetext^="20 / 20 "]').waitFor();
   assert.equal(new Set(account.progress.map(({ word_id }) => word_id)).size, 20);
   assert.equal(account.completedDays[0]?.goal, 20);
   assert.equal(account.session?.snapshot.id, view.id);

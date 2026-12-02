@@ -6,6 +6,7 @@ import {
   wordEntrySchema,
 } from "../../../packages/shared/src/index";
 import { fixtureSource, incompleteDayWords, readyDayWords } from "./day-study-words";
+import { mockDashboard } from "./mock-dashboard";
 
 export const demoOrigin = mockOrigin;
 const owner = "f17e0000-0000-4000-8000-000000000999";
@@ -89,6 +90,10 @@ export async function installDayStudyMock(
     }
     if (request.headers().authorization !== `Bearer ${accessToken}`)
       return route.fulfill({ status: 401, json: { error: "Test oturumu gerekli." } });
+    if (path === "/api/account/dashboard")
+      return route.fulfill({
+        json: mockDashboard(owner, words, 20, url.searchParams.get("month")),
+      });
     if (path === "/api/account")
       return route.fulfill({
         json: {

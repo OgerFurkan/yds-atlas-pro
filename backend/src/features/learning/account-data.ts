@@ -113,6 +113,14 @@ export async function accountData(
       "usage",
       "plan",
     ];
+    // Format 1 archives from older databases lack both optional collections.
+    const additional = ["dashboardTargets", "discoveryAnswers"];
+    if (
+      additional.some(
+        (key) => Object.hasOwn(archive.data ?? {}, key) || Object.hasOwn(archive.counts ?? {}, key),
+      )
+    )
+      collections.push(...additional);
     if (
       archive.format !== 1 ||
       !z.iso.datetime({ offset: true }).safeParse(archive.at).success ||

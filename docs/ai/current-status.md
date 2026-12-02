@@ -1,4 +1,20 @@
-# Güncel çalışma durumu
+﻿# Güncel çalışma durumu
+
+- **2 Aralık 2026 · Final LOCAL Release Closure.** Günlük Keşif tek tıkla seçili aksanı oynatır. Aksan menüsü ayrı çalışır. Ortak oynatıcı ilk isteği sınırlı süre bekletir, oynatma sinyalini izler ve eski istekleri temizler. Fiziksel ses ve manuel ürün kabulü bekleniyor. STAGING readiness 503 kök nedeni açık.
+
+- **2 Aralık 2026 · Final Production Readiness LOCAL.** Takvim navigasyonu ve seri hiyerarşisi düzeltildi. Kelime açıklaması Atlas Coach’u gizlemez. Günlük Keşif için yetkisi sınırlı, AI kullanmayan yayın komutu ve kesin commit sonrası geri okuma hazırlandı. Hesap dışa aktarımı hedef ve keşif yanıtlarını kapsar. Uzak readiness 503 kök nedeni açık. STAGING, PROD ve manuel ürün kabulü ayrı.
+
+- **2 Aralık 2026 · LOCAL Atlas animasyonu.** Unified Backend önizlemesinde önceki 60 FPS çalışma videosu yeniden etkin. Yerel çalıştırıcı mevcut dosyayı SHA-256 doğrulamasıyla önizlemeye ekler. Yayın adayı statik Atlas görselini kullanır.
+
+- **2 Aralık 2026 · LOCAL Coach ve hedef kartı düzeni.** Coach, her iki kenarda özgün asimetrik balon köşesini kullanıyor. Mobil günlük hedefte tamamlanan kelime ve yüzde, tam genişlikteki ilerleme çubuğunun üstünde aynı hizada.
+
+- **2 Aralık 2026 · LOCAL Coach kuyruğu ve hedef kartı.** Sohbet balonunun kuyruğu yerleştiği kenara bakıyor. Mobil hedef kartında başlık, günlük sayı ve ilerleme ayrı görsel ağırlıklara sahip.
+
+- **2 Aralık 2026 · LOCAL mobil düzen ve Coach konumu.** Kısa telefon ekranında hero ve Günlük Keşif daha kompakt. Marka çizgisi başlığın son söz grubuna bağlı. Atlas balonu dokunma, fare veya klavyeyle iki kenarda istenen yüksekliğe taşınır. Kaydedilmiş konum yenilemede korunur. Bu LOCAL değişiklikler önceki backend kabulünün üzerine uygulanır. STAGING readiness 503 kök nedeni ve manuel ürün kabulü açık.
+
+- **1 Aralık 2026 · V5.5.1 Unified Final Polish.** LOCAL ana sayfaya seçili ayın hedef günleri, benzersiz çalışılan ve eklenen kelimeleri, tüm zamanların seri rekoru, kompakt ay navigasyonu, Günlük Keşif yerel gün sayacı, ortak Inspector ve UK/US kontrolleri eklendi. Coach konumu dört köşeden biri olarak ayarlanabiliyor. Soru cümlesi, cevap sonrasında ortak Inspector kullanıyor. Sınırlı mock üretim çekirdeği yerel dosya deposuyla test edilir. 30 soru ve 30 ifadeden oluşan paketli havuz uygulamada aktiftir. Gerçek sağlayıcı ve uzak zamanlayıcı kapalıdır. Önceki readiness 503 kök nedeni açık. Görsel kabul ve ayrı yayın kararı bekleniyor.
+
+- **1 Aralık 2026 · V5.5 Design Precision.** İzole LOCAL adayda Günlük Keşif dört seçenekli 30 YDS sorusu ve 30 akademik ifade sunar. İstanbul günü ve hesap izolasyonu korunur. Kategoriler 2 Aralık’tan başlayarak döngüye dengeli yayılır. Keşif kartları içerikle boyutlanan ortak alanlara, takvim daha kompakt Royal Iris düzenine sahip. Takvim açıldığında ay adı, tamamlanma ve rekor karşılaştırması görünür. Ana sayfa, kütüphane ve öğrenme sonuçlarındaki temel sayaçlarda ortak Number Ticker kullanılır. V5.4.4 HTTP 503 kök nedeni doğrulanmadı. Manuel ürün kabulü ve ayrı yayın onayı bekleniyor.
 
 - **1 Aralık 2026 · Focused Hero V5.4.4 responsive.** LOCAL ana sayfa, kullanılabilir alana göre yerleşen hero ve kütüphane kartları, dar ekranda taşmayan menü ve ay değişiminde sabit yüksekliğini koruyan çalışma takvimiyle güncellendi. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
 

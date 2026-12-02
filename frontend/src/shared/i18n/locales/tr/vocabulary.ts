@@ -2,6 +2,11 @@ import { trVocabularyDaily } from "./vocabulary-daily";
 
 /** TR translation domain: vocabulary. */
 export const trVocabulary = {
+  sentenceLookup: {
+    title: "Kelime bilgisi",
+    close: "Kapat",
+    guest: "Ortak sözlükteki anlamları görmek için giriş yap.",
+  },
   wordStatus: { hard: "Zorlanılan", review: "Tekrar gerekli", learned: "Öğrenildi" },
   taskIntro: {
     chooseSavedTask:

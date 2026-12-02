@@ -70,7 +70,8 @@ export function getStreak(now = new Date()) {
     ...result,
     week,
     today,
-    firstKnownDay: observed[0] ?? null,
+    firstKnownDay: (observed[0] as string | undefined) ?? null,
+    progressByDay: legacy,
     incomplete,
     todayCompleted: result.completed.has(today),
   };

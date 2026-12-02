@@ -405,6 +405,3 @@ html[data-theme="dark"] .library-word-card:hover {
   box-shadow: none;
   font-size: 0.75rem;
 }
-body:has([data-testid="sentence-word-definition"]) .atlas-chat-launcher {
-  visibility: hidden;
-}

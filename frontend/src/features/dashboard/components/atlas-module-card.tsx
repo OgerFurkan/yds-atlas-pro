@@ -15,7 +15,7 @@ export function AtlasModuleCard({
   label: string;
   value: number | null;
   hint: string;
-  tone: "violet" | "amber" | "blue" | "green";
+  tone: "neutral" | "amber" | "blue" | "green";
   icon: LucideIcon;
   image: { src: string; width: number; height: number };
   onClick: () => void;
@@ -62,7 +62,7 @@ export function AtlasModuleCard({
                 <span className="sr-only">{t("dashboard.countUnavailable")}</span>
               </>
             ) : (
-              <NumberTicker value={value} locale={i18n.language} changesOnly />
+              <NumberTicker value={value} locale={i18n.language} />
             )}
           </strong>
           <span>{hint}</span>

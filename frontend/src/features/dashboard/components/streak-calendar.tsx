@@ -1,11 +1,28 @@
-import { CalendarCheck, ChevronLeft, ChevronRight, Circle, Dot, Minus, Trophy } from "lucide-react";
-import { useState } from "react";
+import type { DashboardSummary, WordEntry } from "@yds-atlas/shared";
+import {
+  BookOpenCheck,
+  BookPlus,
+  CalendarCheck,
+  CalendarDays,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Dot,
+  Minus,
+  Trophy,
+} from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { timeZone } from "@/shared/lib/istanbul-date";
 import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
+import { useDashboardSummary } from "../hooks/use-dashboard-summary";
 import {
   adjacentMonth,
   calendarMonthDays,
+  earliestCalendarMonth,
+  monthActivity,
+  monthCompletionSummary,
   monthStart,
   type StreakHistory,
   streakDayStatus,
@@ -19,12 +36,101 @@ function CalendarMark({ status }: { status: ReturnType<typeof streakDayStatus> }
   return <Dot aria-hidden="true" size={14} />;
 }
 
-export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; panelId: string }) {
+export function StreakDayCount({
+  days,
+  streakLabel = false,
+}: {
+  days: number;
+  streakLabel?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+
+  return (
+    <>
+      <span className="sr-only">
+        {t(streakLabel ? "streak.streakLength" : "streak.days", { count: days })}
+      </span>
+      <span aria-hidden="true" className="streak-day-count">
+        <NumberTicker value={days} locale={i18n.language} changesOnly decorative />
+        <span className="streak-day-count__unit">
+          {t(streakLabel ? "streak.current" : "streak.dayUnit", { count: days })}
+        </span>
+      </span>
+    </>
+  );
+}
+
+function CalendarMetric({
+  icon,
+  label,
+  value,
+  detail,
+  unit,
+  monthlyGoal,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: number | null;
+  detail: ReactNode;
+  unit: "days" | "words";
+  monthlyGoal?: boolean;
+}) {
+  const { t, i18n } = useTranslation();
+
+  return (
+    <div className="streak-calendar__metric">
+      <p className="streak-calendar__metric-label">
+        <span className="streak-calendar__metric-icon">{icon}</span>
+        {label}
+      </p>
+      <strong
+        className="streak-calendar__metric-value"
+        data-month-completions={monthlyGoal ? (value ?? "unknown") : undefined}
+      >
+        {value === null ? (
+          <span className="streak-day-count" aria-hidden="true">
+            —
+          </span>
+        ) : unit === "days" ? (
+          <StreakDayCount days={value} />
+        ) : (
+          <span className="streak-day-count">
+            <NumberTicker value={value} locale={i18n.language} changesOnly />
+            <span className="streak-day-count__unit">{t("streak.wordUnit", { count: value })}</span>
+          </span>
+        )}
+      </strong>
+      <p className="streak-calendar__metric-detail">{detail}</p>
+    </div>
+  );
+}
+
+export function StreakCalendar({
+  streak,
+  panelId,
+  words,
+  summary,
+}: {
+  streak: StreakHistory;
+  panelId: string;
+  words: readonly WordEntry[] | null;
+  summary: DashboardSummary | null;
+}) {
   const { t, i18n } = useTranslation();
   const [selected, setSelected] = useState<string | null>(null);
   const latest = monthStart(streak.today);
-  const first = monthStart(streak.firstKnownDay ?? streak.today);
+  const first = summary?.earliestMonth ?? earliestCalendarMonth(streak, words);
   const month = selected && selected >= first && selected <= latest ? selected : latest;
+  const [refresh, setRefresh] = useState(0);
+  const requestMonth = summary && month !== summary.month ? month : null;
+  const remote = useDashboardSummary(
+    requestMonth ? (summary?.owner ?? null) : null,
+    requestMonth,
+    summary,
+    streak.today,
+    refresh,
+  );
+  const selectedSummary = requestMonth ? remote.summary : summary;
   const prev = adjacentMonth(month, -1);
   const next = adjacentMonth(month, 1);
   const locale = i18n.resolvedLanguage === "en" ? "en-US" : "tr-TR";
@@ -32,18 +138,28 @@ export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; pan
   const monthLabel = new Intl.DateTimeFormat(locale, { month: "long", year: "numeric", timeZone });
   const dateLabel = new Intl.DateTimeFormat(locale, { dateStyle: "full", timeZone });
   const dates = calendarMonthDays(month);
-  const completed = dates.filter(({ date, inMonth }) => inMonth && streak.completed.has(date));
+  const monthSummary = summary
+    ? { completed: selectedSummary?.completed ?? 0, known: selectedSummary?.known ?? 0 }
+    : monthCompletionSummary(streak, dates);
+  const activity = summary
+    ? { added: selectedSummary?.added ?? null, practiced: selectedSummary?.practiced ?? null }
+    : monthActivity(streak, month, words);
+  const detailKey = remote.error ? "dashboard.summaryUnavailable" : "dashboard.summaryLoading";
+  const gapToBest = streak.longest - streak.current;
+  const recordDetail = !streak.longest
+    ? t("streak.firstRecord")
+    : !gapToBest
+      ? t("streak.recordMatched")
+      : t("streak.daysToRecord", { count: gapToBest });
   const date = (key: string) => new Date(`${key}T12:00:00Z`);
   return (
     <section className="streak-calendar" aria-labelledby={`${panelId}-month`}>
       <div className="min-w-0">
         <div className="streak-calendar__month-bar">
-          <h2 className="text-lg font-bold" id={`${panelId}-month`} aria-live="polite">
-            {monthLabel.format(date(month))}
-          </h2>
-          <div className="flex shrink-0 gap-1">
+          <div className="streak-calendar__navigation">
             <Button
-              variant="outline"
+              type="button"
+              variant="ghost"
               size="icon"
               aria-label={t("streak.previousMonth")}
               aria-disabled={prev < first}
@@ -53,8 +169,12 @@ export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; pan
             >
               <ChevronLeft size={18} aria-hidden="true" />
             </Button>
+            <h2 id={`${panelId}-month`} aria-live="polite">
+              {monthLabel.format(date(month))}
+            </h2>
             <Button
-              variant="outline"
+              type="button"
+              variant="ghost"
               size="icon"
               aria-label={t("streak.nextMonth")}
               aria-disabled={next > latest}
@@ -63,6 +183,18 @@ export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; pan
               }}
             >
               <ChevronRight size={18} aria-hidden="true" />
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="streak-calendar__month-shortcut"
+              aria-label={t("streak.currentMonth")}
+              title={t("streak.currentMonth")}
+              aria-disabled={month === latest}
+              onClick={() => setSelected(null)}
+            >
+              <CalendarDays size={16} aria-hidden="true" />
             </Button>
           </div>
         </div>
@@ -80,7 +212,9 @@ export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; pan
           {dates.map(({ date: day, inMonth }) => {
             if (!inMonth)
               return <li key={day} aria-hidden="true" className="streak-calendar__pad" />;
-            const status = streakDayStatus(streak, day);
+            const status = summary
+              ? (selectedSummary?.days[day] ?? (day > streak.today ? "future" : "unknown"))
+              : streakDayStatus(streak, day);
             return (
               <li
                 key={day}
@@ -112,31 +246,56 @@ export function StreakCalendar({ streak, panelId }: { streak: StreakHistory; pan
         </ul>
       </div>
       <div className="streak-calendar__stats">
-        <div className="streak-calendar__metric" aria-live="polite">
-          <span className="streak-calendar__metric-icon">
-            <CalendarCheck size={19} aria-hidden="true" />
-          </span>
-          <p>{t(month === latest ? "streak.monthCurrent" : "streak.monthPast")}</p>
-          <strong data-month-completions={completed.length}>
-            {t("streak.days", { count: completed.length })}
-          </strong>
-        </div>
-        <div className="streak-calendar__metric">
-          <span className="streak-calendar__metric-icon">
-            <Trophy size={18} aria-hidden="true" />
-          </span>
-          <p>{t("streak.best")}</p>
-          <strong>{t("streak.days", { count: streak.longest })}</strong>
-        </div>
-        <p className="streak-calendar__note">
-          {t(
-            streak.todayCompleted
-              ? "streak.completedToday"
-              : streak.current
-                ? "streak.continue"
-                : "streak.start",
+        <CalendarMetric
+          icon={<CalendarCheck size={16} aria-hidden="true" />}
+          label={t("streak.monthCompleted")}
+          value={monthSummary.known ? monthSummary.completed : null}
+          detail={
+            requestMonth && !selectedSummary ? (
+              <span role={remote.error ? "alert" : "status"}>
+                {t(detailKey)}
+                {remote.error && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setRefresh((value) => value + 1)}
+                  >
+                    {t("dashboard.retry")}
+                  </Button>
+                )}
+              </span>
+            ) : monthSummary.known ? (
+              t("streak.monthResult", monthSummary)
+            ) : (
+              t("streak.monthUnknown")
+            )
+          }
+          unit="days"
+          monthlyGoal
+        />
+        <CalendarMetric
+          icon={<BookOpenCheck size={16} aria-hidden="true" />}
+          label={t("streak.monthPracticed")}
+          value={activity.practiced}
+          detail={t(
+            activity.practiced === null ? "streak.practiceUnknown" : "streak.practiceProof",
           )}
-        </p>
+          unit="words"
+        />
+        <CalendarMetric
+          icon={<BookPlus size={16} aria-hidden="true" />}
+          label={t("streak.monthAdded")}
+          value={activity.added}
+          detail={t(activity.added === null ? "streak.libraryPending" : "streak.libraryOnly")}
+          unit="words"
+        />
+        <CalendarMetric
+          icon={<Trophy size={16} aria-hidden="true" />}
+          label={t("streak.bestAllTime")}
+          value={streak.longest || (streak.firstKnownDay ? 0 : null)}
+          detail={recordDetail}
+          unit="days"
+        />
       </div>
     </section>
   );

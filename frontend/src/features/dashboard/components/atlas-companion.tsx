@@ -33,7 +33,14 @@ export function AtlasCompanion({
   }, []);
 
   const localPlayback =
-    import.meta.env.MODE === "manual-review" && location.origin === "http://127.0.0.1:56241";
+    import.meta.env.MODE === "manual-review" &&
+    [
+      "http://127.0.0.1:56241",
+      "http://127.0.0.1:56251",
+      "http://127.0.0.1:56261",
+      "http://127.0.0.1:56271",
+      "http://127.0.0.1:56281",
+    ].includes(location.origin);
   const animate = desktop && visible && inView && !reduced;
   useEffect(() => {
     if (!animate || !celebrate || !mascot.current) return;

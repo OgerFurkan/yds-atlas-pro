@@ -1,7 +1,18 @@
-import { lemmaCandidates } from "@yds-atlas/shared";
-import { type FocusEvent, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type LexiconPreview, lemmaCandidates } from "@yds-atlas/shared";
+import {
+  type FocusEvent,
+  type ReactNode,
+  type Ref,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   normalizeTooltipWord,
+  type SentencePiece,
   splitSentenceWords,
   type TooltipVocabulary,
 } from "./sentence-tooltip";
@@ -15,6 +26,8 @@ type Props = {
   focusWord?: TooltipVocabulary | null;
   allowDuringGame?: boolean;
   preferPersonal?: boolean;
+  renderAction?: (entry: LexiconPreview) => ReactNode;
+  highlight?: { start: number; end: number; className: string; ref: Ref<HTMLElement> };
 };
 export function SentenceWordTooltips(props: Props) {
   const ctx = useContext(VocabularyContext);
@@ -25,6 +38,8 @@ function SentenceTokens({
   focusWord,
   allowDuringGame = false,
   preferPersonal = false,
+  renderAction,
+  highlight,
 }: Props) {
   const ctx = useContext(VocabularyContext),
     id = useId();
@@ -34,7 +49,7 @@ function SentenceTokens({
   const [pinned, setPinned] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
-  const prefix = id + "-";
+  const prefix = `${id}-`;
   const { select } = ctx;
   const open = !!ctx.active?.startsWith(prefix);
   const { rows, status, setAttempt, request, fetchedAt } = useSentenceLookup(
@@ -69,147 +84,167 @@ function SentenceTokens({
   const matches = exact.length ? exact : rows.filter((r) => candidates.includes(r.word));
   const selected = matches.length === 1 ? matches[0] : undefined;
   const interactive = ctx.enabled || allowDuringGame;
+  function renderPiece(part: SentencePiece) {
+    if (part.kind !== "word") return <span key={part.offset}>{part.text}</span>;
+    const token = normalizeTooltipWord(part.text),
+      active = ctx.active === prefix + part.offset;
+    const focus =
+      !!focusWord &&
+      (lemmaCandidates(token).includes(normalizeTooltipWord(focusWord.word)) ||
+        focusWord.alternatives?.some((v) => normalizeTooltipWord(v) === token));
+    function activate(el: HTMLElement) {
+      if (status === "ready" && Date.now() - fetchedAt.current > 60_000) {
+        fetchedAt.current = Date.now();
+        setAttempt((v) => v + 1);
+      }
+      clearTimeout(timer.current);
+      setAnchor(el);
+      setKey(token);
+      ctx.select(prefix + part.offset);
+      if (!preferPersonal || !focus || !focusWord?.meanings.length) request(true);
+    }
+    const clearCloseTimer = () => clearTimeout(timer.current);
+    const scheduleClose = (event: PointerEvent) => {
+      if (pinned === part.offset || event.pointerType !== "mouse") return;
+      const target = event.relatedTarget;
+      if (
+        target instanceof Node &&
+        (anchor?.contains(target) || document.getElementById(id)?.contains(target))
+      )
+        return;
+      clearCloseTimer();
+      timer.current = setTimeout(
+        () => ctx.select((current) => (current === prefix + part.offset ? null : current)),
+        220,
+      );
+    };
+    function closeOnBlur(event: FocusEvent<HTMLElement>) {
+      if (
+        event.relatedTarget instanceof Node &&
+        (anchor?.contains(event.relatedTarget) ||
+          document.getElementById(id)?.contains(event.relatedTarget))
+      )
+        return;
+      if (active) close();
+    }
+    if (!interactive)
+      return (
+        <span key={part.offset} data-headword={focus} className="atlas-sentence-word">
+          {part.text}
+        </span>
+      );
+    return (
+      <span
+        key={part.offset}
+        ref={(element) => {
+          if (!element) return;
+          const listeners = new AbortController();
+          const options = { signal: listeners.signal };
+          element.addEventListener("pointerenter", clearCloseTimer, options);
+          element.addEventListener("pointerleave", scheduleClose, options);
+          element.addEventListener(
+            "keydown",
+            (event) => {
+              if (event.key === "Escape" && active) {
+                event.preventDefault();
+                event.stopPropagation();
+                close(true);
+              }
+            },
+            options,
+          );
+          return () => listeners.abort();
+        }}
+      >
+        <button
+          type="button"
+          data-testid="sentence-word"
+          data-word={token}
+          data-headword={focus}
+          data-inspected={active}
+          className="atlas-sentence-word"
+          aria-haspopup="dialog"
+          aria-expanded={active}
+          aria-controls={active ? id : undefined}
+          onPointerEnter={(e) => {
+            if (
+              !active &&
+              e.pointerType === "mouse" &&
+              window.matchMedia("(any-hover: hover)").matches
+            ) {
+              setPinned(null);
+              activate(e.currentTarget);
+            }
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "ArrowDown" && active) {
+              e.preventDefault();
+              document
+                .getElementById(id)
+                ?.querySelector<HTMLButtonElement>("button")
+                ?.focus({ preventScroll: true });
+            }
+          }}
+          onFocus={(e) => activate(e.currentTarget)}
+          onBlur={closeOnBlur}
+          onClick={(e) => {
+            if (active && pinned === part.offset) close();
+            else {
+              activate(e.currentTarget);
+              setPinned(part.offset);
+            }
+          }}
+        >
+          {part.text}
+        </button>
+        {active && (
+          <ViewportTooltip
+            id={id}
+            anchor={anchor}
+            onEscape={() => close(true)}
+            onBlur={closeOnBlur}
+            onPointerEnter={clearCloseTimer}
+            onPointerLeave={scheduleClose}
+          >
+            <SentenceTooltipCard
+              text={part.text}
+              token={token}
+              personal={preferPersonal && focus ? (focusWord ?? undefined) : undefined}
+              selected={selected}
+              action={selected && renderAction?.(selected)}
+              matches={matches}
+              lookup={ctx.lookup}
+              owner={ctx.owner}
+              status={status}
+              onClose={() => close(true)}
+              onRetry={() => setAttempt((v) => v + 1)}
+            />
+          </ViewportTooltip>
+        )}
+      </span>
+    );
+  }
+
+  const tokens = parts.map(renderPiece);
+  let sentence: ReactNode = tokens;
+  if (highlight) {
+    const first = parts.findIndex((part) => part.offset === highlight.start);
+    const next = parts.findIndex((part) => part.offset >= highlight.end);
+    const end = next < 0 ? parts.length : next;
+    if (first >= 0 && first < end)
+      sentence = (
+        <>
+          {tokens.slice(0, first)}
+          <mark ref={highlight.ref} className={highlight.className} tabIndex={-1}>
+            {tokens.slice(first, end)}
+          </mark>
+          {tokens.slice(end)}
+        </>
+      );
+  }
   return (
     <span data-testid="english-sentence-tooltips" lang="en">
-      {parts.map((part) => {
-        if (part.kind !== "word") return <span key={part.offset}>{part.text}</span>;
-        const token = normalizeTooltipWord(part.text),
-          active = ctx.active === prefix + part.offset;
-        const focus =
-          !!focusWord &&
-          (lemmaCandidates(token).includes(normalizeTooltipWord(focusWord.word)) ||
-            focusWord.alternatives?.some((v) => normalizeTooltipWord(v) === token));
-        function activate(el: HTMLElement) {
-          if (status === "ready" && Date.now() - fetchedAt.current > 60_000) {
-            fetchedAt.current = Date.now();
-            setAttempt((v) => v + 1);
-          }
-          clearTimeout(timer.current);
-          setAnchor(el);
-          setKey(token);
-          ctx.select(prefix + part.offset);
-          if (!preferPersonal || !focus || !focusWord?.meanings.length) request(true);
-        }
-        const clearCloseTimer = () => clearTimeout(timer.current);
-        const scheduleClose = (event: PointerEvent) => {
-          if (pinned === part.offset || event.pointerType !== "mouse") return;
-          const target = event.relatedTarget;
-          if (
-            target instanceof Node &&
-            (anchor?.contains(target) || document.getElementById(id)?.contains(target))
-          )
-            return;
-          clearCloseTimer();
-          timer.current = setTimeout(
-            () => ctx.select((current) => (current === prefix + part.offset ? null : current)),
-            220,
-          );
-        };
-        function closeOnBlur(event: FocusEvent<HTMLElement>) {
-          if (
-            event.relatedTarget instanceof Node &&
-            (anchor?.contains(event.relatedTarget) ||
-              document.getElementById(id)?.contains(event.relatedTarget))
-          )
-            return;
-          if (active) close();
-        }
-        if (!interactive)
-          return (
-            <span key={part.offset} data-headword={focus} className="atlas-sentence-word">
-              {part.text}
-            </span>
-          );
-        return (
-          <span
-            key={part.offset}
-            ref={(element) => {
-              if (!element) return;
-              const listeners = new AbortController();
-              const options = { signal: listeners.signal };
-              element.addEventListener("pointerenter", clearCloseTimer, options);
-              element.addEventListener("pointerleave", scheduleClose, options);
-              element.addEventListener(
-                "keydown",
-                (event) => {
-                  if (event.key === "Escape" && active) {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    close(true);
-                  }
-                },
-                options,
-              );
-              return () => listeners.abort();
-            }}
-          >
-            <button
-              type="button"
-              data-testid="sentence-word"
-              data-word={token}
-              data-headword={focus}
-              data-inspected={active}
-              className="atlas-sentence-word"
-              aria-haspopup="dialog"
-              aria-expanded={active}
-              aria-controls={active ? id : undefined}
-              onPointerEnter={(e) => {
-                if (
-                  !active &&
-                  e.pointerType === "mouse" &&
-                  window.matchMedia("(any-hover: hover)").matches
-                ) {
-                  setPinned(null);
-                  activate(e.currentTarget);
-                }
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "ArrowDown" && active) {
-                  e.preventDefault();
-                  document
-                    .getElementById(id)
-                    ?.querySelector<HTMLButtonElement>("button")
-                    ?.focus({ preventScroll: true });
-                }
-              }}
-              onFocus={(e) => activate(e.currentTarget)}
-              onBlur={closeOnBlur}
-              onClick={(e) => {
-                if (active && pinned === part.offset) close();
-                else {
-                  activate(e.currentTarget);
-                  setPinned(part.offset);
-                }
-              }}
-            >
-              {part.text}
-            </button>
-            {active && (
-              <ViewportTooltip
-                id={id}
-                anchor={anchor}
-                onEscape={() => close(true)}
-                onBlur={closeOnBlur}
-                onPointerEnter={clearCloseTimer}
-                onPointerLeave={scheduleClose}
-              >
-                <SentenceTooltipCard
-                  text={part.text}
-                  token={token}
-                  personal={preferPersonal && focus ? (focusWord ?? undefined) : undefined}
-                  selected={selected}
-                  matches={matches}
-                  lookup={ctx.lookup}
-                  owner={ctx.owner}
-                  status={status}
-                  onClose={() => close(true)}
-                  onRetry={() => setAttempt((v) => v + 1)}
-                />
-              </ViewportTooltip>
-            )}
-          </span>
-        );
-      })}
+      {sentence}
     </span>
   );
 }

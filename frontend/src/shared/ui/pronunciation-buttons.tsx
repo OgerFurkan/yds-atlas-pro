@@ -1,4 +1,5 @@
 import { Square, Volume2 } from "lucide-react";
+import { useTranslation } from "react-i18next";
 import { usePronunciation } from "@/shared/hooks/use-pronunciation";
 import { Button } from "@/shared/ui/button";
 
@@ -15,7 +16,10 @@ export function PronunciationButtons({
   compact?: boolean;
   onComplete?: () => void;
 }) {
-  const speech = usePronunciation();
+  const { t } = useTranslation();
+  const speech = usePronunciation(word, uk, us);
+  const state = speech.state;
+  const current = speech.pending ?? speech.active;
   return (
     <div id={compact ? undefined : "word-pronunciation"} className="space-y-2">
       <div className={compact ? "my-2 flex gap-2" : "flex flex-wrap justify-center gap-2"}>
@@ -25,15 +29,18 @@ export function PronunciationButtons({
             id={compact ? undefined : `pronunciation-${accent.toLowerCase()}`}
             variant="outline"
             size="sm"
-            aria-label={`${accent} telaffuzunu ${speech.active === accent ? "durdur" : "dinle"}`}
+            aria-label={t(
+              current === accent ? "discovery.audio.stopChoice" : "discovery.audio.playChoice",
+              { accent },
+            )}
             aria-pressed={speech.active === accent}
             onClick={async () => {
-              const result = await speech.play(word, accent, accent === "UK" ? uk : us);
+              const result = await speech.play(accent);
               if (result === "ended") onComplete?.();
             }}
             className={compact ? "atlas-tooltip-audio" : "text-blue"}
           >
-            {speech.active === accent ? (
+            {current === accent ? (
               <Square size={14} />
             ) : (
               <Volume2 size={16} className="text-atlas-orange" />
@@ -41,15 +48,21 @@ export function PronunciationButtons({
             {compact ? (accent === "UK" ? "British" : "American") : accent}
             {!compact && (
               <span className="text-xs font-normal">
-                {speech.active === accent ? "Durdur" : "Dinle"}
+                {t(
+                  speech.pending === accent
+                    ? "discovery.speechWait"
+                    : current === accent
+                      ? "discovery.stopListening"
+                      : "discovery.listen",
+                )}
               </span>
             )}
           </Button>
         ))}
       </div>
-      {speech.error && (
-        <p role="status" className="text-center text-xs text-red-700">
-          {speech.error}
+      {state.status === "error" ? (
+        <p role="status" className="text-center text-xs text-destructive">
+          {t(`discovery.audio.${state.reason}`, { accent: state.accent })}
           {onComplete && (
             <Button
               id="pronunciation-recovery"
@@ -58,9 +71,13 @@ export function PronunciationButtons({
               size="sm"
               onClick={onComplete}
             >
-              Bu adımı sessiz geç
+              {t("discovery.audio.skip")}
             </Button>
           )}
+        </p>
+      ) : (
+        <p role="status" className="sr-only">
+          {t(`discovery.audio.${state.status}`)}
         </p>
       )}
     </div>

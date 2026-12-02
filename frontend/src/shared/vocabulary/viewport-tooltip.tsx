@@ -1,5 +1,6 @@
 import { type FocusEvent, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useTranslation } from "react-i18next";
 
 type TooltipPlacement = {
   anchor: HTMLElement;
@@ -29,6 +30,7 @@ export function ViewportTooltip({
   onPointerEnter: () => void;
   onPointerLeave: (event: PointerEvent) => void;
 }) {
+  const { t } = useTranslation();
   const portal = useRef<HTMLSpanElement>(null);
   const [placement, setPlacement] = useState<TooltipPlacement | null>(null);
   useLayoutEffect(() => {
@@ -74,26 +76,77 @@ export function ViewportTooltip({
       const x = sheet
         ? (left + right) / 2
         : Math.max(left + width / 2, Math.min(right - width / 2, rect.left + rect.width / 2));
-      const y = sheet ? bottom : below ? belowEdge + 8 : aboveEdge - 8;
+      const coach = document.querySelector<HTMLElement>(
+        ".atlas-chat-dock[data-open=true] .atlas-chat-panel, .atlas-chat-launcher",
+      );
+      const obstacle =
+        coach?.getClientRects().length &&
+        !coach.contains(anchor) &&
+        getComputedStyle(coach).visibility === "visible"
+          ? coach.getBoundingClientRect()
+          : null;
+      const sheetOverlapsCoach =
+        sheet && obstacle && x + width / 2 > obstacle.left && x - width / 2 < obstacle.right;
+      const sheetBottom = sheetOverlapsCoach ? Math.min(bottom, obstacle.top - 8) : bottom;
+      const options = [
+        {
+          x,
+          y: sheet ? sheetBottom : below ? belowEdge + 8 : aboveEdge - 8,
+          below: !sheet && below,
+        },
+        { x, y: belowEdge + 8, below: true },
+        { x, y: aboveEdge - 8, below: false },
+      ];
+      if (obstacle) {
+        for (const lateral of [obstacle.left - width / 2 - 8, obstacle.right + width / 2 + 8]) {
+          if (lateral - width / 2 >= left && lateral + width / 2 <= right) {
+            options.push({ ...options[0], x: lateral });
+          }
+        }
+      }
+      function available(option: (typeof options)[number]) {
+        let edge = option.below ? bottom : top;
+        if (sheet && option === options[0]) edge = Math.max(edge, rect.bottom + 8);
+        if (
+          obstacle &&
+          option.x + width / 2 > obstacle.left &&
+          option.x - width / 2 < obstacle.right
+        ) {
+          if (option.y > obstacle.top && option.y < obstacle.bottom) return 0;
+          if (option.below && obstacle.top >= option.y) edge = Math.min(edge, obstacle.top - 8);
+          if (!option.below && obstacle.bottom <= option.y)
+            edge = Math.max(edge, obstacle.bottom + 8);
+        }
+        return Math.max(0, option.below ? edge - option.y : option.y - edge);
+      }
+      const choice =
+        options.find(
+          (option) => available(option) >= (sheet && option === options[0] ? 48 : 176),
+        ) ??
+        options.reduce((best, option) => (available(option) > available(best) ? option : best));
       setPlacement({
         anchor,
-        x,
-        y,
+        ...choice,
         width,
-        sheet,
-        below: !sheet && below,
-        maxHeight: Math.max(
-          1,
-          Math.min(320, sheet ? bottom - rect.bottom - 8 : below ? bottom - y : y - top),
-        ),
+        sheet: sheet && choice === options[0],
+        maxHeight: Math.max(1, Math.min(320, available(choice))),
       });
     }
     align();
+    const dock = document.querySelector(".atlas-chat-dock");
+    const observer = new MutationObserver(align);
+    if (dock) {
+      observer.observe(dock, {
+        attributes: true,
+        attributeFilter: ["data-edge", "data-open", "style"],
+      });
+    }
     viewport?.addEventListener("resize", align);
     viewport?.addEventListener("scroll", align);
     window.addEventListener("resize", align);
     window.addEventListener("scroll", align, true);
     return () => {
+      observer.disconnect();
       boundary.remove();
       viewport?.removeEventListener("resize", align);
       viewport?.removeEventListener("scroll", align);
@@ -118,7 +171,7 @@ export function ViewportTooltip({
       popover="manual"
       onBlur={onBlur}
       role="dialog"
-      aria-label="Kelime bilgisi"
+      aria-label={t("sentenceLookup.title")}
       onKeyDown={(event) => {
         if (event.key !== "Escape") return;
         event.preventDefault();

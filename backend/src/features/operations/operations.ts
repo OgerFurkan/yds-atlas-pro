@@ -1,10 +1,10 @@
 import type { ServerConfig } from "../../config/env";
 import { quotaClient } from "../../shared/supabase";
 import { geminiDiagnostics } from "../ai/gemini-keys";
-
+import { createReadiness, type Readiness } from "./readiness";
 import { readRecoveryStatus } from "./recovery-status";
 
-export type Readiness = { database: boolean; auth: boolean };
+export type { Readiness } from "./readiness";
 
 export function createOperations(
   config: ServerConfig,
@@ -14,54 +14,7 @@ export function createOperations(
   const startedAt = new Date().toISOString();
   const latencyBounds = [50, 200, 1000, 5000];
   const counts = { requests: 0, serverErrors: 0, latency: [0, 0, 0, 0, 0] };
-  let cached: { until: number; checks: Readiness } | undefined;
-  let pending: Promise<Readiness> | undefined;
-
-  async function auth(signal: AbortSignal) {
-    if (!config.SUPABASE_URL || !config.SUPABASE_PUBLISHABLE_KEY) return false;
-    const response = await fetch(new URL("/auth/v1/health", config.SUPABASE_URL), {
-      headers: { apikey: config.SUPABASE_PUBLISHABLE_KEY },
-      signal,
-      redirect: "error",
-    });
-    await response.body?.cancel();
-    return response.ok;
-  }
-
-  async function check(signal: AbortSignal): Promise<Readiness> {
-    const [db, authentication] = await Promise.allSettled([database?.(), auth(signal)]);
-    return {
-      database: db.status === "fulfilled" && db.value === true,
-      auth: authentication.status === "fulfilled" && authentication.value === true,
-    };
-  }
-
-  function readiness() {
-    if (cached && cached.until > Date.now()) return Promise.resolve(cached.checks);
-    if (pending) return pending;
-    const controller = new AbortController();
-    let timer: ReturnType<typeof setTimeout>;
-    const deadline = new Promise<Readiness>((resolve) => {
-      timer = setTimeout(() => {
-        controller.abort();
-        resolve({ database: false, auth: false });
-      }, 2800);
-    });
-    pending = Promise.race([
-      Promise.resolve().then(() => probe?.() ?? check(controller.signal)),
-      deadline,
-    ])
-      .catch(() => ({ database: false, auth: false }))
-      .then((checks) => {
-        cached = { checks, until: Date.now() + 5000 };
-        return checks;
-      })
-      .finally(() => {
-        clearTimeout(timer);
-        pending = undefined;
-      });
-    return pending;
-  }
+  const readiness = createReadiness(config, database, probe);
 
   async function queues() {
     if (!config.SUPABASE_SECRET_KEY) return null;

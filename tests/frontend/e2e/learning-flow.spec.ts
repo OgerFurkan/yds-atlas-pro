@@ -115,6 +115,7 @@ test("single and bulk imports normalize words, review spelling and skip duplicat
   page,
 }) => {
   await page.goto("/");
+  await page.getByRole("button", { name: "Kütüphaneye git", exact: true }).click();
   await page.getByRole("button", { name: "Kelime ekle", exact: true }).first().click();
   const dialog = page.getByRole("dialog");
   const input = dialog.getByRole("textbox", { name: /İngilizce kelime/ });
@@ -322,10 +323,10 @@ test("daily task survives reload, shows translated cards and automatically saves
   } else {
     await expect(mascot).toHaveAttribute("data-mascot-motion", "static");
   }
-  await expect(page.getByRole("button", { name: "Takvim", exact: true })).toHaveAttribute(
-    "aria-expanded",
-    "true",
-  );
+  const calendar = page.getByRole("button", { name: "Takvim", exact: true });
+  await expect(calendar).toHaveAttribute("aria-expanded", "false");
+  await calendar.click();
+  await expect(calendar).toHaveAttribute("aria-expanded", "true");
   const completedDay = page.locator('.streak-calendar__day[aria-current="date"]');
   await expect(completedDay).toHaveAttribute("data-status", "completed");
   await page.screenshot({

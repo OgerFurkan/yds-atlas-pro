@@ -9,8 +9,7 @@ test("mobile Atlas dismisses on outside taps without losing the conversation dra
   await expect(launcher).toBeVisible();
   const rect = await launcher.boundingBox(),
     viewport = page.viewportSize()!;
-  expect(rect!.width).toBeLessThanOrEqual(60);
-  expect(rect!.width).toBeGreaterThanOrEqual(56);
+  expect(rect!.width).toBe(48);
   expect(viewport.width - rect!.x - rect!.width).toBeLessThanOrEqual(24);
   expect(rect!.y).toBeGreaterThan(viewport.height / 2);
   expect(
@@ -23,6 +22,22 @@ test("mobile Atlas dismisses on outside taps without losing the conversation dra
     }),
   ).toBe(true);
   await page.screenshot({ path: info.outputPath("atlas-mobile-chat.png"), animations: "disabled" });
+  const cdp = await page.context().newCDPSession(page);
+  const x = rect!.x + rect!.width / 2;
+  const y = rect!.y + rect!.height / 2;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  await cdp.send("Input.dispatchTouchEvent", {
+    type: "touchMove",
+    touchPoints: [{ x: 42, y: 242 }],
+  });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await cdp.detach();
+  await expect(page.locator(".atlas-chat-dock")).toHaveAttribute("data-edge", "left");
+  await expect(page.getByRole("dialog", { name: /Atlas/i })).toBeHidden();
+  await expect.poll(async () => Math.round((await launcher.boundingBox())!.y)).toBe(218);
+  await page.reload();
+  await expect(page.locator(".atlas-chat-dock")).toHaveAttribute("data-edge", "left");
+  await expect.poll(async () => Math.round((await launcher.boundingBox())!.y)).toBe(218);
   await launcher.tap();
   const chat = page.getByRole("dialog", { name: /Atlas/i });
   const composer = chat.getByRole("textbox");

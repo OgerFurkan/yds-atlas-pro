@@ -2,6 +2,11 @@ import { enVocabularyDaily } from "./vocabulary-daily";
 
 /** EN translation domain: vocabulary. */
 export const enVocabulary = {
+  sentenceLookup: {
+    title: "Word information",
+    close: "Close",
+    guest: "Sign in to see definitions from the shared dictionary.",
+  },
   wordStatus: { hard: "Needs practice", review: "Needs review", learned: "Learned" },
   taskIntro: {
     chooseSavedTask:

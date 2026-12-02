@@ -1,6 +1,7 @@
 import { ArrowRight, RotateCcw } from "lucide-react";
-import { useTranslation } from "react-i18next";
+import { Trans, useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
 
 export function DashboardStudySuggestion({
   reviewCount,
@@ -9,7 +10,7 @@ export function DashboardStudySuggestion({
   reviewCount: number;
   onReview: () => void;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   return (
     <section className="focused-study" aria-labelledby="focused-study-title">
       <span className="focused-study__icon">
@@ -17,7 +18,15 @@ export function DashboardStudySuggestion({
       </span>
       <div className="focused-study__copy">
         <h2 id="focused-study-title">{t("dashboard.reviewTime")}</h2>
-        <p>{t("dashboard.reviewTimeDescription", { count: reviewCount })}</p>
+        <p>
+          <Trans
+            i18nKey="dashboard.reviewTimeDescription"
+            count={reviewCount}
+            components={{
+              counter: <NumberTicker value={reviewCount} locale={i18n.language} changesOnly />,
+            }}
+          />
+        </p>
       </div>
       <Button className="focused-study__action" variant="outline" onClick={onReview}>
         {t("dashboard.openReview")}

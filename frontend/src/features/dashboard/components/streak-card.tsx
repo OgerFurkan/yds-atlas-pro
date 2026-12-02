@@ -1,49 +1,46 @@
+import type { DashboardSummary, WordEntry } from "@yds-atlas/shared";
 import { CalendarDays, ChevronDown, Circle, Dot, Minus } from "lucide-react";
 import { useId, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
-import { NumberTicker } from "@/shared/ui/number-ticker";
 import type { StreakHistory } from "../model/streak-calendar";
 import { streakDayStatus } from "../model/streak-calendar";
-import { StreakCalendar } from "./streak-calendar";
+import { StreakCalendar, StreakDayCount } from "./streak-calendar";
 import { StreakFlame } from "./streak-flame";
 import "./streak-calendar.css";
 
-export function StreakCard({ streak }: { streak: StreakHistory }) {
-  const { t, i18n } = useTranslation();
-  const [open, setOpen] = useState(true);
+export function StreakCard({
+  streak,
+  words,
+  summary,
+}: {
+  streak: StreakHistory;
+  words: readonly WordEntry[] | null;
+  summary: DashboardSummary | null;
+}) {
+  const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
   const panelId = useId();
+  const note = !streak.firstKnownDay
+    ? "noHistory"
+    : streak.todayCompleted
+      ? "completedToday"
+      : streak.current
+        ? "continue"
+        : "start";
   const weekdays = t("streak.weekdays", { returnObjects: true }) as readonly string[];
 
   return (
-    <aside className="focused-streak" aria-label={t("streak.aria")}>
+    <aside className="focused-streak" data-calendar-open={open} aria-label={t("streak.aria")}>
       <div className="focused-streak__summary">
         <div className="focused-streak__current">
           <StreakFlame size={35} />
-          <div>
-            <strong className="focused-streak__value">
-              <span className="sr-only">{t("streak.days", { count: streak.current })}</span>
-              <span aria-hidden="true">
-                <Trans
-                  i18nKey="streak.daysAnimated"
-                  count={streak.current}
-                  components={{
-                    counter: (
-                      <NumberTicker
-                        value={streak.current}
-                        locale={i18n.language}
-                        changesOnly
-                        decorative
-                      />
-                    ),
-                  }}
-                />
-              </span>
-            </strong>
-            <span className="focused-streak__label">{t("streak.label")}</span>
-          </div>
+          <strong className="focused-streak__value">
+            <StreakDayCount days={streak.current} streakLabel />
+          </strong>
         </div>
-        <ol className="focused-streak__week" aria-label={t("streak.thisWeek")}>
+        {open && <p className="focused-streak__label">{t(`streak.${note}`)}</p>}
+        <ol className="focused-streak__week" hidden={open} aria-label={t("streak.thisWeek")}>
           {streak.week.map((day, index) => {
             const status = streakDayStatus(streak, day.date);
             return (
@@ -75,12 +72,13 @@ export function StreakCard({ streak }: { streak: StreakHistory }) {
           type="button"
           variant="ghost"
           className="focused-streak__trigger"
+          aria-label={t("streak.calendar")}
           aria-expanded={open}
           aria-controls={panelId}
           onClick={() => setOpen((value) => !value)}
         >
           <CalendarDays size={16} aria-hidden="true" />
-          {t("streak.calendar")}
+          <span className="focused-streak__trigger-label">{t("streak.calendar")}</span>
           <ChevronDown className="focused-streak__chevron" size={19} aria-hidden="true" />
         </Button>
       </div>
@@ -92,7 +90,7 @@ export function StreakCard({ streak }: { streak: StreakHistory }) {
         inert={!open}
       >
         <div className="focused-streak__reveal">
-          <StreakCalendar streak={streak} panelId={panelId} />
+          <StreakCalendar streak={streak} panelId={panelId} words={words} summary={summary} />
         </div>
       </div>
     </aside>

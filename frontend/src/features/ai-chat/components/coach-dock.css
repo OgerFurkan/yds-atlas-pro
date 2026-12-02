@@ -23,12 +23,26 @@
   --coach-chat-user-text: #452915;
   --coach-chat-secondary: var(--atlas-ui-muted);
   --coach-chat-disabled: #eadfd5;
+  --coach-top-inset: max(4.5rem, calc(1rem + env(safe-area-inset-top)));
+  --coach-launcher-size: 58px;
+  --coach-launcher-corner: 15px;
+  --coach-bottom-inset: calc(
+    max(1rem, env(safe-area-inset-bottom)) +
+    var(--atlas-chat-keyboard-inset, 0px)
+  );
   position: fixed;
   z-index: 45;
+  width: 0;
   inset-inline-end: max(1rem, env(safe-area-inset-right));
-  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + var(--atlas-chat-keyboard-inset, 0px));
-  align-items: end;
-  flex-direction: column;
+  top: var(--coach-top-inset);
+  bottom: var(--coach-bottom-inset);
+  pointer-events: none;
+}
+.atlas-chat-dock[data-edge="left"] {
+  inset-inline: max(1rem, env(safe-area-inset-left)) auto;
+}
+.atlas-chat-dock[data-dragging="true"] .atlas-chat-launcher {
+  will-change: translate;
 }
 html[data-theme="dark"] .atlas-chat-dock {
   --coach-aurora:
@@ -57,24 +71,27 @@ html[data-theme="dark"] .atlas-chat-dock {
   --coach-chat-disabled: #303c4f;
 }
 
-.atlas-chat-dock.atlas-chat-in-flow {
-  position: static;
-  align-self: end;
-  margin: 0 max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom));
-}
-
 .atlas-chat-panel {
-  --coach-dock-clearance: calc(2rem + env(safe-area-inset-bottom) + env(safe-area-inset-top));
   position: absolute;
   right: 0;
   bottom: 0;
   display: flex;
   width: min(390px, calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
   height: clamp(518px, 68vh, 540px);
-  max-height: calc(var(--atlas-chat-visual-height, 100dvh) - var(--coach-dock-clearance));
+  max-height: 100%;
+  pointer-events: auto;
   flex-direction: column;
   gap: 0.625rem;
   transform-origin: bottom right;
+}
+.atlas-chat-dock[data-edge="left"] .atlas-chat-panel {
+  inset-inline: 0 auto;
+  transform-origin: bottom left;
+}
+.atlas-chat-dock[data-panel-origin="top"] .atlas-chat-panel {
+  top: 0;
+  bottom: auto;
+  transform-origin: top center;
 }
 .atlas-chat-dock[data-open="false"] .atlas-chat-panel {
   display: none;
@@ -111,20 +128,59 @@ html[data-theme="dark"] .atlas-chat-dock {
 }
 
 .atlas-chat-launcher.atlas-chat-launcher {
-  position: relative;
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(
+    max(0px, 100% - var(--coach-launcher-size)) *
+    var(--coach-position, 1) +
+    var(--coach-avoid-offset, 0px)
+  );
   display: flex;
   justify-content: end;
   align-items: center;
   gap: 0;
   width: 58px;
-  height: 58px;
+  height: var(--coach-launcher-size);
+  pointer-events: auto;
   overflow: hidden;
   padding: 3px;
   border: 1px solid var(--coach-edge);
-  border-radius: 999px 999px 15px 999px;
+  border-radius: 999px 999px var(--coach-launcher-corner) 999px;
   background: var(--coach-aurora);
   color: var(--atlas-ui-fg);
   box-shadow: var(--coach-halo);
+  touch-action: none;
+  user-select: none;
+}
+.atlas-chat-dock[data-edge="left"] .atlas-chat-launcher {
+  inset-inline: 0 auto;
+  flex-direction: row-reverse;
+  border-radius: 999px 999px 999px var(--coach-launcher-corner);
+}
+@media (width < 48rem) {
+  .atlas-chat-dock {
+    --coach-launcher-size: 48px;
+    --coach-launcher-corner: 12px;
+    --coach-halo: 0 3px 12px #111b3060, 0 0 6px #e4954b36;
+  }
+  html[data-theme="dark"] .atlas-chat-dock {
+    --coach-halo: 0 3px 12px #080e1a90, 0 0 6px #e4954b36;
+  }
+  .atlas-chat-launcher.atlas-chat-launcher {
+    padding: 2px;
+  }
+  .atlas-chat-launcher .atlas-chat-portrait--launcher {
+    width: 42px;
+    height: 42px;
+  }
+}
+@media (hover: hover) and (pointer: fine) {
+  .atlas-chat-launcher.atlas-chat-launcher {
+    cursor: grab;
+  }
+  .atlas-chat-dock[data-dragging="true"] .atlas-chat-launcher {
+    cursor: grabbing;
+  }
 }
 .atlas-chat-portrait {
   display: grid;
@@ -161,6 +217,9 @@ html[data-theme="dark"] .atlas-chat-dock {
   line-height: 1.4;
   font-weight: 700;
   letter-spacing: -0.015em;
+}
+.atlas-chat-dock[data-edge="left"] .atlas-chat-launcher__label {
+  inset-inline: 62px auto;
 }
 .atlas-chat-launcher[data-expanded="true"] .atlas-chat-launcher__label {
   visibility: visible;

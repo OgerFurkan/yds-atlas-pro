@@ -6,6 +6,13 @@ export const enVocabulary = {
     title: "Word information",
     close: "Close",
     guest: "Sign in to see definitions from the shared dictionary.",
+    paused: "The shared dictionary is paused during a task. Finish or discard the task first.",
+    denied: "This session cannot access the dictionary. Check your sign-in or active task.",
+    unavailable: "The shared dictionary is disabled in this environment.",
+    retry: "The dictionary is temporarily unreachable. Try again.",
+    searching: "Looking up…",
+    missing: "No dictionary entry was found.",
+    editorial: "Atlas editorial starter set",
   },
   wordStatus: { hard: "Needs practice", review: "Needs review", learned: "Learned" },
   taskIntro: {

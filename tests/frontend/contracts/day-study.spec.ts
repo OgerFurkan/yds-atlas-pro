@@ -73,6 +73,7 @@ test("a stale offline check is refreshed on focus without starting Gemini", asyn
   status = 200;
   await page.clock.fastForward(31_000);
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.getByRole("button", { name: study }).click();
   await expect(page.getByRole("button", { name: prepare })).toBeEnabled();
   expect(fixture.requests.health).toBe(2);
   expect(fixture.requests.complete).toEqual([]);
@@ -92,11 +93,14 @@ test("502 and pending health keep the zero-ready day blocked while settings rest
   try {
     await openPlan(page);
     const action = page.getByRole("button", { name: study });
-    await expect(action).toBeDisabled();
+    await expect(action).toBeEnabled();
     await expect(action).toHaveAccessibleDescription(/Gemini bağlantısı kontrol ediliyor/);
     finish(502);
     await expect(action).toHaveAccessibleDescription(/HTTP 502/);
-    await expect(action).toBeDisabled();
+    await expect(action).toBeEnabled();
+    await action.click();
+    await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
+    await page.keyboard.press("Escape");
     const settingsButton = page
       .getByRole("button", { name: "Ayarlar", exact: true })
       .filter({ visible: true });
@@ -111,7 +115,7 @@ test("502 and pending health keep the zero-ready day blocked while settings rest
     await page.keyboard.press("Escape");
     await page.locator("#daily-day-1-open").click();
     const detail = page.getByRole("dialog", { name: "1. Gün · Kelimeler" });
-    await expect(detail.getByRole("button", { name: "Çalış", exact: true })).toBeDisabled();
+    await expect(detail.getByRole("button", { name: "Çalış", exact: true })).toBeEnabled();
     await expect(detail.getByRole("status").filter({ hasText: "HTTP 502" })).toHaveCSS(
       "color",
       "rgb(232, 238, 241)",
@@ -140,6 +144,7 @@ test("20 ready fixture words open a day session without AI and keep its identity
   await openPlan(page);
   await expect(page.getByText("Hazır: 20 / 20")).toBeVisible();
   await page.getByRole("button", { name: study }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
   await expect(page.getByText(dayTitle, { exact: true })).toBeVisible();
   await expect
@@ -162,6 +167,7 @@ test("one click completes four assigned words without entering the general 20-wo
 }) => {
   const fixture = await installDayStudyMock(page, { words: incompleteDayWords, lookup: "assess" });
   await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
   await page.getByRole("button", { name: prepare }).click();
   await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
   await expect(page.locator("#task-setup-panels")).toHaveCount(0);
@@ -182,6 +188,7 @@ test("partial readiness is explained and Study runs only the ready words even wi
   const action = page.getByRole("button", { name: study });
   await expect(action).toHaveAccessibleDescription(/3 eksik kelime bu çalışmaya alınmayacak/);
   await action.click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
   await expect
     .poll(() => fixture.getSession()?.words.map((word) => word.id))
@@ -218,13 +225,14 @@ test("saved progress survives cancellation, late results and reload", async ({ p
   try {
     await openPlan(page);
     const geometry = await fixedDayCards(page);
+    await page.getByRole("button", { name: study }).click();
     await page.getByRole("button", { name: prepare }).click();
     await expect.poll(() => fixture.requests.complete.length).toBe(1);
     await expect(
       page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
     ).toHaveAttribute("aria-valuenow", "1");
     expect(await fixedDayCards(page)).toEqual(geometry);
-    await expect(page.getByRole("button", { name: study })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /Hazırlarla başla/ })).toBeDisabled();
     await page.getByRole("button", { name: "Hazırlığı iptal et" }).click();
     release(200);
     await expect(
@@ -233,6 +241,7 @@ test("saved progress survives cancellation, late results and reload", async ({ p
     await expect(
       page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
     ).toHaveAttribute("aria-valuenow", "1");
+    await page.keyboard.press("Escape");
     expect(await fixedDayCards(page)).toEqual(geometry);
     expect(fixture.requests.saved).toEqual([incompleteDayWords[0].id]);
     expect(fixture.getSession()).toBeUndefined();
@@ -253,6 +262,7 @@ test("a 502 after saving one word leaves partial progress visible and retry open
     complete: (call) => (call === 1 ? 502 : 200),
   });
   await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
   await page.getByRole("button", { name: prepare }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: /Sentetik Gemini hatası \(HTTP 502\)/ }),
@@ -260,7 +270,7 @@ test("a 502 after saving one word leaves partial progress visible and retry open
   await expect(
     page.getByRole("progressbar", { name: "Kelime hazırlama ilerlemesi" }),
   ).toHaveAttribute("aria-valuenow", "1");
-  await expect(page.getByRole("button", { name: "Hazır kelimelerle çalış" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: /Hazırlarla başla/ })).toBeEnabled();
   expect(fixture.requests.saved).toEqual([incompleteDayWords[0].id]);
   expect(fixture.getSession()).toBeUndefined();
   await page.getByRole("button", { name: "Yeniden dene", exact: true }).click();
@@ -298,4 +308,145 @@ test("bulk day completion repairs five untiered examples and preserves the alrea
   expect(repaired?.examples.slice(5)).toEqual(legacy.examples);
   expect(repaired?.meanings).toEqual(first.meanings);
   expect(repaired?.score).toEqual(first.score);
+});
+
+test("legacy days 2–5 show actual readiness gaps and shared preparation works without Gemini", async ({
+  page,
+}) => {
+  const [first, second, third, fourth, fifth] = readyDayWords;
+  const legacy = {
+    ...first,
+    score: 36,
+    examples: first.examples.map(({ difficulty: _difficulty, ...example }) => example),
+  };
+  const missingMeaning = { ...second, meanings: [] };
+  const wrongExample = {
+    ...third,
+    examples: third.examples.map((example, index) =>
+      index === 0 ? { ...example, sentence: "This example omits the target." } : example,
+    ),
+  };
+  const noExamples = { ...fourth, examples: [] };
+  const learned = { ...fifth, score: 85, examples: [] };
+  const input = [legacy, missingMeaning, wrongExample, noExamples, learned];
+  const fixture = await installDayStudyMock(page, {
+    words: input,
+    groups: [
+      { day: 2, words: [legacy.id] },
+      { day: 3, words: [missingMeaning.id] },
+      { day: 4, words: [wrongExample.id] },
+      { day: 5, words: [noExamples.id, learned.id] },
+    ],
+    lookup: "assess",
+    health: () => 502,
+  });
+  await openPlan(page);
+
+  const card = (day: number) => page.locator(`article[data-day-card="${day}"]`);
+  const action = (day: number) =>
+    card(day).getByRole("button", { name: `${day}. günün kelimeleriyle çalış` });
+  for (const [day, count, reason] of [
+    [2, 1, "Doğrulanmış örnek seti eksik"],
+    [3, 1, "Türkçe anlam eksik"],
+    [4, 1, "Doğrulanmış örnek seti eksik"],
+    [5, 2, "Doğrulanmış örnek seti eksik"],
+  ] as const) {
+    await expect(card(day).getByRole("button", { name: "Hazır: 0 / 1" })).toBeVisible();
+    await action(day).click();
+    await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
+    await page.keyboard.press("Escape");
+    await card(day)
+      .getByRole("button", { name: `${day}. günü aç, ${count} kelimeyi yönet` })
+      .click();
+    const details = page.getByRole("dialog", { name: `${day}. Gün · Kelimeler` });
+    await expect(details.getByText(reason, { exact: true })).toHaveCount(1);
+    await expect(details.getByRole("status")).toContainText("Eksik anlam:");
+    await page.keyboard.press("Escape");
+    await expect(details).toBeHidden();
+  }
+
+  await card(2).getByRole("button", { name: "2. günün kelimelerini puansız tekrar et" }).click();
+  await expect(page.locator("#day-review")).toBeVisible();
+  await expect(page.locator("#matching-board")).toBeVisible();
+  await page.locator("#day-review").getByRole("button", { name: "Çık", exact: true }).click();
+  expect(fixture.getSession()).toBeUndefined();
+  expect(fixture.words).toEqual(input);
+
+  await expect(action(2)).toHaveAccessibleDescription(/HTTP 502/);
+  await card(2).getByRole("button", { name: "Ortak kaynaktan tamamla (1)" }).click();
+  await expect(action(2)).toBeEnabled();
+  await expect(card(2).getByText("Hazır: 1 / 1")).toBeVisible();
+  expect(fixture.requests.complete).toEqual([]);
+  expect(fixture.requests.saved).toEqual([legacy.id]);
+  const preserved = fixture.words.find((word) => word.id === legacy.id);
+  expect(preserved?.score).toBe(legacy.score);
+  expect(preserved?.meanings).toEqual(legacy.meanings);
+  expect(preserved?.examples.slice(5)).toEqual(legacy.examples);
+  expect(fixture.words.filter((word) => word.id !== legacy.id)).toEqual(input.slice(1));
+
+  await card(4).getByRole("button", { name: "Ortak kaynaktan tamamla (1)" }).click();
+  await expect(page.getByRole("alert")).toContainText("Ortak kaynakta bu anlama uygun");
+  await action(4).click();
+  await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  expect(fixture.requests.complete).toEqual([]);
+  expect(fixture.requests.saved).toEqual([legacy.id]);
+
+  await action(2).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
+  await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
+  await expect.poll(() => fixture.getSession()?.day).toBe(2);
+  expect(fixture.getSession()?.words.map((word) => word.id)).toEqual([legacy.id]);
+});
+
+test("day study picker keeps completed, custom and hard scopes distinct and fits the viewport", async ({
+  page,
+}, testInfo) => {
+  const [first, second, third, fourth] = readyDayWords;
+  const words = [
+    { ...first, score: 92 },
+    { ...second, score: 43 },
+    { ...third, score: 66 },
+    { ...fourth, score: 92 },
+  ];
+  await installDayStudyMock(page, {
+    words,
+    online: true,
+    groups: [
+      { day: 1, words: [first.id, second.id, third.id] },
+      { day: 2, words: [fourth.id] },
+    ],
+  });
+  const theme = testInfo.project.name === "desktop" ? "dark" : "light";
+  await page.addInitScript((value) => localStorage.setItem("yds-atlas-theme", value), theme);
+  await openPlan(page);
+  const trigger = page.getByRole("button", { name: study });
+  await trigger.click();
+  const picker = page.getByRole("dialog", { name: "Nasıl çalışmak istersin?" });
+  await expect(picker.getByRole("radio", { name: "Kalan kelimeleri çalış" })).toBeChecked();
+  await expect(picker.getByRole("button", { name: /Çalışmaya başla · 2 kelime/ })).toBeEnabled();
+  const bounding = await picker.boundingBox();
+  const viewport = page.viewportSize();
+  expect(bounding?.x).toBeGreaterThanOrEqual(0);
+  expect((bounding?.x ?? 0) + (bounding?.width ?? 0)).toBeLessThanOrEqual(viewport?.width ?? 0);
+  expect((bounding?.y ?? 0) + (bounding?.height ?? 0)).toBeLessThanOrEqual(viewport?.height ?? 0);
+  await page.screenshot({ path: testInfo.outputPath("study-picker.png") });
+  await picker.getByRole("radio", { name: "Zorlanılan ve tekrar gerekenler" }).check();
+  await expect(picker.getByRole("button", { name: /Çalışmaya başla · 2 kelime/ })).toBeEnabled();
+  await picker.getByRole("radio", { name: "Kelimeleri kendin seç" }).check();
+  await expect(picker.getByRole("button", { name: "Önce kelime seç" })).toBeDisabled();
+  await picker.getByRole("button", { name: "Tümünü seç" }).click();
+  await expect(picker.getByText("3 seçildi")).toBeVisible();
+  await picker.getByRole("button", { name: "Seçimi temizle" }).click();
+  await picker.getByRole("searchbox").fill(second.word);
+  await expect(picker.getByRole("checkbox")).toHaveCount(1);
+  await picker.getByRole("checkbox").check();
+  await expect(picker.getByRole("button", { name: /Çalışmaya başla · 1 kelime/ })).toBeEnabled();
+  await page.screenshot({ path: testInfo.outputPath("study-picker-custom.png") });
+  await page.keyboard.press("Escape");
+  await expect(picker).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await page.getByRole("button", { name: "2. günün kelimeleriyle çalış" }).click();
+  await expect(picker.getByRole("radio", { name: "Kalan kelimeleri çalış" })).toBeDisabled();
+  await expect(picker.getByRole("radio", { name: "Tüm kelimeleri çalış" })).toBeChecked();
 });

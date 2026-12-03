@@ -31,6 +31,7 @@ test("a quota failure keeps the selected day available for a local retry", async
     };
   }, sessionKey);
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByText(/Tarayıcı kaydı yapılamadı/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Ara ver" })).toHaveCount(0);
   await expect(page.getByText(/ancak buluta kaydedilemedi/)).toHaveCount(0);
@@ -52,6 +53,7 @@ test("discard confirmation preserves progress made in another tab on the same ta
   await page.reload();
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await page.getByRole("button", { name: "Görevi iptal et" }).click();
   const confirmation = page.getByRole("alertdialog");
   const original = await sessionState(page);

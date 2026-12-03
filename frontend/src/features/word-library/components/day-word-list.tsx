@@ -3,7 +3,7 @@ import { ArrowRightLeft, Pencil, Trash2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/shared/ui/select";
-import { type DailyGroup, isDayStudyReady } from "../model/daily-groups";
+import { type DailyGroup, missingStudyContent } from "../model/daily-groups";
 
 export function DayWordList({
   words,
@@ -54,11 +54,7 @@ export function DayWordList({
                   {word.examples[0].sentence}
                 </p>
               )}
-              {getWordGroup(word.score) !== "learned" && !isDayStudyReady(word) && (
-                <span className="mt-1 inline-block text-[11px] font-medium text-muted-foreground">
-                  {t("library.daily.manage.notReady")}
-                </span>
-              )}
+              <WordStudyGap word={word} />
             </div>
             <div className="flex flex-wrap items-center gap-2 md:justify-end">
               <div className="inline-flex min-h-10 min-w-[152px] items-center gap-1.5 rounded-xl border border-border/75 bg-card px-2.5 shadow-sm transition-colors hover:border-ring/50 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/15">
@@ -172,5 +168,18 @@ export function DayWordList({
         </p>
       )}
     </div>
+  );
+}
+
+function WordStudyGap({ word }: { word: WordEntry }) {
+  const { t } = useTranslation();
+  if (getWordGroup(word.score) === "learned") return null;
+  const missing = missingStudyContent(word);
+  if (!missing.length) return null;
+  return (
+    <span className="mt-1 inline-block text-[11px] font-medium text-muted-foreground">
+      {missing.map((item) => t(`library.daily.manage.wordStudyGap_${item}`)).join(" ? ")}
+      {word.lexicon && ` ? ${t("library.daily.manage.wordStudyGap_linked")}`}
+    </span>
   );
 }

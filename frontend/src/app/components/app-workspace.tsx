@@ -11,6 +11,7 @@ import { AppHeader } from "@/app/components/app-header";
 import { AtlasToastClose, AtlasToastIcon } from "@/app/components/atlas-toast-controls";
 import { useHashScreen } from "@/app/hooks/use-hash-screen";
 import { useNotify } from "@/app/hooks/use-notify";
+import { useStudyNavigation } from "@/app/hooks/use-study-navigation";
 import type { createAccountApi } from "@/features/account/api/account-api";
 import { useAccountData } from "@/features/account/hooks/use-account-data";
 import type { AccountBootstrap } from "@/features/account/model/account-cache";
@@ -23,12 +24,10 @@ import { useGoalCelebration } from "@/features/dashboard/hooks/use-goal-celebrat
 import {
   hasActiveLocalGame,
   hasCoachLocalGame,
-  readSession,
   subscribeGameChanges,
 } from "@/features/learning-game/task-storage";
 import { INSPECTOR_UI_ENABLED } from "@/features/word-inspector/api/word-inspector-api";
 import type { LibraryView } from "@/features/word-library/components/library-view-tabs";
-import type { DailyGroup, DailyGroupPreset } from "@/features/word-library/model/daily-groups";
 import { wordLibraryActions } from "@/features/word-library/model/word-library-actions";
 import { PreferencesDialog } from "@/shared/ui/preferences-dialog";
 import { SentenceVocabularyProvider } from "@/shared/vocabulary/sentence-vocabulary-provider";
@@ -89,29 +88,35 @@ export function AppWorkspace({
     [complete, observeCompletion],
   );
   const draftBlocked = !!initial?.sessionConflict;
-  const inspectorBlocked =
+  const localInspectorBlocked =
     useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame) || draftBlocked;
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
   const [coachOpen, setCoachOpen] = useState(false);
-  const [discardOnEntry, setDiscardOnEntry] = useState(false);
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
-  const online = useOnlineAssessment(onlineOwner, coachOpen || screen === "game");
+  const online = useOnlineAssessment(
+    onlineOwner,
+    coachOpen || screen === "game" || screen === "library",
+  );
   const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
-  const coachBlocked = draftBlocked || coachSession || online.view?.status === "active";
+  const activeOnline = online.view?.status === "active";
+  const inspectorBlocked = localInspectorBlocked || activeOnline;
+  const coachBlocked = draftBlocked || coachSession || activeOnline;
   const [libraryView, setLibraryView] = useState<LibraryView>(() =>
     sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
   );
   const [initialGroup, setInitialGroup] = useState<WordGroup | "all">("all");
-  const [gamePreset, setGamePreset] = useState<DailyGroupPreset | null>(null);
-  const clearGamePreset = useCallback(() => setGamePreset(null), []);
-
-  function openAssessment(discard: boolean) {
-    setDiscardOnEntry(discard);
-    if (online.view?.status === "active") online.setPractice(false);
-    navigate("game");
-  }
+  const {
+    discardOnEntry,
+    setDiscardOnEntry,
+    gamePreset,
+    setGamePreset,
+    clearGamePreset,
+    openAssessment,
+    studyDailyGroup,
+    resumeDailyStudy,
+  } = useStudyNavigation(online, navigate, notify);
 
   function navigateLibrary(group: WordGroup | "all" = "all") {
     setInitialGroup(group);
@@ -124,18 +129,6 @@ export function AppWorkspace({
     setGamePreset(null);
     setLibraryView("plan");
     navigate("library");
-  }
-
-  function studyDailyGroup(group: DailyGroup) {
-    if (hasActiveLocalGame()) {
-      notify.info(t("taskIntro.chooseSavedTask"));
-      if (!readSession()) return;
-    }
-    setGamePreset({
-      day: group.day,
-      wordIds: group.playableWords.map((word) => word.id),
-    });
-    navigate("game");
   }
 
   const { saveWord, saveWordProtected, addWords } = wordLibraryActions(
@@ -305,7 +298,9 @@ export function AppWorkspace({
                 onRemove={library.remove}
                 onRemoveMany={library.removeMany}
                 onStudyGroup={studyDailyGroup}
-                studyBlocked={inspectorBlocked}
+                studyBlocked={coachBlocked || inspectorBlocked}
+                canRestudy={!auth.user || Boolean(onlineOwner && initial?.planProtocol === 1)}
+                onResumeStudy={resumeDailyStudy}
                 onNotify={notify}
               />
             </Suspense>

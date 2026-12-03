@@ -2,6 +2,7 @@ import type { LexiconPreview } from "@yds-atlas/shared";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
+import type { OpenTurkishDictionary } from "./open-turkish-dictionary";
 import type { TooltipVocabulary } from "./sentence-tooltip";
 
 export function SentenceTooltipCard({
@@ -10,6 +11,9 @@ export function SentenceTooltipCard({
   selected,
   action,
   personal,
+  known,
+  fallback,
+  renderDefinitionAction,
   matches,
   lookup,
   owner,
@@ -22,6 +26,11 @@ export function SentenceTooltipCard({
   selected?: LexiconPreview;
   action?: ReactNode;
   personal?: TooltipVocabulary;
+  known?: TooltipVocabulary;
+  fallback?: OpenTurkishDictionary;
+  renderDefinitionAction?: (
+    definition: Pick<LexiconPreview, "word" | "meanings" | "partOfSpeech" | "attribution">,
+  ) => ReactNode;
   matches: LexiconPreview[];
   lookup: boolean;
   owner: string | null;
@@ -30,11 +39,12 @@ export function SentenceTooltipCard({
   onRetry: () => void;
 }) {
   const { t, i18n } = useTranslation();
+  const word = fallback && fallback.entries.length ? fallback.word : (known?.word ?? token);
   return (
     <span lang={!owner && !personal ? i18n.resolvedLanguage : "tr"} className="block">
       <span className="flex items-center justify-between gap-4">
         <strong lang="en" className="atlas-tooltip-title">
-          {text}
+          {word !== token ? word : text}
         </strong>
         <button
           aria-label={t("sentenceLookup.close")}
@@ -66,6 +76,36 @@ export function SentenceTooltipCard({
           {personal.meanings.length > 1 && (
             <span className="mt-1 block text-xs text-muted-foreground">
               {personal.meanings.slice(1).join(" · ")}
+            </span>
+          )}
+        </>
+      ) : fallback?.entries.length ? (
+        <>
+          {fallback.entries.map((entry) => (
+            <span className="mt-2 block" key={entry.partOfSpeech}>
+              <span className="block text-xs text-muted-foreground">{entry.partOfSpeech}</span>
+              <strong className="block text-sm">{entry.meanings.join(" · ")}</strong>
+              {fallback.source &&
+                renderDefinitionAction?.({
+                  ...entry,
+                  word: fallback.word,
+                  attribution: {
+                    source: fallback.source.url,
+                    license: fallback.source.license,
+                    author: fallback.source.provider,
+                  },
+                })}
+            </span>
+          ))}
+          {fallback.source && (
+            <span className="mt-1 block text-xs">
+              <a href={fallback.source.url} target="_blank" rel="noreferrer">
+                {fallback.source.provider}
+              </a>
+              {" · "}
+              <a href={fallback.source.licenseUrl} target="_blank" rel="noreferrer">
+                {fallback.source.license}
+              </a>
             </span>
           )}
         </>
@@ -123,18 +163,29 @@ export function SentenceTooltipCard({
             </span>
           ))}
         </>
+      ) : known?.meanings.length ? (
+        <>
+          <span className="block text-xs text-muted-foreground">{known.partOfSpeech}</span>
+          <strong className="block text-base">{known.meanings.join(" · ")}</strong>
+          <span className="block text-xs text-muted-foreground">
+            {t("sentenceLookup.editorial")}
+          </span>
+          {renderDefinitionAction?.({ ...known, attribution: null })}
+        </>
       ) : !lookup ? (
+        <span>{owner ? t("sentenceLookup.paused") : t("sentenceLookup.guest")}</span>
+      ) : status === "denied" || status === "unavailable" ? (
         <span>
-          {owner ? "Bu oturumda ortak sözlük kullanılamıyor." : t("sentenceLookup.guest")}
+          {t(status === "denied" ? "sentenceLookup.denied" : "sentenceLookup.unavailable")}
         </span>
       ) : status === "error" ? (
         <button type="button" onClick={onRetry}>
-          Sözlük okunamadı. Yeniden dene
+          {t("sentenceLookup.retry")}
         </button>
       ) : status !== "ready" ? (
-        <span>Aranıyor…</span>
+        <span>{t("sentenceLookup.searching")}</span>
       ) : (
-        <span>Ortak sözlükte karşılık bulunamadı.</span>
+        <span>{t("sentenceLookup.missing")}</span>
       )}
     </span>
   );

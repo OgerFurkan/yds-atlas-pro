@@ -1,4 +1,5 @@
 import { type LexiconPreview, lemmaCandidates } from "@yds-atlas/shared";
+import { getStarterWord } from "@yds-atlas/shared/starter-vocabulary";
 import {
   type FocusEvent,
   type ReactNode,
@@ -11,6 +12,7 @@ import {
   useState,
 } from "react";
 import {
+  nearbyPhrases,
   normalizeTooltipWord,
   type SentencePiece,
   splitSentenceWords,
@@ -18,7 +20,7 @@ import {
 } from "./sentence-tooltip";
 import { SentenceTooltipCard } from "./sentence-tooltip-card";
 import { VocabularyContext } from "./sentence-vocabulary-context";
-import { useSentenceLookup } from "./use-sentence-lookup";
+import { useOpenSentenceLookup, useSentenceLookup } from "./use-sentence-lookup";
 import { ViewportTooltip } from "./viewport-tooltip";
 
 type Props = {
@@ -26,7 +28,9 @@ type Props = {
   focusWord?: TooltipVocabulary | null;
   allowDuringGame?: boolean;
   preferPersonal?: boolean;
-  renderAction?: (entry: LexiconPreview) => ReactNode;
+  renderAction?: (
+    entry: Pick<LexiconPreview, "word" | "meanings" | "partOfSpeech" | "attribution">,
+  ) => ReactNode;
   highlight?: { start: number; end: number; className: string; ref: Ref<HTMLElement> };
 };
 export function SentenceWordTooltips(props: Props) {
@@ -46,6 +50,8 @@ function SentenceTokens({
   const parts = useMemo(() => splitSentenceWords(text), [text]);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [key, setKey] = useState("");
+  const [offset, setOffset] = useState(-1);
+  const [lookupAttempt, setLookupAttempt] = useState(0);
   const [pinned, setPinned] = useState<number | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
@@ -84,6 +90,33 @@ function SentenceTokens({
   const matches = exact.length ? exact : rows.filter((r) => candidates.includes(r.word));
   const selected = matches.length === 1 ? matches[0] : undefined;
   const interactive = ctx.enabled || allowDuringGame;
+  const personalFocus =
+    preferPersonal &&
+    focusWord?.meanings.length &&
+    (candidates.includes(normalizeTooltipWord(focusWord.word)) ||
+      focusWord.alternatives?.some((term) => normalizeTooltipWord(term) === key));
+  const terms = [...nearbyPhrases(parts, offset), key].filter(
+    (word) => word.length <= 45 && /^[a-z]+(?:[' -][a-z]+)*$/.test(word),
+  );
+  const preferred = terms.find((term) => term === "pen pal" || term === "pen pals");
+  const known =
+    ctx.enabled && !personalFocus ? terms.map(getStarterWord).find((word) => word) : undefined;
+  const remote = useOpenSentenceLookup(
+    open &&
+      ctx.enabled &&
+      ctx.lookup &&
+      !personalFocus &&
+      ((status === "ready" && !matches.length && !known) ||
+        status === "unavailable" ||
+        status === "error" ||
+        (status === "ready" && preferred))
+      ? preferred
+        ? [preferred, ...terms.filter((term) => term !== preferred)]
+        : terms
+      : [],
+    ctx.owner,
+    lookupAttempt,
+  );
   function renderPiece(part: SentencePiece) {
     if (part.kind !== "word") return <span key={part.offset}>{part.text}</span>;
     const token = normalizeTooltipWord(part.text),
@@ -100,6 +133,7 @@ function SentenceTokens({
       clearTimeout(timer.current);
       setAnchor(el);
       setKey(token);
+      setOffset(part.offset);
       ctx.select(prefix + part.offset);
       if (!preferPersonal || !focus || !focusWord?.meanings.length) request(true);
     }
@@ -211,13 +245,19 @@ function SentenceTokens({
               token={token}
               personal={preferPersonal && focus ? (focusWord ?? undefined) : undefined}
               selected={selected}
+              fallback={remote?.result}
+              known={known}
+              renderDefinitionAction={ctx.lookup ? renderAction : undefined}
               action={selected && renderAction?.(selected)}
               matches={matches}
               lookup={ctx.lookup}
               owner={ctx.owner}
-              status={status}
+              status={remote?.status ?? status}
               onClose={() => close(true)}
-              onRetry={() => setAttempt((v) => v + 1)}
+              onRetry={() => {
+                setAttempt((v) => v + 1);
+                setLookupAttempt((v) => v + 1);
+              }}
             />
           </ViewportTooltip>
         )}

@@ -2,18 +2,19 @@ import { Play } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { Button, type ButtonProps } from "@/shared/ui/button";
-import type { DailyGroup } from "../model/daily-groups";
+import { type DailyGroup, dayStudyGaps } from "../model/daily-groups";
 import type { DayStudyState } from "../model/day-study-state";
 
 export function DayStudyButton({
   state,
   day,
   describe,
+  opensPicker = false,
   className,
   ...props
-}: ButtonProps & { state: DayStudyState; day?: number; describe: string }) {
+}: ButtonProps & { state: DayStudyState; day?: number; describe: string; opensPicker?: boolean }) {
   const { t } = useTranslation();
-  const prepare = state === "prepare";
+  const prepare = state === "prepare" && !opensPicker;
   return (
     <Button
       {...props}
@@ -21,7 +22,11 @@ export function DayStudyButton({
         "bg-[#ab451b] text-white hover:bg-[#923413] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-foreground focus-visible:ring-0",
         className,
       )}
-      disabled={props.disabled || (!prepare && state !== "ready" && state !== "partial")}
+      disabled={
+        props.disabled ||
+        (opensPicker ? state === "empty" : !prepare && state !== "ready" && state !== "partial")
+      }
+      aria-haspopup={opensPicker ? "dialog" : undefined}
       aria-label={
         day === undefined
           ? undefined
@@ -59,7 +64,7 @@ export function DayStudyStatus({
 }) {
   const { t } = useTranslation();
   if (state === "empty" || state === "ready") return null;
-  const canEdit = state !== "learned" && state !== "prepare";
+  const canEdit = state !== "learned";
   const canRecheck = ["offline", "cooldown", "not-configured"].includes(state);
   return (
     <div className="space-y-1.5 rounded-lg border border-border bg-muted/50 px-3 py-2 text-sm text-foreground">
@@ -94,6 +99,7 @@ export function DayStudyStatusText({
   issue?: string;
 }) {
   const { t } = useTranslation();
+  const gaps = state === "empty" || state === "learned" ? null : dayStudyGaps(group);
   return (
     <>
       {t(`library.daily.manage.study_state_${state}`, {
@@ -101,6 +107,12 @@ export function DayStudyStatusText({
         ready: group.playable,
         count: group.total - group.learned - group.playable,
       })}
+      {gaps && (gaps.meanings > 0 || gaps.examples > 0) && (
+        <span className="mt-1 block">
+          {t("library.daily.manage.missingContent", gaps)}.{" "}
+          {gaps.examples > 0 && t("library.daily.manage.studyExampleRequirement")}
+        </span>
+      )}
       {(state === "offline" || state === "cooldown") && issue && (
         <span className="block">{issue}</span>
       )}

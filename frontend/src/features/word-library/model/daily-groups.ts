@@ -1,6 +1,5 @@
 import { getWordGroup, type WordEntry } from "@yds-atlas/shared";
-import { usableExamples } from "@/features/learning-game/model/game-engine";
-import { hasAtlasTiers } from "./tiered-examples";
+import { hasStudyExamples } from "@yds-atlas/shared/game-engine";
 
 /** Scored study uses only unlearned words with enough material to play. */
 export function isDayStudyReady(word: WordEntry) {
@@ -10,12 +9,20 @@ export function isDayStudyReady(word: WordEntry) {
 export function missingStudyContent(word: WordEntry) {
   const missing: ("meaning" | "examples")[] = [];
   if (!word.meanings.some((meaning) => meaning.trim())) missing.push("meaning");
-  if (
-    !hasAtlasTiers(word.examples) ||
-    usableExamples({ ...word, examples: word.examples.slice(0, 5) }).length !== 5
-  )
-    missing.push("examples");
+  if (!hasStudyExamples(word)) missing.push("examples");
   return missing;
+}
+
+export function dayStudyGaps(group: DailyGroup) {
+  let meanings = 0;
+  let examples = 0;
+  for (const word of group.words) {
+    if (getWordGroup(word.score) === "learned") continue;
+    const missing = missingStudyContent(word);
+    if (missing.includes("meaning")) meanings += 1;
+    if (missing.includes("examples")) examples += 1;
+  }
+  return { meanings, examples };
 }
 
 export const DAILY_PLAN_DAYS = 60;
@@ -60,6 +67,7 @@ export interface DailyPlan {
 export interface DailyGroupPreset {
   day: number;
   wordIds: string[];
+  dayStudy?: boolean;
 }
 
 /** Persisted assignments contain word IDs, not duplicated word data. */

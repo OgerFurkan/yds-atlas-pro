@@ -132,7 +132,7 @@ async function mockInspectorCloud(
                       "Rest helps mitigate pain.",
                       "New safeguards mitigate the risk of flooding.",
                       "These measures can mitigate the effects of climate change.",
-                      "Early intervention can mitigate the long-term impact of water scarcity.",
+                      "A pen pal may share ways to mitigate the impact of water scarcity.",
                     ][i],
                     translation: [
                       "Ağaçlar sıcaklığı azaltabilir.",
@@ -187,6 +187,25 @@ async function mockInspectorCloud(
               audioUs: null,
               attribution: null,
             })),
+      });
+    } else if (url.pathname === "/api/dictionary/turkish") {
+      expect(request.method()).toBe("GET");
+      const word = url.searchParams.get("word");
+      await route.fulfill({
+        json:
+          word === "pen pal"
+            ? {
+                status: "ready",
+                word,
+                entries: [{ partOfSpeech: "Noun", meanings: ["mektup arkadaşı"] }],
+                source: {
+                  provider: "FreeDictionaryAPI.com / Wiktionary",
+                  url: "https://en.wiktionary.org/wiki/pen_pal",
+                  license: "CC BY-SA 4.0",
+                  licenseUrl: "https://creativecommons.org/licenses/by-sa/4.0/",
+                },
+              }
+            : { status: "missing", word, entries: [] },
       });
     } else if (url.pathname === "/api/lexicon/examples/draft") {
       expect(request.method()).toBe("POST");
@@ -369,7 +388,9 @@ test("active saved game denies Inspector without deleting progress or contacting
   expect(seen.filter((x) => x.path === "/api/words/import")).toHaveLength(0);
 });
 
-test("an absent canonical sense stays missing without an external call", async ({ page }) => {
+test("an absent canonical sense uses read-only licensed lookup and keeps a true miss", async ({
+  page,
+}) => {
   const seen = await mockInspectorCloud(page, null, true);
   await page.goto("/#inspector");
   await login(page);
@@ -377,13 +398,16 @@ test("an absent canonical sense stays missing without an external call", async (
   await page.getByRole("button", { name: "Havuzda incele" }).click();
   await page.locator('[data-word="these"]').click();
   await expect(page.getByRole("dialog", { name: "Kelime bilgisi" })).toContainText(
-    "Ortak sözlükte karşılık bulunamadı.",
+    "Sözlükte karşılık bulunamadı.",
   );
-  expect(
-    seen.filter(
-      (r) => r.path.includes("dictionary") || (r.method === "POST" && r.path.includes("lexicon")),
-    ),
-  ).toHaveLength(0);
+  expect(seen.filter((r) => r.method === "POST" && r.path.includes("lexicon"))).toHaveLength(0);
+  expect(seen.some((r) => r.path === "/api/dictionary/turkish" && r.authenticated)).toBe(true);
+  await page.getByRole("button", { name: "Kapat", exact: true }).click();
+  await page.locator('[data-word="pal"]').click();
+  const tooltip = page.getByRole("dialog", { name: "Kelime bilgisi" });
+  await expect(tooltip).toContainText("pen pal");
+  await expect(tooltip).toContainText("mektup arkadaşı");
+  await expect(tooltip.getByRole("link", { name: "CC BY-SA 4.0" })).toBeVisible();
 });
 
 test("an incomplete private word uses the canonical preview", async ({ page }) => {

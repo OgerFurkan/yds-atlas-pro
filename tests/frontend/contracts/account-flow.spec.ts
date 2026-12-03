@@ -1622,6 +1622,7 @@ test("one Study click uses the verified pool before AI, saves missing fields and
   await login(page);
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
+  await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
   await page.getByRole("button", { name: "1. günü hazırla ve çalış" }).click();
   await expect(page.getByRole("button", { name: "Kartı çevir ve anlamı göster" })).toBeVisible();
   expect(lookups.sort()).toEqual(["evidence", "reliable"]);
@@ -1690,6 +1691,7 @@ test("day preparation cancels late results and reports a quota error on retry", 
     await login(page);
     await page.goto("/#library");
     await page.getByRole("tab", { name: "Günlük Plan" }).click();
+    await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
     const study = page.getByRole("button", { name: "1. günü hazırla ve çalış" });
     await study.click();
     await expect.poll(() => requests).toBe(1);
@@ -1707,7 +1709,7 @@ test("day preparation cancels late results and reports a quota error on retry", 
     }).toPass();
     await expect(page.getByRole("alert").filter({ hasText: "Test kota sınırı" })).toBeVisible();
     await expect(page).toHaveURL(/#library$/);
-    await expect(page.getByRole("button", { name: "1. günün kelimeleriyle çalış" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
   } finally {
     release();
   }
@@ -1728,6 +1730,7 @@ test("day preparation timeout leaves the day visible and stops the progress indi
   await login(page);
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
+  await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
   await page.getByRole("button", { name: "1. günü hazırla ve çalış" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: /Hazırlık zaman aşımına uğradı/ }),
@@ -1765,6 +1768,7 @@ test("clearing an account day during an unfinished task preserves the game and t
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect.poll(() => cloud.accounts[alice].session?.revision).toBe(1);
   const previousTask = cloud.accounts[alice].session;
   await page.goto("/#library");

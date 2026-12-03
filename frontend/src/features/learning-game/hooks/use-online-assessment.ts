@@ -107,12 +107,13 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
       const p = pending.current;
       return p ? send(p.path, p.body) : refresh();
     },
-    start(words: WordEntry[], batchSize: 5 | 10, day?: number) {
+    start(words: WordEntry[], batchSize: 5 | 10, day?: number, dayStudy?: true) {
       const payload: OnlineStart = {
         command: crypto.randomUUID(),
         words: words.map((w) => w.id),
         batchSize,
         day,
+        dayStudy,
       };
       return send(root, JSON.stringify(payload));
     },

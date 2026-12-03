@@ -23,6 +23,7 @@ export function DailyGroupCard({
   healthIssue,
   onComplete,
   canCompleteContent,
+  canGenerate,
   preparationProgress,
   preparationNotice,
 }: {
@@ -37,12 +38,15 @@ export function DailyGroupCard({
   healthIssue?: string;
   onComplete?: (group: DailyGroup) => void;
   canCompleteContent: boolean;
+  canGenerate: boolean;
   preparationProgress?: { ready: number; total: number };
   preparationNotice?: string;
 }) {
   const { t, i18n } = useTranslation();
   const statusId = useId();
-  const missing = group.words.map(missingStudyContent).filter((fields) => fields.length);
+  const completableCount = group.words.filter(
+    (word) => !word.lexicon && missingStudyContent(word).length > 0,
+  ).length;
   const empty = group.total === 0;
   const done = !empty && group.learned === group.total;
   const day = i18n.language.startsWith("tr")
@@ -187,18 +191,10 @@ export function DailyGroupCard({
                         {preparationNotice}
                       </p>
                     )}
-                    {missing.length > 0 && (
-                      <p className="mt-2 text-muted-foreground">
-                        {t("library.daily.manage.missingContent", {
-                          meanings: missing.filter((fields) => fields.includes("meaning")).length,
-                          examples: missing.filter((fields) => fields.includes("examples")).length,
-                        })}
-                      </p>
-                    )}
                   </PopoverContent>
                 </Popover>
               )}
-              {canCompleteContent && missing.length > 0 && (
+              {canCompleteContent && completableCount > 0 && (
                 <Button
                   size="sm"
                   variant="ghost"
@@ -207,13 +203,20 @@ export function DailyGroupCard({
                   onClick={() => onComplete?.(group)}
                 >
                   <span className="truncate">
-                    {t("library.daily.manage.completeMissing", { count: missing.length })}
+                    {t(
+                      canGenerate
+                        ? "library.daily.manage.completeMissing"
+                        : "library.daily.manage.completeFromShared",
+                      { count: completableCount },
+                    )}
                   </span>
                 </Button>
               )}
             </div>
             <div className="grid min-w-0 grid-cols-2 gap-2">
               <DayStudyButton
+                id={`daily-day-${group.day}-study`}
+                opensPicker
                 state={studyState}
                 day={group.day}
                 describe={statusId}

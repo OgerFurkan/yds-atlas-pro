@@ -36,10 +36,11 @@ test("normal library loads and removes two fixture groups without touching guest
   await expect(page.getByText("Hazır: 0 / 4")).toBeVisible();
   await expect(page.getByRole("button", { name: /2\. günü aç, 20 kelime/ })).toBeVisible();
   await expect(page.getByRole("button", { name: /3\. günü aç, 4 kelime/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: "3. günün kelimeleriyle çalış" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "3. günün kelimeleriyle çalış" })).toBeEnabled();
   await load.click();
   await expect(page.getByText("Hazır: 20 / 20")).toHaveCount(1);
   await page.getByRole("button", { name: "2. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: "Kartı çevir ve anlamı göster" })).toBeVisible();
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
@@ -96,6 +97,7 @@ test("the 5 learned / 15 remaining variant reviews all 20 and studies only 15", 
     before,
   );
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: "Kartı çevir ve anlamı göster" })).toBeVisible();
   await expect
     .poll(() =>

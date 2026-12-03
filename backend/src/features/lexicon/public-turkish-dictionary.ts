@@ -20,11 +20,11 @@ export type PublicTurkishResult = {
   };
 };
 export function dictionaryWord(raw: string) {
-  const word = raw.normalize("NFKC").toLocaleLowerCase("en").trim();
-  if (word.length === 0 || word.length > 45 || !/^[a-z]+(?:[-'][a-z]+)?$/.test(word))
+  const word = raw.normalize("NFKC").toLocaleLowerCase("en").trim().replace(/\s+/g, " ");
+  if (word.length > 45 || !/^[a-z]+(?:[-'][a-z]+)*(?: [a-z]+(?:[-'][a-z]+)*){0,2}$/.test(word))
     throw new HttpError(
       400,
-      "Geçerli tek bir İngilizce kelime gerekli.",
+      "Geçerli bir İngilizce kelime veya kısa ifade gerekli.",
       "DICTIONARY_INVALID_WORD",
     );
   return word;

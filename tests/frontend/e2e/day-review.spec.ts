@@ -37,7 +37,7 @@ test("a fully learned day offers review without opening a scored study", async (
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   const card = page.getByRole("button", { name: "1. günün kelimeleriyle çalış" });
-  await expect(card).toBeDisabled();
+  await expect(card).toBeEnabled();
   await expect(card).toHaveAccessibleDescription(/gündeki tüm kelimeler öğrenildi/);
   await expect(page).toHaveURL(/#library/);
   await page.getByRole("button", { name: "1. günün kelimelerini puansız tekrar et" }).click();
@@ -114,6 +114,7 @@ test("scored study skips learned words and replacing an unfinished day session r
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: "Kartı çevir ve anlamı göster" })).toBeVisible();
   await expect
     .poll(() => page.evaluate((key) => localStorage.getItem(key), gameKey))
@@ -127,6 +128,7 @@ test("scored study skips learned words and replacing an unfinished day session r
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Kaldığım yerden devam et" }).click();
   await expect(page.getByRole("button", { name: "Kaldığım yerden devam et" })).toBeVisible();
   expect(await page.evaluate((key) => localStorage.getItem(key), gameKey)).toBe(before);
   const cancelTask = page.getByRole("button", { name: "Görevi iptal et" });

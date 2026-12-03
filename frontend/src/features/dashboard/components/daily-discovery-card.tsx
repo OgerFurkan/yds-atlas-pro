@@ -66,12 +66,16 @@ function DiscoveryArt({ tone }: { tone: "exam" | "academic" }) {
   );
 }
 
-export function discoveryInspectorAction(entry: LexiconPreview, library: DiscoveryLibrary) {
+export function discoveryInspectorAction(
+  entry: Pick<LexiconPreview, "word" | "meanings" | "partOfSpeech" | "attribution">,
+  library: DiscoveryLibrary,
+) {
   const input = wordInputSchema.safeParse({
     word: entry.word,
     meanings: entry.meanings,
     partOfSpeech: entry.partOfSpeech,
     sourceUrl: entry.attribution?.source ?? "",
+    attribution: entry.attribution ?? undefined,
   });
   return input.success && library.owner ? (
     <AddToLibrary input={input.data} library={library} />

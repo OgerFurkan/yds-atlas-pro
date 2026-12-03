@@ -19,6 +19,7 @@ export function useDayStudy({
   listStudyWords,
   studyBlocked,
   accountId,
+  studyDay,
 }: {
   plan: DailyPlan;
   onStudyGroup: (group: DailyGroup) => void;
@@ -31,12 +32,19 @@ export function useDayStudy({
   listStudyWords: () => WordEntry[];
   studyBlocked: boolean;
   accountId: string | null;
+  studyDay: number | null;
 }) {
   const { t } = useTranslation();
+  const selectedDay = studyDay === null ? undefined : plan.groups[studyDay - 1];
   const health = useAiHealth(
-    Boolean(accountId) && plan.groups.some((group) => group.total > group.learned + group.playable),
+    Boolean(accountId) &&
+      (plan.groups.some((group) => group.total > group.learned + group.playable) ||
+        Boolean(
+          selectedDay?.words.some((word) => !word.lexicon && missingStudyContent(word).length),
+        )),
   );
   const availability = wordAiAvailability(health);
+  const canGenerate = availability === "available";
   const operation = useRef<AbortController | null>(null);
   const currentPlan = useRef(plan);
   useEffect(() => {
@@ -47,6 +55,8 @@ export function useDayStudy({
     day: number;
     phase: "connecting" | "checking" | "generating" | "saving" | "partial" | "cancelled" | "done";
     contentOnly?: boolean;
+    allowGeneration?: boolean;
+    selectedIds?: string[];
     ready: number;
     total: number;
     issue?: string;
@@ -65,7 +75,13 @@ export function useDayStudy({
     return dayStudyState(group, availability, Boolean(accountId), studyBlocked);
   }
 
-  async function requestStudy(group: DailyGroup, retry = false, contentOnly = false) {
+  async function requestStudy(
+    group: DailyGroup,
+    retry = false,
+    contentOnly = false,
+    allowGeneration = true,
+    selectedIds?: string[],
+  ) {
     if (operation.current) return;
     if (!contentOnly && !retry && group.playable) {
       onStudyGroup(group);
@@ -73,17 +89,20 @@ export function useDayStudy({
     }
     if (!accountId || studyBlocked || (!contentOnly && !retry && stateFor(group) !== "prepare"))
       return;
-    const incomplete = group.words.filter(
-      (word) =>
-        (contentOnly || getWordGroup(word.score) !== "learned") &&
-        missingStudyContent(word).length > 0,
+    const eligible = group.words.filter((word) =>
+      contentOnly
+        ? !word.lexicon && (!selectedIds || selectedIds.includes(word.id))
+        : getWordGroup(word.score) !== "learned",
     );
+    const incomplete = eligible.filter((word) => missingStudyContent(word).length > 0);
     if (!incomplete.length) return;
     const controller = new AbortController();
     operation.current = controller;
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]);
-    const ready = contentOnly ? group.total - incomplete.length : group.playable;
+    const ready = eligible.length - incomplete.length;
     const total = ready + incomplete.length;
+    const generate = !contentOnly || (allowGeneration && canGenerate);
+    const mode = { contentOnly, allowGeneration: generate, selectedIds };
     function current() {
       signal.throwIfAborted();
       if (getStorageScope() !== accountId) throw new DOMException("Account changed", "AbortError");
@@ -95,7 +114,7 @@ export function useDayStudy({
         phase: contentOnly ? "checking" : "connecting",
         ready,
         total,
-        contentOnly,
+        ...mode,
       });
       if (!contentOnly) {
         const checked = await checkAiHealth();
@@ -114,20 +133,25 @@ export function useDayStudy({
           return onSaveStudyWord(input, id, revision, signal);
         },
         (phase, prepared) =>
-          setPreparation({ day: group.day, phase, ready: ready + prepared, total, contentOnly }),
+          setPreparation({ day: group.day, phase, ready: ready + prepared, total, ...mode }),
+        generate,
+        t("library.daily.manage.sharedSourceMissing"),
       );
       const latest = current();
       const entries = new Map(listStudyWords().map((word) => [word.id, word]));
       if (contentOnly) {
-        const remaining = latest.words.filter(
+        const personal = latest.words.filter(
+          (word) => !word.lexicon && (!selectedIds || selectedIds.includes(word.id)),
+        );
+        const remaining = personal.filter(
           (word) => missingStudyContent(entries.get(word.id) ?? word).length,
         );
         setPreparation({
           day: group.day,
           phase: remaining.length ? "partial" : "done",
-          ready: latest.total - remaining.length,
-          total: latest.total,
-          contentOnly,
+          ready: personal.length - remaining.length,
+          total: personal.length,
+          ...mode,
           issue: remaining.length
             ? result.issue || remaining.map((word) => word.word).join(", ")
             : undefined,
@@ -153,14 +177,17 @@ export function useDayStudy({
     } catch (error) {
       if (!controller.signal.aborted && getStorageScope() === accountId) {
         const latest = currentPlan.current.groups[group.day - 1];
+        const personal = latest.words.filter(
+          (word) => !word.lexicon && (!selectedIds || selectedIds.includes(word.id)),
+        );
         setPreparation({
           day: group.day,
           phase: "partial",
-          contentOnly,
+          ...mode,
           ready: contentOnly
-            ? latest.words.filter((word) => !missingStudyContent(word).length).length
+            ? personal.filter((word) => !missingStudyContent(word).length).length
             : latest.playable,
-          total: contentOnly ? latest.total : latest.total - latest.learned,
+          total: contentOnly ? personal.length : latest.total - latest.learned,
           issue: signal.aborted
             ? t("library.daily.manage.prepareTimeout")
             : error instanceof Error
@@ -177,6 +204,7 @@ export function useDayStudy({
     preparation,
     preparing,
     stateFor,
+    canGenerate,
     healthIssue: health.errorMessage || health.wordIssue?.message,
     cancelStudy,
     requestStudy,

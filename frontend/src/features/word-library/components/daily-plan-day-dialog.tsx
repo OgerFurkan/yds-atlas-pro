@@ -1,6 +1,6 @@
 import type { WordEntry } from "@yds-atlas/shared";
 import { Plus, RotateCcw, X } from "lucide-react";
-import { type Dispatch, type ReactNode, type RefObject, type SetStateAction } from "react";
+import type { Dispatch, ReactNode, RefObject, SetStateAction } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import {
@@ -39,6 +39,7 @@ export function DailyPlanDayDialog({
   study,
   onClose,
   onReview,
+  onOpenStudy,
   recheck,
   onCreateForDay,
   onBulkAddForDay,
@@ -63,6 +64,7 @@ export function DailyPlanDayDialog({
   study: ReturnType<typeof useDayStudy>;
   onClose: () => void;
   onReview: (day: number) => void;
+  onOpenStudy: (day: number) => void;
   recheck: () => void;
   onCreateForDay: (day: number) => void;
   onBulkAddForDay: (day: number) => void;
@@ -74,7 +76,7 @@ export function DailyPlanDayDialog({
 }) {
   const { t, i18n } = useTranslation();
   const selectedGroup = selectedDay === null ? undefined : plan.groups[selectedDay - 1];
-  const { preparation, preparing, stateFor, healthIssue, cancelStudy, requestStudy } = study;
+  const { preparation, preparing, stateFor, healthIssue, cancelStudy } = study;
   const detailState = selectedGroup ? stateFor(selectedGroup) : "empty";
   const filteredWords =
     selectedGroup?.words.filter((word) =>
@@ -97,6 +99,7 @@ export function DailyPlanDayDialog({
         className="flex h-[min(88dvh,860px)] max-h-[88dvh] flex-col overflow-hidden rounded-2xl border border-border bg-background p-0 shadow-[0_28px_90px_rgba(0,0,0,0.32)] sm:w-[min(940px,calc(100vw-32px))] max-w-none [&>button:last-child]:hidden"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
+          if (document.querySelector("[data-study-picker]")) return;
           document.getElementById(`daily-day-${triggerDay.current}-open`)?.focus();
         }}
       >
@@ -134,11 +137,12 @@ export function DailyPlanDayDialog({
                 </div>
                 <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
                   <DayStudyButton
+                    opensPicker
                     state={detailState}
                     describe={detailStatusId}
                     disabled={preparing}
                     className="min-h-10 flex-1 whitespace-normal px-4 sm:min-w-[112px] sm:flex-none"
-                    onClick={() => void requestStudy(selectedGroup)}
+                    onClick={() => onOpenStudy(selectedDay)}
                   />
 
                   <Button

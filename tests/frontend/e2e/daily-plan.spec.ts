@@ -74,6 +74,7 @@ test("daily plan groups words by day and starts the selected group directly", as
   });
 
   await firstGroup.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.getByRole("button", { name: "Kartı çevir ve anlamı göster" })).toBeVisible();
   // The initial session is persisted after the new game view mounts.
   await expect
@@ -288,7 +289,7 @@ for (const interrupted of [false, true])
 
 for (const score of [90, 20]) {
   test(
-    "filled day without ready words disables both Study actions and preserves progress (" +
+    "filled day without ready words explains blocked scored start and preserves progress (" +
       score +
       ")",
     async ({ page }) => {
@@ -320,19 +321,23 @@ for (const score of [90, 20]) {
         game: localStorage.getItem("yds-atlas-learning-session-v2"),
       }));
       const studyCard = page.getByRole("button", { name: "1. günün kelimeleriyle çalış" });
-      await expect(studyCard).toBeDisabled();
+      await expect(studyCard).toBeEnabled();
       await expect(studyCard).toHaveAccessibleDescription(
-        score >= 80 ? /gündeki tüm kelimeler öğrenildi/ : /beş uygun örnek cümleyi/,
+        score >= 80
+          ? /gündeki tüm kelimeler öğrenildi/
+          : /doğrulanmış 2 kolay, 1 orta, 2 YDS örneği/,
       );
       await expect(page).toHaveURL(/#library/);
       await page.getByRole("button", { name: "1. günü aç, 1 kelimeyi yönet" }).click();
       const dialog = page.getByRole("dialog", { name: "1. Gün · Kelimeler" });
       const dialogStudy = dialog.getByRole("button", { name: "Çalış", exact: true });
-      await expect(dialogStudy).toBeDisabled();
+      await expect(dialogStudy).toBeEnabled();
       if (score < 80)
         await expect(
           dialog.getByRole("button", { name: "Kelime bilgilerini tamamla" }),
         ).toBeVisible();
+      await dialogStudy.click();
+      await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
       const after = await page.evaluate(() => ({
         words: localStorage.getItem("yds-atlas-words-v1"),
         game: localStorage.getItem("yds-atlas-learning-session-v2"),

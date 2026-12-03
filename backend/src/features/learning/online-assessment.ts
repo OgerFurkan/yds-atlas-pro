@@ -1,11 +1,17 @@
 import {
+  accountPlanSchema,
   type GameSession,
   gameSessionSchema,
   type OnlineView,
   onlineCommandSchema,
   onlineStartSchema,
 } from "@yds-atlas/shared";
-import { createAssessmentSnapshot, isGameReady, shuffle } from "@yds-atlas/shared/game-engine";
+import {
+  createAssessmentSnapshot,
+  hasStudyExamples,
+  isGameReady,
+  shuffle,
+} from "@yds-atlas/shared/game-engine";
 import type { SQL } from "bun";
 import { z } from "zod";
 import { databaseError, HttpError } from "../../shared/errors";
@@ -77,7 +83,23 @@ export async function onlineAssessment(
       throw new HttpError(404, "Kelime listesi değişti.", "WORD_NOT_FOUND");
     const words = data.map(mapWord);
     const versions = Object.fromEntries(data.map((row) => [row.id, row.updated_at]));
-    if (!words.every(isGameReady)) throw invalidAssessment();
+    if (start.dayStudy) {
+      if (!start.day) throw invalidAssessment();
+      const plan = await ctx.db.rpc("atlas_read_plan");
+      databaseError(plan.error);
+      const state = accountPlanSchema.parse(plan.data);
+      const assigned = new Set(state.plan?.groups.find((group) => group.day === start.day)?.words);
+      if (
+        state.owner !== owner ||
+        !words.every(
+          (word) =>
+            assigned.has(word.id) &&
+            word.meanings.some((meaning) => meaning.trim()) &&
+            hasStudyExamples(word),
+        )
+      )
+        throw invalidAssessment();
+    } else if (!words.every(isGameReady)) throw invalidAssessment();
     const state = {
       ...createAssessmentSnapshot(shuffle(words), start.batchSize, crypto.randomUUID()),
       day: start.day,

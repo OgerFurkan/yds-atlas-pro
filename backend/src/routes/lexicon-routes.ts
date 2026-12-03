@@ -47,9 +47,11 @@ export async function lexiconRoutes({
     )
       throw new HttpError(400, "Sözlük sorgusu geçersiz.", "DICTIONARY_INVALID_QUERY");
     const word = dictionaryWord(parameters.get("word") ?? "");
-    await assertGameSafeDictionaryWord(ctx, word);
+    const assertSafe = () =>
+      word.includes(" ") ? assertNoActiveAssessment(ctx) : assertGameSafeDictionaryWord(ctx, word);
+    await assertSafe();
     result = await lookupPublicTurkish(word, ctx.userId);
-    await assertGameSafeDictionaryWord(ctx, word);
+    await assertSafe();
   } else if (path === "/api/lexicon/examples/draft" && request.method === "POST") {
     if (!config.ATLAS_FEEDBACK_LEXICON_ENABLED)
       throw new HttpError(404, "Cümle üretimi etkin değil.", "SENTENCE_DISABLED");

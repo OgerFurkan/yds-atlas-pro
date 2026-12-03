@@ -80,13 +80,14 @@ test("mobile Atlas dismisses on outside taps without losing the conversation dra
 
 test("mobile Atlas follows a touch to both edges and clamps to the visual viewport", async ({
   page,
-}, info) => {
-  test.skip(info.project.name !== "mobile");
+}) => {
+  await page.setViewportSize({ width: 390, height: 664 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
   await page.goto("/");
   const launcher = page.getByRole("button", { name: "Atlas'a sor", exact: true });
   await expect(launcher).toBeVisible();
   const dock = page.locator(".atlas-chat-dock");
-  const cdp = await page.context().newCDPSession(page);
   const drag = async (x: number, y: number) => {
     const start = (await launcher.boundingBox())!;
     await cdp.send("Input.dispatchTouchEvent", {

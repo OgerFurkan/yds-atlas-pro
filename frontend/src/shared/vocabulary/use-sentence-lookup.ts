@@ -1,7 +1,17 @@
 import { type LexiconPreview, lexiconPreview } from "@yds-atlas/shared";
 import { useEffect, useRef, useState } from "react";
-import { apiRequest } from "@/shared/api/api-client";
+import { ApiError, apiRequest } from "@/shared/api/api-client";
+import { lookupOpenTurkishDictionary, type OpenTurkishDictionary } from "./open-turkish-dictionary";
 import { normalizeTooltipWord, type splitSentenceWords } from "./sentence-tooltip";
+
+type LookupState = "idle" | "loading" | "ready" | "error" | "unavailable" | "denied";
+function failure(error: unknown): LookupState {
+  if (error instanceof ApiError) {
+    if ([401, 403, 409].includes(error.status)) return "denied";
+    if (error.status === 404) return "unavailable";
+  }
+  return "error";
+}
 
 export function useSentenceLookup(
   parts: ReturnType<typeof splitSentenceWords>,
@@ -10,7 +20,7 @@ export function useSentenceLookup(
   open: boolean,
 ) {
   const [rows, setRows] = useState<LexiconPreview[]>([]);
-  const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [status, setStatus] = useState<LookupState>("idle");
   const [attempt, setAttempt] = useState(0);
   const fetchedAt = useRef(0);
   const [requested, request] = useState(false);
@@ -45,8 +55,8 @@ export function useSentenceLookup(
         setStatus("ready");
       }
     }
-    void load().catch(() => {
-      if (!abort.signal.aborted) setStatus("error");
+    void load().catch((error: unknown) => {
+      if (!abort.signal.aborted) setStatus(failure(error));
     });
     const refresh = () => setAttempt((v) => v + 1);
     window.addEventListener("focus", refresh);
@@ -67,4 +77,46 @@ export function useSentenceLookup(
     return () => window.clearTimeout(timer);
   }, [open, enabled, owner, status]);
   return { rows, status, setAttempt, request, fetchedAt };
+}
+
+export function useOpenSentenceLookup(
+  terms: readonly string[],
+  owner: string | null,
+  attempt: number,
+) {
+  const signature = terms.join("|");
+  const key = JSON.stringify([owner, signature, attempt]);
+  const [record, setRecord] = useState<{
+    signature: string;
+    status: LookupState;
+    result?: OpenTurkishDictionary;
+  }>();
+  useEffect(() => {
+    if (!owner || !signature) return;
+    const abort = new AbortController();
+    async function lookup() {
+      let latest: OpenTurkishDictionary | undefined;
+      // Two adjacent pairs may be valid syntax. Only the provider's exact match is used.
+      for (const word of signature.split("|")) {
+        const response = await lookupOpenTurkishDictionary(
+          word,
+          owner!,
+          AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]),
+        );
+        if (response.word !== word) throw new Error("Unexpected dictionary entry.");
+        latest = response;
+        if (response.status !== "missing") break;
+      }
+      if (!abort.signal.aborted) setRecord({ signature: key, status: "ready", result: latest });
+    }
+    void lookup().catch((error: unknown) => {
+      if (!abort.signal.aborted) setRecord({ signature: key, status: failure(error) });
+    });
+    return () => abort.abort();
+  }, [signature, owner, key]);
+  return owner && signature
+    ? record?.signature === key
+      ? record
+      : { status: "loading" as const, result: undefined }
+    : undefined;
 }

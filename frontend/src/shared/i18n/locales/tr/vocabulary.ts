@@ -6,6 +6,13 @@ export const trVocabulary = {
     title: "Kelime bilgisi",
     close: "Kapat",
     guest: "Ortak sözlükteki anlamları görmek için giriş yap.",
+    paused: "Açık çalışma sırasında ortak sözlük kapalı. Görevi bitir veya iptal et.",
+    denied: "Bu oturumla sözlüğe erişilemedi. Açık görevi veya oturumunu kontrol et.",
+    unavailable: "Ortak sözlük bu ortamda etkin değil.",
+    retry: "Sözlük geçici olarak okunamadı. Yeniden dene.",
+    searching: "Aranıyor…",
+    missing: "Sözlükte karşılık bulunamadı.",
+    editorial: "Atlas editoryal başlangıç seti",
   },
   wordStatus: { hard: "Zorlanılan", review: "Tekrar gerekli", learned: "Öğrenildi" },
   taskIntro: {

@@ -11,6 +11,7 @@ export const onlineStartSchema = z.strictObject({
     .refine((ids) => new Set(ids).size === ids.length),
   batchSize: z.union([z.literal(5), z.literal(10)]),
   day: z.number().int().min(1).max(60).optional(),
+  dayStudy: z.literal(true).optional(),
 });
 export const onlineActionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("choose"), token: z.string().regex(/^[a-f0-9]{32}$/) }),

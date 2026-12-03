@@ -19,7 +19,7 @@ export function DayStudyFeedback({
   selectedDay: number | null;
   editFirstIncomplete: (group: DailyGroup) => void;
   openDay: (day: number) => void;
-  onStudyGroup: (group: DailyGroup) => void;
+  onStudyGroup?: (group: DailyGroup) => void;
 }) {
   const { t } = useTranslation();
   const { preparation, preparing, cancelStudy, requestStudy } = study;
@@ -61,16 +61,24 @@ export function DayStudyFeedback({
               size="sm"
               disabled={studyBlocked}
               onClick={() =>
-                void requestStudy(plan.groups[preparation.day - 1], true, preparation.contentOnly)
+                void requestStudy(
+                  plan.groups[preparation.day - 1],
+                  true,
+                  preparation.contentOnly,
+                  preparation.allowGeneration,
+                  preparation.selectedIds,
+                )
               }
             >
               {t("library.daily.manage.retryPreparation")}
             </Button>
-            {plan.groups[preparation.day - 1]?.playable > 0 && (
-              <Button size="sm" onClick={() => onStudyGroup(plan.groups[preparation.day - 1])}>
-                {t("library.daily.manage.playReady")}
-              </Button>
-            )}
+            {onStudyGroup &&
+              !preparation.contentOnly &&
+              plan.groups[preparation.day - 1]?.playable > 0 && (
+                <Button size="sm" onClick={() => onStudyGroup(plan.groups[preparation.day - 1])}>
+                  {t("library.daily.manage.playReady")}
+                </Button>
+              )}
             <Button
               variant="link"
               size="sm"

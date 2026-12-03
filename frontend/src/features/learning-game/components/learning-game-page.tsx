@@ -1,6 +1,6 @@
-import { useMemo } from "react";
+import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { isDayStudyReady } from "@/features/word-library/model/daily-groups";
+import { isDayStudyReady, missingStudyContent } from "@/features/word-library/model/daily-groups";
 import { Button } from "@/shared/ui/button";
 import { useLearningSession } from "../hooks/use-learning-session";
 import { useLearningTutorial } from "../hooks/use-learning-tutorial";
@@ -62,7 +62,11 @@ export function LearningGamePage({
   const presetWords = useMemo(() => {
     if (!preset) return [];
     const ids = new Set(preset.wordIds);
-    return words.filter((word) => ids.has(word.id) && isDayStudyReady(word));
+    return words.filter(
+      (word) =>
+        ids.has(word.id) &&
+        (preset.dayStudy ? !missingStudyContent(word).length : isDayStudyReady(word)),
+    );
   }, [preset, words]);
 
   const {
@@ -96,6 +100,37 @@ export function LearningGamePage({
     onApplyScores,
   });
   const activeOnline = online.view?.status === "active";
+  const appliedDayPreset = useRef<typeof preset | null>(null);
+  const launchSelectedDay = useEffectEvent((day: number, ready: typeof presetWords) => {
+    void online.start(ready, 5, day, true);
+  });
+  useEffect(() => {
+    if (
+      !preset?.dayStudy ||
+      appliedDayPreset.current === preset ||
+      !wantsOnline ||
+      !online.checked ||
+      online.busy ||
+      online.error ||
+      online.view ||
+      session ||
+      (saved && !saved.saved) ||
+      !presetWords.length
+    )
+      return;
+    appliedDayPreset.current = preset;
+    launchSelectedDay(preset.day, presetWords);
+  }, [
+    preset,
+    wantsOnline,
+    online.checked,
+    online.busy,
+    online.error,
+    online.view,
+    saved,
+    session,
+    presetWords,
+  ]);
   const entryTarget =
     discardOnEntry && !activeOnline && saved && !saved.saved && saved.phase !== "complete"
       ? saved
@@ -144,7 +179,7 @@ export function LearningGamePage({
         requestDiscard={requestDiscard}
         onStart={() =>
           wantsOnline
-            ? void online.start(presetWords, 5, preset.day)
+            ? void online.start(presetWords, 5, preset.day, preset.dayStudy ? true : undefined)
             : void commit({
                 ...createTask(presetWords, 5, !!onPersistSession && !online.practice),
                 day: preset.day,

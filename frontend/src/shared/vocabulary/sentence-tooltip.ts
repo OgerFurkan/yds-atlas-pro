@@ -87,6 +87,20 @@ export function normalizeTooltipWord(value: string): string {
   return value.normalize("NFKC").toLocaleLowerCase("en").replace(/[’‘]/g, "'").trim();
 }
 
+export function nearbyPhrases(parts: SentencePiece[], offset: number) {
+  const index = parts.findIndex((part) => part.offset === offset);
+  if (index < 0) return [];
+  return [index - 2, index].flatMap((start) => {
+    const [left, space, right] = parts.slice(Math.max(0, start), Math.max(0, start) + 3);
+    return start >= 0 &&
+      left?.kind === "word" &&
+      /^\s+$/.test(space?.text ?? "") &&
+      right?.kind === "word"
+      ? [normalizeTooltipWord(left.text + " " + right.text)]
+      : [];
+  });
+}
+
 export function buildVocabularyIndex(words: readonly TooltipVocabulary[]): VocabularyIndex {
   const index: VocabularyIndex = new Map();
   for (const word of words) {

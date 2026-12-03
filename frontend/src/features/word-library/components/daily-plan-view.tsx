@@ -19,6 +19,7 @@ import { DailyPlanDayDialog } from "./daily-plan-day-dialog";
 import { DailyPlanHero } from "./daily-plan-hero";
 import { type DayRemoval, DayRemovalDialog } from "./day-removal-dialog";
 import { DayReviewPanel } from "./day-review-panel";
+import { DayStudyDialog } from "./day-study-dialog";
 import { DayStudyFeedback } from "./day-study-feedback";
 
 export function DailyPlanView({
@@ -28,6 +29,8 @@ export function DailyPlanView({
   error,
   onGroupSizeChange,
   onStudyGroup,
+  canRestudy,
+  onResumeStudy,
   onSaveStudyWord,
   listStudyWords,
   studyBlocked,
@@ -51,7 +54,9 @@ export function DailyPlanView({
   words: WordEntry[];
   error?: string;
   onGroupSizeChange: (size: number) => void;
-  onStudyGroup: (group: DailyGroup) => void;
+  onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => void;
+  canRestudy: boolean;
+  onResumeStudy?: (group: DailyGroup, dayStudy?: boolean) => void;
   onSaveStudyWord: (
     input: WordInput,
     id: string,
@@ -77,6 +82,7 @@ export function DailyPlanView({
 }) {
   const { t } = useTranslation();
   const [selectedDay, setSelectedDay] = useState<number | null>(null);
+  const [studyDay, setStudyDay] = useState<number | null>(null);
   const detailStatusId = useId();
   const [clearDay, setClearDay] = useState<{ day: number; removal: DayRemoval } | null>(null);
   const detailTriggerDay = useRef<number | null>(null);
@@ -85,7 +91,6 @@ export function DailyPlanView({
   const [showAll, setShowAll] = useState(false);
   const [search, setSearch] = useState("");
   const [bulkPickerOpen, setBulkPickerOpen] = useState(false);
-  const [aiNotice, setAiNotice] = useState<{ day: number; message: string } | null>(null);
   const nextEmpty = plan.groups.find((group) => group.total === 0);
   const compactGroups = plan.groups.filter(
     (group) => group.total > 0 || (nextEmpty && group.day === nextEmpty.day),
@@ -98,8 +103,17 @@ export function DailyPlanView({
     listStudyWords,
     studyBlocked,
     accountId,
+    studyDay,
   });
-  const { preparation, preparing, stateFor, healthIssue, requestStudy, resetPreparation } = study;
+  const {
+    preparation,
+    preparing,
+    stateFor,
+    canGenerate,
+    healthIssue,
+    requestStudy,
+    resetPreparation,
+  } = study;
   const recheck = () => void checkAiHealth();
   function editFirstIncomplete(group: DailyGroup) {
     const word = group.words.find(
@@ -110,10 +124,25 @@ export function DailyPlanView({
   function openDay(day: number) {
     if (preparing) return;
     if (preparation?.day !== day) resetPreparation();
+    setStudyDay(null);
     detailTriggerDay.current = day;
     setSelectedDay(day);
     setSearch("");
     setBulkPickerOpen(false);
+  }
+
+  function openStudy(day: number) {
+    if (preparing) return;
+    if (preparation?.day !== day) resetPreparation();
+    setSelectedDay(null);
+    setStudyDay(day);
+  }
+
+  const studyGroup = studyDay === null ? undefined : plan.groups[studyDay - 1];
+  function launchStudy(words: WordEntry[], action: typeof onStudyGroup) {
+    if (!studyGroup) return;
+    setStudyDay(null);
+    action({ ...studyGroup, playable: words.length, playableWords: words }, canRestudy);
   }
 
   const studyFeedback = preparation && (
@@ -124,7 +153,7 @@ export function DailyPlanView({
       selectedDay={selectedDay}
       editFirstIncomplete={editFirstIncomplete}
       openDay={openDay}
-      onStudyGroup={onStudyGroup}
+      onStudyGroup={studyDay === null ? onStudyGroup : undefined}
     />
   );
   // Account switch never reuses a previous account's review words.
@@ -186,7 +215,7 @@ export function DailyPlanView({
             {showAll ? t("library.daily.manage.hideEmpty") : t("library.daily.manage.showAll")}
           </Button>
         </div>
-        {selectedDay === null && studyFeedback}
+        {selectedDay === null && studyDay === null && studyFeedback}
         <div
           id="daily-plan-study-area"
           className="grid min-w-0 auto-rows-[17rem] grid-cols-1 gap-3 min-[700px]:grid-cols-2 xl:grid-cols-3"
@@ -197,48 +226,14 @@ export function DailyPlanView({
               group={group}
               targetSize={groupSize}
               onOpen={openDay}
-              onStudy={requestStudy}
+              onStudy={(day) => openStudy(day.day)}
               busy={preparing}
               studyState={stateFor(group)}
               healthIssue={healthIssue}
               canCompleteContent={Boolean(accountId) && !studyBlocked}
-              onComplete={(group) => {
-                if (studyBlocked || !accountId) {
-                  setAiNotice({
-                    day: group.day,
-                    message: accountId
-                      ? "Eksik içerikleri tamamlamak için önce açık görevi bitir veya iptal et."
-                      : "Eksik içerikleri yapay zekâyla tamamlamak için hesabına giriş yap.",
-                  });
-                  return;
-                }
-                setAiNotice({
-                  day: group.day,
-                  message: "AI hazırlığı başlatılıyor. Kelimelerin bilgileri kontrol ediliyor…",
-                });
-                try {
-                  void Promise.resolve(requestStudy(group, true, true))
-                    .then(() => setAiNotice(null))
-                    .catch(() =>
-                      setAiNotice({
-                        day: group.day,
-                        message: "AI hazırlığı başlatılamadı. Bağlantıyı kontrol edip tekrar dene.",
-                      }),
-                    );
-                } catch {
-                  setAiNotice({
-                    day: group.day,
-                    message: "AI hazırlığı başlatılamadı. Bağlantıyı kontrol edip tekrar dene.",
-                  });
-                }
-              }}
-              preparationNotice={
-                preparation?.day === group.day && preparation.issue
-                  ? preparation.issue
-                  : aiNotice?.day === group.day
-                    ? aiNotice.message
-                    : undefined
-              }
+              canGenerate={canGenerate}
+              onComplete={(group) => void requestStudy(group, true, true, canGenerate)}
+              preparationNotice={preparation?.day === group.day ? preparation.issue : undefined}
               preparationProgress={
                 preparing && preparation?.day === group.day
                   ? { ready: preparation.ready, total: preparation.total }
@@ -253,6 +248,29 @@ export function DailyPlanView({
           ))}
         </div>
       </section>
+
+      {studyGroup && (
+        <DayStudyDialog
+          key={studyGroup.day}
+          group={studyGroup}
+          study={study}
+          accountId={accountId}
+          canRestudy={canRestudy}
+          busy={preparing}
+          blocked={studyBlocked}
+          onClose={() => {
+            study.cancelStudy();
+            setStudyDay(null);
+          }}
+          onStart={(chosen) => launchStudy(chosen, onStudyGroup)}
+          onResume={onResumeStudy && ((chosen) => launchStudy(chosen, onResumeStudy))}
+          onEdit={(word) => {
+            setStudyDay(null);
+            onEditWord(word);
+          }}
+          activity={preparation?.day === studyGroup.day ? studyFeedback : undefined}
+        />
+      )}
 
       {tourStep !== null && (
         <GuidedTour
@@ -308,6 +326,7 @@ export function DailyPlanView({
         recheck={recheck}
         editFirstIncomplete={editFirstIncomplete}
         onClose={() => setSelectedDay(null)}
+        onOpenStudy={openStudy}
         onReview={(day) => {
           setSelectedDay(null);
           setReview({ day, owner: accountId });

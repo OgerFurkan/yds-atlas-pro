@@ -154,11 +154,14 @@ test("provider source spoofing and license mismatch are rejected", () => {
   );
 });
 test("invalid words and arbitrary paths cannot reach the public provider", () => {
-  for (const word of ["../../auth", "two words", "https://example.org", "<img>"])
+  for (const word of ["../../auth", "four separate English words", "https://example.org", "<img>"])
     assert.throws(
       () => dict.dictionaryWord(word),
       (x) => x.code === "DICTIONARY_INVALID_WORD",
     );
+});
+test("compound expressions use a bounded normalized dictionary query", () => {
+  assert.equal(dict.dictionaryWord("Pen Pal"), "pen pal");
 });
 test("missing licensed cache record produces no short-gloss write payload", () => {
   assert.equal(

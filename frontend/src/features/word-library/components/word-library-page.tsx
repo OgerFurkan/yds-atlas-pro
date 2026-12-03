@@ -39,6 +39,8 @@ export interface WordLibraryPageProps {
   loadError: string;
   automaticLegacyRepair?: boolean;
   studyBlocked?: boolean;
+  canRestudy?: boolean;
+  onResumeStudy?: (group: DailyGroup, dayStudy?: boolean) => void;
   cloudPlanEnabled?: boolean;
   accountId?: string | null;
   onReload: () => void;
@@ -64,7 +66,7 @@ export interface WordLibraryPageProps {
   ) => Promise<{ added: number; duplicates: number }>;
   onRemove: (id: string) => Promise<void>;
   onRemoveMany: (ids: string[], beforeRemove?: () => void) => Promise<void>;
-  onStudyGroup: (group: DailyGroup) => void;
+  onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => void;
   onNotify: Notify;
 }
 
@@ -78,6 +80,8 @@ export function WordLibraryPage({
   loadError,
   automaticLegacyRepair = false,
   studyBlocked = false,
+  canRestudy = false,
+  onResumeStudy,
   accountId = null,
   cloudPlanEnabled = false,
   onReload,
@@ -228,6 +232,8 @@ export function WordLibraryPage({
           error={daily.error}
           onGroupSizeChange={daily.setGroupSize}
           onStudyGroup={onStudyGroup}
+          canRestudy={canRestudy}
+          onResumeStudy={onResumeStudy}
           onSaveStudyWord={onSaveProtected}
           listStudyWords={listStudyWords}
           studyBlocked={studyBlocked}

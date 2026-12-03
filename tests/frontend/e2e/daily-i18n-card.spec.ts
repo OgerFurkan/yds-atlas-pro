@@ -69,6 +69,7 @@ test("White flashcard back keeps readable dark text and light badges in dark the
   await page.goto("/#library");
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
+  await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
   await expect(page.locator(".atlas-card-back")).toHaveCount(1);
   const badge = page.locator('.atlas-card-back [data-slot="badge"]').first();
   await expect(badge).toHaveCSS("background-color", "rgb(255, 255, 255)");

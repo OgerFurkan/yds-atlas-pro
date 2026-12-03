@@ -61,6 +61,8 @@ export async function prepareDayStudy(
   signal: AbortSignal,
   save: (word: WordInput, id: string, expectedUpdatedAt: string) => Promise<WordEntry>,
   progress: (phase: Phase, prepared: number) => void,
+  allowGeneration: boolean,
+  missingSourceMessage: string,
 ) {
   const saved: WordEntry[] = [];
   const pending: WordEntry[] = [];
@@ -114,6 +116,10 @@ export async function prepareDayStudy(
         fail(word, errorReason(error));
       }
     }
+  }
+  if (!allowGeneration) {
+    for (const word of pending) fail(word, missingSourceMessage);
+    return { saved, issue: report() };
   }
   for (let index = 0; index < pending.length; index += 5) {
     signal.throwIfAborted();

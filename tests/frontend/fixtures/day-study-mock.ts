@@ -52,6 +52,8 @@ export async function installDayStudyMock(
     lookup?: string;
     complete?: (call: number) => number | Promise<number>;
     importStatus?: () => number;
+    online?: boolean;
+    groups?: { day: number; words: string[] }[];
   },
 ) {
   const context = page.context();
@@ -66,7 +68,12 @@ export async function installDayStudyMock(
   };
   let nextWord = 200;
   const group = { day: 1, words: words.map((word) => word.id) };
-  const plan = { owner, revision: 1, plan: { size: 20, groups: [group], exclusions: [] } };
+  const plan = {
+    owner,
+    revision: 1,
+    plan: { size: 20, groups: options.groups ?? [group], exclusions: [] },
+  };
+  const planProtocol = options.importStatus || options.groups ? 1 : undefined;
   let session: { snapshot: GameSession; revision: number } | null = null;
   const accessToken = [
     btoa(JSON.stringify({ alg: "HS256", typ: "JWT" })),
@@ -97,15 +104,18 @@ export async function installDayStudyMock(
     if (path === "/api/account")
       return route.fulfill({
         json: {
-          planProtocol: options.importStatus ? 1 : undefined,
+          planProtocol,
+          onlineProtocol: options.online ? 1 : undefined,
           dailyGoal: 20,
           session,
           progress: [],
           completedDays: [],
         },
       });
-    if (path === "/api/account/plan" && request.method() === "GET" && options.importStatus)
+    if (path === "/api/account/plan" && request.method() === "GET" && planProtocol)
       return route.fulfill({ json: plan });
+    if (path === "/api/learning/online" && request.method() === "GET" && options.online)
+      return route.fulfill({ json: { current: null } });
     if (path === "/api/words") return route.fulfill({ json: words });
     if (
       path === "/api/account/plan/import" &&

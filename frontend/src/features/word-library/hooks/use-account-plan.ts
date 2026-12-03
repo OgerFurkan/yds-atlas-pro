@@ -15,11 +15,11 @@ import { getStorageScope } from "@/shared/lib/storage-scope";
 import type { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
 import { previewDayRemoval, submitDayRemoval } from "../api/day-removal-api";
 import { updatePlanCommand } from "../api/plan-command-storage";
+import { syncStudyDay } from "../api/study-day-plan-api";
 import {
   devicePlan,
   documentOf,
   fingerprint,
-  persistedStudyDay,
   preservesDevicePlan,
   preview,
   projectAccountPlan,
@@ -192,44 +192,6 @@ export function useAccountPlan(
     });
     return result.accountPlan;
   }
-  async function ensureStudyDay(day: number, ids: readonly string[], signal: AbortSignal) {
-    const { api, state: current } = guard();
-    const latest = accountPlanSchema.parse(await api("/api/account/plan", { signal }));
-    signal.throwIfAborted();
-    if (latest.owner !== current.owner || latest.revision < current.revision)
-      throw new Error("Sunucu planı doğrulanamadı.");
-    guard();
-    observe(latest);
-    const includesSelection = (plan: PrivatePlan | null) => {
-      const assigned = new Set(plan?.groups.find((group) => group.day === day)?.words);
-      return ids.length > 0 && ids.every((id) => assigned.has(id));
-    };
-    if (includesSelection(latest.plan)) return "ready";
-
-    const device = devicePlan();
-    const deviceChanged = JSON.stringify(device) !== JSON.stringify(legacy);
-    if (deviceChanged) {
-      load();
-      return "changed";
-    }
-    if (
-      (!latest.plan && orphanIds.length) ||
-      (latest.plan && device && !accepted && !preservesDevicePlan(latest.plan, device))
-    )
-      return "review";
-
-    const projection = projectAccountPlan(
-      latest.plan ?? deviceProjection ?? { size: 20, groups: [], exclusions: [] },
-      words,
-    );
-    if (!includesSelection(projection)) return "changed";
-    const doc = latest.plan ? persistedStudyDay(latest.plan, projection, day) : projection;
-    signal.throwIfAborted();
-    await submit(doc, latest);
-    signal.throwIfAborted();
-    guard();
-    return "ready";
-  }
   async function change<T>(fn: (repo: DailyWordGroupsRepository) => T, size?: number) {
     guard();
     if (!state?.plan && !canInitialize()) throw new Error("Cihazdaki planı incele.");
@@ -325,7 +287,8 @@ export function useAccountPlan(
       }
     },
     choiceRevision: state?.revision,
-    ensureStudyDay,
+    ensureStudyDay: (day: number, ids: readonly string[], signal: AbortSignal) =>
+      syncStudyDay({ guard, observe, submit, load, legacy, accepted, words, day, ids, signal }),
     importDay,
     setGroupSize: async (size: number) => {
       try {

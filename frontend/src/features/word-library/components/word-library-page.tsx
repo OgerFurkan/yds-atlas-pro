@@ -1,6 +1,5 @@
 import type { WordEdit, WordEntry, WordInput } from "@yds-atlas/shared";
 import { CirclePlus, ListFilter } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BulkWordDialog } from "@/features/word-library/components/bulk-word-dialog";
 import { DailyPlanView } from "@/features/word-library/components/daily-plan-view";
@@ -19,13 +18,13 @@ import type { DailyGroup, OpenStudyTask } from "@/features/word-library/model/da
 import type { WordAddMode } from "@/features/word-library/model/manual-word-import";
 import type { WordFillProgress } from "@/features/word-library/model/prepare-word-inputs";
 import type { GroupFilter } from "@/features/word-library/model/word-library-view";
-import { ApiError } from "@/shared/api/api-client";
 import type { Notify } from "@/shared/lib/notify";
 import { localFixtureProfile } from "@/shared/lib/storage-scope";
 import { Button } from "@/shared/ui/button";
 import { useAccountPlan } from "../hooks/use-account-plan";
 import { useLibraryMaintenance } from "../hooks/use-library-maintenance";
 import { useLibraryMutations } from "../hooks/use-library-mutations";
+import { useLibraryStudyStart } from "../hooks/use-library-study-start";
 import { useLibraryGuide } from "./library-guide";
 import { LibraryMaintenance } from "./library-maintenance";
 import { LibraryPlanReconciliation, PendingPlanCommand } from "./library-plan-reconciliation";
@@ -114,51 +113,11 @@ export function WordLibraryPage({
   const selection = useWordSelection();
   const maintenance = useLibraryMaintenance({ words, automaticLegacyRepair, accountId, onNotify });
   const libraryGuide = useLibraryGuide({ activeView });
-  const [planReviewOpen, setPlanReviewOpen] = useState(false);
-  const [startingStudy, setStartingStudy] = useState(false);
-  const studyStart = useRef<AbortController | null>(null);
-  useEffect(() => () => studyStart.current?.abort(), []);
-  async function startStudy(group: DailyGroup, dayStudy?: boolean) {
-    if (!cloudPlanEnabled || !dayStudy) {
-      onStudyGroup(group, dayStudy);
-      return true;
-    }
-    if (studyStart.current || cloud.busy) return false;
-    const operation = new AbortController();
-    studyStart.current = operation;
-    setStartingStudy(true);
-    try {
-      const result = await cloud.ensureStudyDay(
-        group.day,
-        group.playableWords.map(({ id }) => id),
-        operation.signal,
-      );
-      if (operation.signal.aborted) return false;
-      if (result === "review") {
-        setPlanReviewOpen(true);
-        return true;
-      }
-      if (result === "changed") {
-        onNotify.error(t("library.daily.studyPicker.planChanged"));
-        return false;
-      }
-      onStudyGroup(group, dayStudy);
-      return true;
-    } catch (error) {
-      if (!operation.signal.aborted)
-        onNotify.error(
-          t(
-            error instanceof ApiError && error.code === "PLAN_CONFLICT"
-              ? "library.daily.studyPicker.planChanged"
-              : "library.daily.studyPicker.planSaveFailed",
-          ),
-        );
-      return false;
-    } finally {
-      studyStart.current = null;
-      if (!operation.signal.aborted) setStartingStudy(false);
-    }
-  }
+  const { planReviewOpen, setPlanReviewOpen, startingStudy, startStudy } = useLibraryStudyStart(
+    cloudPlanEnabled ? cloud : null,
+    onStudyGroup,
+    onNotify,
+  );
   const {
     formOpen,
     bulkOpen,

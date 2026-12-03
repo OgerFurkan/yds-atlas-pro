@@ -79,7 +79,9 @@ export function DayStudyDialog({
     ),
   );
   const editable = gaps.filter((word) => !word.lexicon);
-
+  const note = draftConflict ? "draftConflict" : "history";
+  const checking = blocked && !openStudy && !draftConflict;
+  const status = starting ? "savingPlan" : checking ? "checking" : note;
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent
@@ -311,13 +313,7 @@ export function DayStudyDialog({
 
         <footer className="shrink-0 space-y-2 border-t border-[var(--atlas-ui-border)] bg-[var(--atlas-ui-surface)] px-5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3 sm:pb-4">
           <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
-            {starting
-              ? text("savingPlan")
-              : draftConflict
-                ? text("draftConflict")
-                : blocked && !openStudy
-                  ? text("checking")
-                  : text("history")}
+            {text(status)}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" type="button" disabled={starting} onClick={onClose}>

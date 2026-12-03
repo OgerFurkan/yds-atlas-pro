@@ -149,11 +149,6 @@ export function DailyPlanView({
   async function launchGroup(group: DailyGroup) {
     if (await onStudyGroup(group, canRestudy)) setStudyDay(null);
   }
-  function launchStudy(words: WordEntry[]) {
-    if (!studyGroup) return;
-    void launchGroup({ ...studyGroup, playable: words.length, playableWords: words });
-  }
-
   const studyFeedback = preparation && (
     <DayStudyFeedback
       study={study}
@@ -273,7 +268,9 @@ export function DailyPlanView({
             study.cancelStudy();
             setStudyDay(null);
           }}
-          onStart={launchStudy}
+          onStart={(chosen) =>
+            void launchGroup({ ...studyGroup, playable: chosen.length, playableWords: chosen })
+          }
           openStudy={currentStudy}
           draftConflict={studyDraftConflict}
           onEdit={(word) => {

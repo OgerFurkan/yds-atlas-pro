@@ -24,24 +24,47 @@
   --coach-chat-secondary: var(--atlas-ui-muted);
   --coach-chat-disabled: #eadfd5;
   --coach-top-inset: max(4.5rem, calc(1rem + env(safe-area-inset-top)));
+  --coach-left-inset: max(1rem, env(safe-area-inset-left));
+  --coach-right-inset: max(1rem, env(safe-area-inset-right));
+  --coach-bottom-inset: max(1rem, env(safe-area-inset-bottom));
   --coach-launcher-size: 58px;
   --coach-launcher-corner: 15px;
-  --coach-bottom-inset: calc(
-    max(1rem, env(safe-area-inset-bottom)) +
-    var(--atlas-chat-keyboard-inset, 0px)
+  --coach-stable-height: 100vh;
+  --coach-travel: max(
+    0px,
+    calc(
+      var(--coach-stable-height) -
+      var(--coach-top-inset) -
+      var(--coach-bottom-inset) -
+      var(--coach-launcher-size)
+    )
   );
   position: fixed;
   z-index: 45;
-  width: 0;
-  inset-inline-end: max(1rem, env(safe-area-inset-right));
-  top: var(--coach-top-inset);
-  bottom: var(--coach-bottom-inset);
+  left: calc(var(--coach-viewport-left, 0px) + var(--coach-left-inset));
+  top: calc(var(--coach-viewport-top, 0px) + var(--coach-top-inset));
+  width: max(
+    0px,
+    calc(var(--coach-viewport-width, 100%) - var(--coach-left-inset) - var(--coach-right-inset))
+  );
+  height: max(
+    0px,
+    calc(var(--coach-viewport-height, 100dvh) - var(--coach-top-inset) - var(--coach-bottom-inset))
+  );
   pointer-events: none;
 }
-.atlas-chat-dock[data-edge="left"] {
-  inset-inline: max(1rem, env(safe-area-inset-left)) auto;
+@supports (height: 100lvh) {
+  .atlas-chat-dock {
+    --coach-stable-height: 100lvh;
+  }
 }
-.atlas-chat-dock[data-dragging="true"] .atlas-chat-launcher {
+.atlas-chat-dock::before {
+  content: "";
+  position: absolute;
+  width: 0;
+  height: var(--coach-travel);
+}
+.atlas-chat-launcher[data-dragging="true"] {
   will-change: translate;
 }
 html[data-theme="dark"] .atlas-chat-dock {
@@ -76,7 +99,7 @@ html[data-theme="dark"] .atlas-chat-dock {
   right: 0;
   bottom: 0;
   display: flex;
-  width: min(390px, calc(100vw - 2rem - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  width: min(390px, 100%);
   height: clamp(518px, 68vh, 540px);
   max-height: 100%;
   pointer-events: auto;
@@ -85,7 +108,8 @@ html[data-theme="dark"] .atlas-chat-dock {
   transform-origin: bottom right;
 }
 .atlas-chat-dock[data-edge="left"] .atlas-chat-panel {
-  inset-inline: 0 auto;
+  left: 0;
+  right: auto;
   transform-origin: bottom left;
 }
 .atlas-chat-dock[data-panel-origin="top"] .atlas-chat-panel {
@@ -129,11 +153,11 @@ html[data-theme="dark"] .atlas-chat-dock {
 
 .atlas-chat-launcher.atlas-chat-launcher {
   position: absolute;
-  inset-inline-end: 0;
-  top: calc(
-    max(0px, 100% - var(--coach-launcher-size)) *
-    var(--coach-position, 1) +
-    var(--coach-avoid-offset, 0px)
+  right: 0;
+  top: clamp(
+    0px,
+    calc(var(--coach-travel) * var(--coach-position, 1) - var(--coach-viewport-top, 0px)),
+    max(0px, 100% - var(--coach-launcher-size))
   );
   display: flex;
   justify-content: end;
@@ -153,9 +177,14 @@ html[data-theme="dark"] .atlas-chat-dock {
   user-select: none;
 }
 .atlas-chat-dock[data-edge="left"] .atlas-chat-launcher {
-  inset-inline: 0 auto;
+  left: 0;
+  right: auto;
   flex-direction: row-reverse;
   border-radius: 999px 999px 999px var(--coach-launcher-corner);
+}
+.atlas-chat-dock[data-docked-bottom="true"] .atlas-chat-launcher {
+  top: auto;
+  bottom: 0;
 }
 @media (width < 48rem) {
   .atlas-chat-dock {
@@ -178,7 +207,7 @@ html[data-theme="dark"] .atlas-chat-dock {
   .atlas-chat-launcher.atlas-chat-launcher {
     cursor: grab;
   }
-  .atlas-chat-dock[data-dragging="true"] .atlas-chat-launcher {
+  .atlas-chat-launcher[data-dragging="true"] {
     cursor: grabbing;
   }
 }

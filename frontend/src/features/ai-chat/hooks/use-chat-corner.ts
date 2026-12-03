@@ -1,4 +1,4 @@
-﻿import {
+import {
   type KeyboardEvent,
   type MouseEvent,
   type PointerEvent,
@@ -7,17 +7,23 @@
   useRef,
   useState,
 } from "react";
+import { ATLAS_MOTION } from "@/shared/lib/atlas-motion";
 
 const positionKey = "yds-atlas-coach-edge-v2";
 const legacyCornerKey = "yds-atlas-coach-corner-v1";
 type Position = { edge: "left" | "right"; offset: number };
+type Drag = {
+  id: number;
+  x: number;
+  y: number;
+  rect: DOMRect;
+  bounds: DOMRect;
+  moved: boolean;
+};
 const defaultPosition: Position = { edge: "right", offset: 1 };
+const limit = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
 
-function limit(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function readPosition(): Position | null {
+function readPosition(): Position {
   try {
     const raw = localStorage.getItem(positionKey);
     if (raw) {
@@ -39,118 +45,83 @@ function readPosition(): Position | null {
   } catch {
     // The launcher still works with device storage disabled.
   }
-  return null;
+  return defaultPosition;
 }
 
-export function useChatCorner(dock: RefObject<HTMLDivElement | null>, launcherVisible: boolean) {
-  const [saved, setSaved] = useState(readPosition);
-  const position = saved ?? defaultPosition;
-  const gesture = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    rect: DOMRect;
-    moved: boolean;
-  } | null>(null);
+// Measure the stable layout track only for input. The visible track stays bounded by CSS.
+function stableTravel(shell: HTMLDivElement) {
+  return Math.max(1, Number.parseFloat(getComputedStyle(shell, "::before").height) || 0);
+}
+
+function dragDelta(drag: Drag, bounds: DOMRect, x: number, y: number) {
+  return {
+    x: limit(x - drag.x, bounds.left - drag.rect.left, bounds.right - drag.rect.right),
+    y: limit(y - drag.y, bounds.top - drag.rect.top, bounds.bottom - drag.rect.bottom),
+  };
+}
+
+export function useChatCorner(
+  dock: RefObject<HTMLDivElement | null>,
+  launcher: RefObject<HTMLButtonElement | null>,
+) {
+  const [position, setPosition] = useState(readPosition);
+  const gesture = useRef<Drag | null>(null);
   const suppressClick = useRef(false);
+  const snapFrom = useRef<{ rect: DOMRect; position: Position } | null>(null);
+  const snap = useRef<Animation | null>(null);
 
   useLayoutEffect(() => {
     const shell = dock.current;
-    const main = document.querySelector("main");
-    const button = shell?.querySelector<HTMLButtonElement>(".atlas-chat-launcher");
-    if (!launcherVisible || !shell || !main || !button) return;
     const viewport = window.visualViewport;
-    let frame = 0;
-    let applied = "";
-
-    function align() {
-      frame = 0;
-      if (!shell || !main || !button || gesture.current || !button.isConnected) return;
-      const track = shell.getBoundingClientRect();
-      const bubble = button.getBoundingClientRect();
-      if (!bubble.width || !bubble.height) return;
-      const preferred = track.top + Math.max(0, track.height - bubble.height) * position.offset;
-      const min = Math.max(track.top, viewport?.offsetTop ?? 0);
-      const max =
-        Math.min(track.bottom, (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight)) -
-        bubble.height;
-      if (max < min) return;
-
-      const mainRect = main.getBoundingClientRect();
-      const blocked: { start: number; end: number }[] = [];
-      if (mainRect.left < bubble.right && mainRect.right > bubble.left) {
-        for (const action of main.querySelectorAll(
-          "button, a[href], input, select, textarea, [tabindex='0'], [data-coach-avoid]",
-        )) {
-          const rect = action.getBoundingClientRect();
-          if (
-            rect.width === 0 ||
-            rect.height === 0 ||
-            rect.right <= bubble.left ||
-            rect.left >= bubble.right ||
-            rect.bottom < min ||
-            rect.top > max + bubble.height ||
-            action.closest("[hidden], [inert], [aria-hidden='true']") ||
-            getComputedStyle(action).visibility !== "visible"
-          )
-            continue;
-          blocked.push({ start: rect.top - bubble.height - 6, end: rect.bottom + 6 });
-        }
-      }
-      const chosen = limit(preferred, min, max);
-      const nearest = [chosen, min, max, ...blocked.flatMap(({ start, end }) => [start, end])]
-        .filter(
-          (top) =>
-            top >= min &&
-            top <= max &&
-            blocked.every(({ start, end }) => top <= start || top >= end),
-        )
-        .reduce<number | null>(
-          (best, top) =>
-            best === null || Math.abs(top - chosen) < Math.abs(best - chosen) ? top : best,
-          null,
-        );
-      const offset = `${(nearest ?? chosen) - preferred}px`;
-      if (applied !== offset) {
-        applied = offset;
-        shell.style.setProperty("--coach-avoid-offset", offset);
-      }
+    if (!shell || !viewport) return;
+    let frame: number | undefined;
+    let previous: number[] = [];
+    const properties = ["left", "top", "width", "height"];
+    function sync() {
+      frame = undefined;
+      if (!shell || !viewport) return;
+      const values = [viewport.offsetLeft, viewport.offsetTop, viewport.width, viewport.height];
+      values.forEach((value, index) => {
+        if (value !== previous[index])
+          shell.style.setProperty(`--coach-viewport-${properties[index]}`, `${value}px`);
+      });
+      if (gesture.current && values.some((value, index) => value !== previous[index]))
+        gesture.current.bounds = shell.getBoundingClientRect();
+      previous = values;
     }
     function schedule() {
-      if (!frame) frame = requestAnimationFrame(align);
+      frame ??= requestAnimationFrame(sync);
     }
-    const sizeObserver = new ResizeObserver(schedule);
-    sizeObserver.observe(main);
-    sizeObserver.observe(shell);
-    const layoutObserver = new MutationObserver(schedule);
-    layoutObserver.observe(main, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ["aria-expanded", "data-answered", "data-reviewing", "hidden", "inert"],
-    });
-    layoutObserver.observe(shell, { attributes: true, attributeFilter: ["data-edge"] });
-    align();
-    viewport?.addEventListener("resize", schedule);
-    viewport?.addEventListener("scroll", schedule);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true);
-    shell.addEventListener("lostpointercapture", schedule);
+    sync();
+    viewport.addEventListener("resize", schedule);
+    viewport.addEventListener("scroll", schedule, { passive: true });
     return () => {
-      cancelAnimationFrame(frame);
-      sizeObserver.disconnect();
-      layoutObserver.disconnect();
-      viewport?.removeEventListener("resize", schedule);
-      viewport?.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-      shell.removeEventListener("lostpointercapture", schedule);
-      shell.style.removeProperty("--coach-avoid-offset");
+      if (frame !== undefined) cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", schedule);
+      viewport.removeEventListener("scroll", schedule);
     };
-  }, [dock, launcherVisible, position.offset]);
+  }, [dock]);
+
+  useLayoutEffect(() => {
+    const button = launcher.current;
+    const pending = snapFrom.current;
+    if (!button || pending?.position !== position) return;
+    snapFrom.current = null;
+    button.style.removeProperty("translate");
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const to = button.getBoundingClientRect();
+    const x = pending.rect.left - to.left;
+    const y = pending.rect.top - to.top;
+    if (Math.abs(x) + Math.abs(y) < 1) return;
+    snap.current = button.animate([{ translate: `${x}px ${y}px` }, { translate: "0px 0px" }], {
+      duration: ATLAS_MOTION.coachLayout,
+      easing: `cubic-bezier(${ATLAS_MOTION.ease.join(",")})`,
+    });
+    return () => snap.current?.cancel();
+  }, [launcher, position]);
 
   function place(next: Position) {
-    setSaved(next);
+    setPosition(next);
     try {
       localStorage.setItem(positionKey, JSON.stringify(next));
     } catch {
@@ -159,13 +130,16 @@ export function useChatCorner(dock: RefObject<HTMLDivElement | null>, launcherVi
   }
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (!event.isPrimary || event.button !== 0 || !dock.current) return;
+    const shell = dock.current;
+    if (!event.isPrimary || event.button !== 0 || !shell) return;
     suppressClick.current = false;
+    snap.current?.cancel();
     gesture.current = {
       id: event.pointerId,
       x: event.clientX,
       y: event.clientY,
       rect: event.currentTarget.getBoundingClientRect(),
+      bounds: shell.getBoundingClientRect(),
       moved: false,
     };
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -175,14 +149,12 @@ export function useChatCorner(dock: RefObject<HTMLDivElement | null>, launcherVi
     const drag = gesture.current;
     const shell = dock.current;
     if (drag?.id !== event.pointerId || !shell) return;
-    const dx = event.clientX - drag.x;
-    const dy = event.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 8) return;
-    drag.moved = true;
-    shell.dataset.dragging = "true";
-    const track = shell.getBoundingClientRect();
-    const x = limit(dx, -drag.rect.left, window.innerWidth - drag.rect.right);
-    const y = limit(dy, track.top - drag.rect.top, track.bottom - drag.rect.bottom);
+    if (!drag.moved && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8) return;
+    if (!drag.moved) {
+      drag.moved = true;
+      event.currentTarget.dataset.dragging = "true";
+    }
+    const { x, y } = dragDelta(drag, drag.bounds, event.clientX, event.clientY);
     event.currentTarget.style.translate = `${x}px ${y}px`;
   }
 
@@ -190,23 +162,34 @@ export function useChatCorner(dock: RefObject<HTMLDivElement | null>, launcherVi
     const drag = gesture.current;
     if (drag?.id !== event.pointerId) return;
     gesture.current = null;
+    const button = event.currentTarget;
     const shell = dock.current;
-    event.currentTarget.style.removeProperty("translate");
-    if (shell) delete shell.dataset.dragging;
+    delete button.dataset.dragging;
     if (!drag.moved) return;
     suppressClick.current = true;
-    if (!drop || !shell) return;
-    const track = shell.getBoundingClientRect();
-    const travel = Math.max(1, track.height - drag.rect.height);
-    const centreX = drag.rect.left + drag.rect.width / 2 + event.clientX - drag.x;
-    place({
-      edge: centreX < window.innerWidth / 2 ? "left" : "right",
-      offset: limit((drag.rect.top + event.clientY - drag.y - track.top) / travel, 0, 1),
-    });
+    if (!drop || !shell) {
+      button.style.removeProperty("translate");
+      return;
+    }
+    const bounds = shell.getBoundingClientRect();
+    const { x, y } = dragDelta(drag, bounds, event.clientX, event.clientY);
+    button.style.translate = `${x}px ${y}px`;
+    const from = button.getBoundingClientRect();
+    const visualTop = window.visualViewport?.offsetTop ?? 0;
+    const next: Position = {
+      edge: from.left + from.width / 2 < bounds.left + bounds.width / 2 ? "left" : "right",
+      offset:
+        bounds.bottom - from.bottom < 1
+          ? 1
+          : limit((from.top - bounds.top + visualTop) / stableTravel(shell), 0, 1),
+    };
+    snapFrom.current = { rect: from, position: next };
+    place(next);
   }
 
   function consumeDragClick(event: MouseEvent<HTMLButtonElement>) {
-    const dragged = suppressClick.current && event.detail !== 0;
+    const pointer = event.nativeEvent as MouseEvent["nativeEvent"] & { pointerType?: string };
+    const dragged = suppressClick.current && (event.detail !== 0 || !!pointer.pointerType);
     suppressClick.current = false;
     return dragged;
   }
@@ -220,12 +203,20 @@ export function useChatCorner(dock: RefObject<HTMLDivElement | null>, launcherVi
       place({ ...position, edge: key === "ArrowLeft" ? "left" : "right" });
       return;
     }
-    const travel = Math.max(
-      1,
-      (dock.current?.clientHeight ?? 0) - event.currentTarget.offsetHeight,
-    );
-    const step = (key === "ArrowUp" ? -32 : 32) / travel;
-    place({ ...position, offset: limit(position.offset + step, 0, 1) });
+    const shell = dock.current;
+    if (!shell) return;
+    const bounds = shell.getBoundingClientRect();
+    const bubble = event.currentTarget.getBoundingClientRect();
+    const top = bubble.top + (key === "ArrowUp" ? -32 : 32);
+    const offset =
+      top + bubble.height >= bounds.bottom
+        ? 1
+        : limit(
+            (top - bounds.top + (window.visualViewport?.offsetTop ?? 0)) / stableTravel(shell),
+            0,
+            1,
+          );
+    place({ ...position, offset });
   }
 
   return {

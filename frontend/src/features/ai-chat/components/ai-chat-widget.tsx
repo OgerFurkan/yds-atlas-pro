@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { useAppPreferences } from "@/shared/hooks/use-app-preferences";
 import { Button } from "@/shared/ui/button";
@@ -50,7 +51,7 @@ export function AiChatWidget({
   const panelRef = useRef<HTMLElement>(null);
   const returnFocus = useRef(false);
   const panelId = useId();
-  const placement = useChatCorner(widget, !open);
+  const placement = useChatCorner(widget, launcherRef);
   const [serverBlocked, setServerBlocked] = useState(false);
   const blocked = assessmentActive || serverBlocked;
   const conversation = useChatConversation(owner, blocked || assessmentPending, () => {
@@ -72,28 +73,6 @@ export function AiChatWidget({
       returnFocus.current = false;
       launcherRef.current?.focus({ preventScroll: true });
     }
-  }, [open]);
-
-  useEffect(() => {
-    if (!open) return;
-    const viewport = window.visualViewport;
-    const dock = widget.current;
-    if (!viewport || !dock) return;
-    function update() {
-      if (!viewport || !dock) return;
-      dock.style.setProperty(
-        "--atlas-chat-keyboard-inset",
-        `${Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop)}px`,
-      );
-    }
-    update();
-    viewport.addEventListener("resize", update);
-    viewport.addEventListener("scroll", update);
-    return () => {
-      viewport.removeEventListener("resize", update);
-      viewport.removeEventListener("scroll", update);
-      dock.style.removeProperty("--atlas-chat-keyboard-inset");
-    };
   }, [open]);
 
   const close = useCallback(
@@ -133,12 +112,13 @@ export function AiChatWidget({
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [open, menuOpen, close]);
 
-  return (
+  return createPortal(
     <div
       ref={widget}
       className={`atlas-chat-dock ${mobileChatVisible ? "flex" : "hidden chat-wide:flex"}`}
       inert={bootstrapping}
       data-edge={placement.position.edge}
+      data-docked-bottom={placement.position.offset === 1}
       data-panel-origin={placement.position.offset < 0.5 ? "top" : "bottom"}
       style={{ "--coach-position": placement.position.offset } as CSSProperties}
       data-open={open}
@@ -231,6 +211,7 @@ export function AiChatWidget({
           }}
         />
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }

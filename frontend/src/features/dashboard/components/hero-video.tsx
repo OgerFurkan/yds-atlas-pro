@@ -2,16 +2,35 @@ import { Pause, Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
+import { renderPackedHero, usesPackedHeroVideo } from "./hero-alpha-video";
+
+const webm = "/brand/atlas-hero-study-60fps.webm";
+const packedMp4 = "/brand/atlas-hero-study-60fps-alpha.mp4";
 
 export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boolean }) {
   const { t } = useTranslation();
   const video = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [packed] = useState(() => usesPackedHeroVideo());
   const [preference, setPreference] = useState<boolean>();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const requested = preference ?? !reduced;
   const shouldPlay = visible && requested && !failed;
   const staticForMotion = reduced && preference === undefined;
+  const source = !failed && !staticForMotion && (shouldPlay || ready);
+
+  useEffect(() => {
+    if (!packed || !source || !video.current || !canvas.current) return;
+    const stop = renderPackedHero(
+      video.current,
+      canvas.current,
+      () => setReady(true),
+      () => setFailed(true),
+    );
+    if (!stop) setFailed(true);
+    return stop;
+  }, [packed, source]);
 
   useEffect(() => {
     const player = video.current;
@@ -21,39 +40,73 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
       return;
     }
     let current = true;
-    void player.play().catch((error: unknown) => {
-      if (current && (!(error instanceof DOMException) || error.name !== "AbortError")) {
-        setFailed(true);
-      }
-    });
+    let nearingEnd = false;
+    function play() {
+      void player?.play().catch((error: unknown) => {
+        if (current && (!(error instanceof DOMException) || error.name !== "AbortError"))
+          setFailed(true);
+      });
+    }
+    function trackLoop() {
+      if (!player) return;
+      if (player.currentTime > player.duration - 0.6) nearingEnd = true;
+      else if (player.currentTime > 0.25 && !player.paused) nearingEnd = false;
+    }
+    function resumeLoop() {
+      // Some WebKit media backends seek to zero on loop and leave the decoder paused.
+      if (!player || !nearingEnd || !player.paused || player.seeking || player.currentTime > 0.25)
+        return;
+      nearingEnd = false;
+      play();
+    }
+    if (packed) {
+      player.addEventListener("timeupdate", trackLoop);
+      player.addEventListener("seeked", resumeLoop);
+    }
+    play();
     return () => {
       current = false;
+      player.removeEventListener("timeupdate", trackLoop);
+      player.removeEventListener("seeked", resumeLoop);
+      player.pause();
     };
-  }, [shouldPlay]);
+  }, [packed, shouldPlay]);
 
   if (failed) return null;
 
+  const player = (
+    <video
+      ref={video}
+      className={
+        packed ? "focused-scene__video focused-scene__video--decoder" : "focused-scene__video"
+      }
+      data-ready={!packed && ready && !staticForMotion}
+      src={source ? (packed ? packedMp4 : webm) : undefined}
+      tabIndex={-1}
+      aria-hidden="true"
+      preload={requested && visible ? "auto" : "none"}
+      autoPlay={shouldPlay}
+      loop
+      muted
+      playsInline
+      onPlaying={packed ? undefined : () => setReady(true)}
+      onError={source ? () => setFailed(true) : undefined}
+    />
+  );
   return (
     <>
-      <video
-        ref={video}
-        className="focused-scene__video"
-        data-ready={ready && !staticForMotion}
-        src={
-          !staticForMotion && (requested || ready)
-            ? "/brand/atlas-hero-study-60fps.webm"
-            : undefined
-        }
-        tabIndex={-1}
-        aria-hidden="true"
-        preload={requested && visible ? "auto" : "none"}
-        autoPlay={shouldPlay}
-        loop
-        muted
-        playsInline
-        onPlaying={() => setReady(true)}
-        onError={() => setFailed(true)}
-      />
+      {packed ? <div className="focused-scene__decoder-slot">{player}</div> : player}
+      {packed && (
+        <canvas
+          ref={canvas}
+          className="focused-scene__video"
+          data-ready={ready && !staticForMotion}
+          width={1176}
+          height={784}
+          tabIndex={-1}
+          aria-hidden="true"
+        />
+      )}
       <Button
         type="button"
         className="focused-scene__playback"

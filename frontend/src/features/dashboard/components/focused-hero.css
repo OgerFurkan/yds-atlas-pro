@@ -342,6 +342,19 @@
 .focused-scene__video[data-ready="true"] {
   visibility: visible;
 }
+.focused-scene__decoder-slot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.focused-scene__video--decoder {
+  width: 1176px;
+  height: 1584px;
+  max-width: none;
+  visibility: visible;
+  opacity: 0;
+}
 .focused-scene__mascot:has(.focused-scene__video[data-ready="true"]) picture {
   visibility: hidden;
 }

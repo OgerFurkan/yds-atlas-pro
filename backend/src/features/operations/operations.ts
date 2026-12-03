@@ -1,6 +1,5 @@
 import type { ServerConfig } from "../../config/env";
 import { quotaClient } from "../../shared/supabase";
-import { geminiCapacityStatus } from "../ai/gemini-content-request";
 import { geminiDiagnostics } from "../ai/gemini-keys";
 import { createReadiness, type Readiness } from "./readiness";
 import { readRecoveryStatus } from "./recovery-status";
@@ -94,7 +93,6 @@ export function createOperations(
         },
         ai: {
           ...geminiDiagnostics(config),
-          provider: geminiCapacityStatus(),
           admission: aiAdmission?.(),
         },
         queues: queueStatus,

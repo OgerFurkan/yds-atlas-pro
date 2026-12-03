@@ -4,9 +4,7 @@ import type { ServerConfig } from "../../config/env";
 import { databaseError, HttpError } from "../../shared/errors";
 import { readJson } from "../../shared/http";
 import { quotaClient, type RequestContext } from "../../shared/supabase";
-import type { createAiWork } from "../ai/ai-work";
 import type { generateWord } from "../ai/gemini";
-import { geminiCapacityStatus } from "../ai/gemini-content-request";
 import { geminiDiagnostics } from "../ai/gemini-keys";
 import { canonicalQuery, meaningKey, validEntry } from "./inspector-validation";
 
@@ -18,7 +16,7 @@ export async function controlCenter(
   beginAi: () => Promise<void>,
   operations?: () => Promise<unknown>,
   admission?: () => Readonly<Record<string, number>>,
-  aiCache?: ReturnType<typeof createAiWork>["snapshot"],
+  aiCache?: () => Readonly<Record<string, number>>,
 ) {
   if (!config.ATLAS_CONTROL_OWNER_ID || config.ATLAS_CONTROL_OWNER_ID !== ctx.userId)
     throw new HttpError(403, "Yönetim yetkisi gerekli.", "CONTROL_DENIED");
@@ -35,7 +33,6 @@ export async function controlCenter(
     return {
       ...geminiDiagnostics(config),
       admission: admission?.(),
-      provider: geminiCapacityStatus(),
       cache: aiCache?.(),
     };
   if (path === "/api/control/draft" && request.method === "POST") {

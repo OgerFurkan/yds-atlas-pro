@@ -213,6 +213,7 @@ export function geminiDiagnostics(config: ServerConfig) {
   const latest = lastKey ? config.GEMINI_KEYS.indexOf(lastKey) : -1;
   return {
     keys,
+    provider: providerHealth(fetch).snapshot(),
     lastKey: latest < 0 ? null : label(latest),
     pause: pause && pause.until > Date.now() ? pause : null,
     projectGroupsConfigured: !!config.GEMINI_KEY_GROUP_IDS?.length,

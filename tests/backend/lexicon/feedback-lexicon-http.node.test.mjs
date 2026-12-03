@@ -62,6 +62,13 @@ const examples = ["easy", "easy", "medium", "yds", "yds"].map((difficulty, i) =>
 }));
 const bindings = {
   createOperations: () => ({ observe() {} }),
+  createAiWork: () =>
+    Object.assign(
+      () => {
+        throw new Error("AI routes are outside this lexicon fixture.");
+      },
+      { snapshot: () => ({}) },
+    ),
   z,
   HttpError,
   wordInputSchema: fakeSchema(),

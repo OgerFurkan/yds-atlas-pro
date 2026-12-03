@@ -1,11 +1,15 @@
 import { Pause, Play } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
-import { renderPackedHero, usesPackedHeroVideo } from "./hero-alpha-video";
+import {
+  packedHeroPath,
+  readPackedHero,
+  renderPackedHero,
+  usesPackedHeroVideo,
+} from "./hero-alpha-video";
 
 const webm = "/brand/atlas-hero-study-60fps.webm";
-const packedMp4 = "/brand/atlas-hero-study-60fps-alpha.mp4";
 
 export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boolean }) {
   const { t } = useTranslation();
@@ -15,10 +19,53 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
   const [preference, setPreference] = useState<boolean>();
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [readMedia, setReadMedia] = useState(false);
+  const [localMedia, setLocalMedia] = useState<string>();
   const requested = preference ?? !reduced;
   const shouldPlay = visible && requested && !failed;
   const staticForMotion = reduced && preference === undefined;
-  const source = !failed && !staticForMotion && (shouldPlay || ready);
+  const source =
+    !failed && !staticForMotion && (shouldPlay || ready)
+      ? packed
+        ? readMedia
+          ? localMedia
+          : packedHeroPath
+        : webm
+      : undefined;
+
+  const mediaFailed = useCallback(
+    (sourceRejected: boolean) => {
+      if (packed && !readMedia && sourceRejected) {
+        setReady(false);
+        setReadMedia(true);
+      } else setFailed(true);
+    },
+    [packed, readMedia],
+  );
+
+  useEffect(() => {
+    if (!readMedia) return;
+    const controller = new AbortController();
+    const limit = setTimeout(() => controller.abort(), 30_000);
+    let active = true;
+    let url: string | undefined;
+    void readPackedHero(controller.signal)
+      .then((media) => {
+        if (!active) return;
+        url = URL.createObjectURL(media);
+        setLocalMedia(url);
+      })
+      .catch(() => {
+        if (active) setFailed(true);
+      })
+      .finally(() => clearTimeout(limit));
+    return () => {
+      active = false;
+      controller.abort();
+      clearTimeout(limit);
+      if (url) URL.revokeObjectURL(url);
+    };
+  }, [readMedia]);
 
   useEffect(() => {
     if (!packed || !source || !video.current || !canvas.current) return;
@@ -35,7 +82,7 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
   useEffect(() => {
     const player = video.current;
     if (!player) return;
-    if (!shouldPlay) {
+    if (!shouldPlay || !source) {
       player.pause();
       return;
     }
@@ -44,7 +91,7 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
     function play() {
       void player?.play().catch((error: unknown) => {
         if (current && (!(error instanceof DOMException) || error.name !== "AbortError"))
-          setFailed(true);
+          mediaFailed(error instanceof DOMException && error.name === "NotSupportedError");
       });
     }
     function trackLoop() {
@@ -70,7 +117,7 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
       player.removeEventListener("seeked", resumeLoop);
       player.pause();
     };
-  }, [packed, shouldPlay]);
+  }, [mediaFailed, packed, shouldPlay, source]);
 
   if (failed) return null;
 
@@ -81,7 +128,7 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
         packed ? "focused-scene__video focused-scene__video--decoder" : "focused-scene__video"
       }
       data-ready={!packed && ready && !staticForMotion}
-      src={source ? (packed ? packedMp4 : webm) : undefined}
+      src={source}
       tabIndex={-1}
       aria-hidden="true"
       preload={requested && visible ? "auto" : "none"}
@@ -90,7 +137,7 @@ export function HeroVideo({ visible, reduced }: { visible: boolean; reduced: boo
       muted
       playsInline
       onPlaying={packed ? undefined : () => setReady(true)}
-      onError={source ? () => setFailed(true) : undefined}
+      onError={source ? (event) => mediaFailed(event.currentTarget.error?.code === 4) : undefined}
     />
   );
   return (

@@ -1,3 +1,25 @@
+export const packedHeroPath = "/brand/atlas-hero-study-60fps-alpha.mp4";
+const packedHeroLimit = 8 * 1024 * 1024;
+
+// A WebKit media backend may reject a ranged HTTPS response even though it decodes the file.
+export async function readPackedHero(signal: AbortSignal) {
+  const response = await fetch(packedHeroPath, { signal, credentials: "same-origin" });
+  const bytes = Number(response.headers.get("content-length"));
+  if (
+    !response.ok ||
+    !response.headers.get("content-type")?.startsWith("video/mp4") ||
+    !Number.isSafeInteger(bytes) ||
+    bytes <= 0 ||
+    bytes > packedHeroLimit
+  ) {
+    await response.body?.cancel();
+    throw new Error("Unexpected Atlas media response.");
+  }
+  const media = await response.blob();
+  if (media.size !== bytes) throw new Error("Incomplete Atlas media response.");
+  return media;
+}
+
 // The Safari MP4 stores 784 color rows, 784 alpha rows and a 16-row black/white reference strip.
 const vertexSource = `
 attribute vec2 position;

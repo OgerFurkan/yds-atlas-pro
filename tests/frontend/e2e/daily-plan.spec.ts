@@ -118,8 +118,40 @@ test("daily day dialog lists words and remembers remove/reassign actions", async
   });
   await page.goto("/#library");
   await page.getByRole("tab", { name: /Günlük Plan/ }).click();
-  await page.getByRole("button", { name: "1. günü aç, 1 kelimeyi yönet" }).click();
+  const card = page.locator('article[data-day-card="1"]');
+  const trigger = card.getByRole("button", { name: "1. günü aç, 1 kelimeyi yönet" });
   const dialog = page.getByRole("dialog", { name: "1. Gün · Kelimeler" });
+  const summary = card.getByRole("progressbar");
+  await summary.evaluate((element) =>
+    element.scrollIntoView({ block: "center", behavior: "instant" }),
+  );
+  const bounds = await summary.boundingBox();
+  if (!bounds) throw new Error("Daily card progress is missing.");
+  const point = { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  await expect
+    .poll(() =>
+      trigger.evaluate(
+        (element, at) => element.contains(document.elementFromPoint(at.x, at.y)),
+        point,
+      ),
+    )
+    .toBe(true);
+  if (test.info().project.use.hasTouch) {
+    await page.touchscreen.tap(point.x, point.y);
+  } else {
+    await page.mouse.click(point.x, point.y);
+  }
+  await expect(dialog.getByText("terk etmek")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await card.locator("#daily-day-1-remove").click();
+  const clearDialog = page.getByRole("alertdialog");
+  await expect(clearDialog).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(clearDialog).toBeHidden();
+  await trigger.press("Enter");
   await expect(dialog.getByText("terk etmek")).toBeVisible();
   await dialog.getByRole("button", { name: "abandon kelimesini günden çıkar" }).click();
   await expect(dialog.getByText("Bu gün henüz boş")).toBeVisible();

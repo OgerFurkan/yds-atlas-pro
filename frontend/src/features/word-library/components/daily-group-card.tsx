@@ -56,7 +56,7 @@ export function DailyGroupCard({
       data-day-card={group.day}
       data-day-state={preparationProgress ? "preparing" : studyState}
       className={cn(
-        "grid h-[17rem] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] rounded-2xl border border-border bg-card text-card-foreground transition-colors",
+        "relative isolate grid h-[17rem] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] rounded-2xl border border-border bg-card text-card-foreground transition-colors",
         empty ? "border-dashed bg-card/45" : "hover:border-ring/55",
       )}
     >
@@ -66,6 +66,7 @@ export function DailyGroupCard({
           type="button"
           disabled={busy}
           onClick={() => onOpen(group.day)}
+          aria-haspopup="dialog"
           aria-label={t(
             empty ? "library.daily.manage.emptyCardAria" : "library.daily.manage.filledCardAria",
             { day: group.day, count: group.total },
@@ -74,6 +75,9 @@ export function DailyGroupCard({
         >
           {day}{" "}
           <ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          {!busy && (
+            <span aria-hidden="true" className="absolute inset-0 z-10 cursor-pointer rounded-2xl" />
+          )}
         </button>
         {!empty && (
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
@@ -86,7 +90,7 @@ export function DailyGroupCard({
             size="icon"
             variant="ghost"
             aria-label={t("library.daily.manage.clearDayTitle", { day: group.day })}
-            className="size-10 shrink-0 text-muted-foreground hover:text-destructive"
+            className="relative z-20 size-10 shrink-0 text-muted-foreground hover:text-destructive"
             disabled={busy}
             onClick={() => onClear(group.day)}
           >
@@ -138,7 +142,7 @@ export function DailyGroupCard({
         {empty ? (
           <Button
             variant="outline"
-            className="min-h-10 w-full"
+            className="relative z-20 min-h-10 w-full"
             disabled={busy}
             onClick={() => onOpen(group.day)}
           >
@@ -159,7 +163,7 @@ export function DailyGroupCard({
                     <button
                       type="button"
                       aria-describedby={statusId}
-                      className="inline-flex min-w-0 items-center gap-1.5 rounded-md py-1 text-xs font-semibold text-atlas-navy focus-visible:outline-2 focus-visible:outline-ring"
+                      className="relative z-20 inline-flex min-w-0 items-center gap-1.5 rounded-md py-1 text-xs font-semibold text-atlas-navy focus-visible:outline-2 focus-visible:outline-ring"
                     >
                       {preparationProgress ? (
                         <Spinner aria-hidden="true" />
@@ -199,7 +203,7 @@ export function DailyGroupCard({
                   size="sm"
                   variant="ghost"
                   disabled={busy}
-                  className="min-w-0 shrink px-1 text-xs"
+                  className="relative z-20 min-w-0 shrink px-1 text-xs"
                   onClick={() => onComplete?.(group)}
                 >
                   <span className="truncate">
@@ -215,7 +219,7 @@ export function DailyGroupCard({
                 describe={statusId}
                 size="sm"
                 disabled={busy}
-                className="min-h-10 min-w-0 whitespace-normal px-2 text-xs"
+                className="relative z-20 min-h-10 min-w-0 whitespace-normal px-2 text-xs disabled:pointer-events-auto"
                 onClick={() => onStudy(group)}
               />
               <Button
@@ -223,7 +227,7 @@ export function DailyGroupCard({
                 size="sm"
                 variant="outline"
                 disabled={busy || !reviewableWords(group).length}
-                className="min-h-10 min-w-0 whitespace-normal px-2 text-xs"
+                className="relative z-20 min-h-10 min-w-0 whitespace-normal px-2 text-xs disabled:pointer-events-auto"
                 aria-label={t("library.daily.manage.reviewCardAria", { day: group.day })}
                 onClick={() => onReview(group)}
               >

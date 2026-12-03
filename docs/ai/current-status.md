@@ -1,0 +1,55 @@
+﻿# Güncel çalışma durumu
+
+## 3 Aralık 2026 · Complete MVP Stabilization
+
+- Product Audit V2 adayı üzerinden devam edildi. Genel kabul NO-GO. 62 maddede 47 PASS ve 15 BLOCKED. Ana çalışma ağacındaki 56 kayıt ve canonical SQL dosyaları korundu. Uzak yazma veya dağıtım yapılmadı.
+- Çoklu legacy/online iptali, eski cihaz makbuzu ve oyun ekranına geçişte güncel sunucu durumunun okunması yerelde düzeltildi. Başka hesaba iptal kanıtı verilmez ve aktif değerlendirme kilidi korunur.
+- AI Coach kapasite rezervi ve süreli adil admission eklendi. Readiness için güvenli alt kodlar kaydediliyor. Gerçek Gemini, fiziksel cihazlar, geçmiş olay korelasyonu ve canlı 503 alt nedeni açık. Kalıcı gün/kelime silme için atomik tasarım hazır ve özellik kapalı.
+
+- **3 Aralık 2026 · Final Release Fast Track.** STAGING, 96c23f0 ve ledger21 ile yayında. LOCAL adayda Focused Hero, hesap özeti yüklenirken yerinde kalır. Atlas Coach, görev koruması etkinse kullanım sınırını açıklar ve mesaj göndermez. 60 FPS video yalnız özel LOCAL incelemede kullanılır. Dağıtım hakkı, gerçek AI ve manuel ürün kabulü açık. Recovery DEFERRED.
+
+- **2 Aralık 2026 · Final LOCAL Release Closure.** Günlük Keşif tek tıkla seçili aksanı oynatır. Aksan menüsü ayrı çalışır. Ortak oynatıcı ilk isteği sınırlı süre bekletir, oynatma sinyalini izler ve eski istekleri temizler. Fiziksel ses ve manuel ürün kabulü bekleniyor. STAGING readiness 503 kök nedeni açık.
+
+- **2 Aralık 2026 · Final Production Readiness LOCAL.** Takvim navigasyonu ve seri hiyerarşisi düzeltildi. Kelime açıklaması Atlas Coach’u gizlemez. Günlük Keşif için yetkisi sınırlı, AI kullanmayan yayın komutu ve kesin commit sonrası geri okuma hazırlandı. Hesap dışa aktarımı hedef ve keşif yanıtlarını kapsar. Uzak readiness 503 kök nedeni açık. STAGING, PROD ve manuel ürün kabulü ayrı.
+
+- **2 Aralık 2026 · LOCAL Atlas animasyonu.** Unified Backend önizlemesinde önceki 60 FPS çalışma videosu yeniden etkin. Yerel çalıştırıcı mevcut dosyayı SHA-256 doğrulamasıyla önizlemeye ekler. Yayın adayı statik Atlas görselini kullanır.
+
+- **2 Aralık 2026 · LOCAL Coach ve hedef kartı düzeni.** Coach, her iki kenarda özgün asimetrik balon köşesini kullanıyor. Mobil günlük hedefte tamamlanan kelime ve yüzde, tam genişlikteki ilerleme çubuğunun üstünde aynı hizada.
+
+- **2 Aralık 2026 · LOCAL Coach kuyruğu ve hedef kartı.** Sohbet balonunun kuyruğu yerleştiği kenara bakıyor. Mobil hedef kartında başlık, günlük sayı ve ilerleme ayrı görsel ağırlıklara sahip.
+
+- **2 Aralık 2026 · LOCAL mobil düzen ve Coach konumu.** Kısa telefon ekranında hero ve Günlük Keşif daha kompakt. Marka çizgisi başlığın son söz grubuna bağlı. Atlas balonu dokunma, fare veya klavyeyle iki kenarda istenen yüksekliğe taşınır. Kaydedilmiş konum yenilemede korunur. Bu LOCAL değişiklikler önceki backend kabulünün üzerine uygulanır. STAGING readiness 503 kök nedeni ve manuel ürün kabulü açık.
+
+- **1 Aralık 2026 · V5.5.1 Unified Final Polish.** LOCAL ana sayfaya seçili ayın hedef günleri, benzersiz çalışılan ve eklenen kelimeleri, tüm zamanların seri rekoru, kompakt ay navigasyonu, Günlük Keşif yerel gün sayacı, ortak Inspector ve UK/US kontrolleri eklendi. Coach konumu dört köşeden biri olarak ayarlanabiliyor. Soru cümlesi, cevap sonrasında ortak Inspector kullanıyor. Sınırlı mock üretim çekirdeği yerel dosya deposuyla test edilir. 30 soru ve 30 ifadeden oluşan paketli havuz uygulamada aktiftir. Gerçek sağlayıcı ve uzak zamanlayıcı kapalıdır. Önceki readiness 503 kök nedeni açık. Görsel kabul ve ayrı yayın kararı bekleniyor.
+
+- **1 Aralık 2026 · V5.5 Design Precision.** İzole LOCAL adayda Günlük Keşif dört seçenekli 30 YDS sorusu ve 30 akademik ifade sunar. İstanbul günü ve hesap izolasyonu korunur. Kategoriler 2 Aralık’tan başlayarak döngüye dengeli yayılır. Keşif kartları içerikle boyutlanan ortak alanlara, takvim daha kompakt Royal Iris düzenine sahip. Takvim açıldığında ay adı, tamamlanma ve rekor karşılaştırması görünür. Ana sayfa, kütüphane ve öğrenme sonuçlarındaki temel sayaçlarda ortak Number Ticker kullanılır. V5.4.4 HTTP 503 kök nedeni doğrulanmadı. Manuel ürün kabulü ve ayrı yayın onayı bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.4 responsive.** LOCAL ana sayfa, kullanılabilir alana göre yerleşen hero ve kütüphane kartları, dar ekranda taşmayan menü ve ay değişiminde sabit yüksekliğini koruyan çalışma takvimiyle güncellendi. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.4.** LOCAL ana sayfada Atlas AI Coach sabit konumlu yazma alanı, karşılama ekranında tek maskot, aktif sohbette 36 px portre, dış tıklamayla kapanma ve morphing ve açıkken sürekli görünen ışıltılar kullanan kompakt launcher metin geçişleriyle güncellendi. Çalışma takvimi seçili ayın hedef günlerini gösteriyor. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.3.** Ana sayfa takvimi varsayılan açık ve doğal yükseklikle animasyonlu. Gerçek haftalık ritim ve rekor özeti, yalnız tekrar gerektiren kelimelerde görünen öneri, navbar çizgisi ve sahne köşeleri güncellendi. Yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.2.** Ana sayfa hizalaması, %0 hedef çubuğu, çalışma takvimi, kütüphane kartları ve navigasyonun görsel ayrıntıları güncellendi. LOCAL inceleme mevcut 60 FPS videoyu, yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.1.** Ana sayfa gerçek kütüphane durumuna göre çalışma önerir. Düzenlenmiş 60 FPS animasyon mevcut loopback uygulamasındaki manuel inceleme build’inde kullanılır. Yayın adayı statik Atlas’ı kullanır. Manuel ürün kabulü ve ayrı STAGING izni bekleniyor.
+
+- **1 Aralık 2026 · Focused Hero V5.4.** Özel LOCAL inceleme, mevcut 60 FPS Atlas videosunun sürekli oynatılması için güncellendi. Statik Atlas kullanan yayın adayı mevcut ürün işlevlerini koruyor. Teknik ve medya kanıtları V5.4 tesliminde. Manuel kabul ve ayrı STAGING onayı bekleniyor.
+
+- **30 Kasım 2026 · Focused Hero V5.3.** LOCAL aday, statik Atlas maskotu, tekrar grubu, ortak çalışma serisi ve Coach yüzeyleriyle güncellendi. Animasyon karşılaştırması ayrı loopback önizlemesinde. Teknik kabul kanıtı V5.3 tesliminde. Manuel ürün kabulü ve ayrı STAGING onayı bekleniyor.
+
+- **30 Kasım 2026 · Step 7B.4.** Önceki adayın ürün kabulü reddedildi. Premium modernizasyon, yerel izole çalışma ağacında gerçek React ekranlarına uygulandı. Diğer LOCAL oturum korundu. Focused Hero V5 LOCAL çalışıyor. Maskot görselleri korunarak navbar pusulası amblemle eşleştirildi ve ortak renk sistemi ile ana sayfa ayrıntıları düzenlendi. Focused Hero V5.1, navbar tema geçişi, ana sayfa sayaçları, çalışma butonu ve sonuç doğruluğu için Atlas Motion stilini kullanır. Highlighter bağımlılığı mevcut olmadığı için V5 alt çizgisi korundu. Focused Hero V5.2 tema geçişini, sağ alt Coach erişimini ve çalışma serisi takvimini güncelliyor. LOCAL manuel kabul ürün sahibini bekliyor. Gerçek AI ve yayın kapsam dışı.
+
+- **27 Kasım 2026 · LOCAL temel kabul.** Step 1 ön denetimi, Step 2 veri/güvenlik, Step 3 kalite ve Step 4 Recovery kabulü tamamlandı. Ürün sahibi korumalı disk provasını PASS bildirdi. SessionId `3a695cbac73d4c8e89d8f6b3fade7b6b`, PackageId `ca435aec67e14de7b849d7937272b726`, backup 2834 ms. [Recovery kanıtı](../architecture/recovery-operations.md).
+- **Step 5.** Ürün sahibi LOCAL kabulünü tamamladı. Önceki Windows release 25/25 PASS (0). 58 arşiv kaydı ve 30 temizlik sonucu doğrulandı. [Kapanış ve testler](../architecture/quality.md).
+- **Step 6.** Bütünleşik LOCAL release 25/25 PASS (exit 0). Step 6 LOCAL teknik kabulü önerilir. Test edilen fingerprint `9b350f9eaf23b23e3a0712eaa4609b90eb58a1ba72c8f4f6bfc6056bf84e0a00`. Kanıtlar `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364/step-6-local-acceptance-313717aa` altında. PRE, gerçek Gemini ve cihaz testleri bekliyor.
+- **Step 7A.** Salt okunur envanter tamamlandı. GitHub `atlas-staging` ve taslak #30 doğrulandı. 7B BLOCKED. Güncel PRE katalog/Recovery, Render ve Vercel hedef/tetikleyici kanıtı ve ayrı toplu onay bekleniyor. Rapor `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364/step-7a-staging-transition-9caa1f8d` altında.
+- **Step 7 kapsam ve temizlik.** GitHub’da `main`, `atlas-staging` ve #30 aday dalı kaldı. LOCAL temizlik ve tarihsel Git bundle kabul edildi.
+- **Step 7 nihai LOCAL adayı.** PR #30 tabanına göre kaynak farkı, release kanıtı ve koşullu 7B onay paketi `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364/step-7-final-rc-eda9fe51` altında. PRE katalog, uyumlu geri dönüş ve ayrı 7B onayı geçişin önkoşullarıdır.
+- **Repository mimarisi.** Buna ait LOCAL aday, kaynak snapshot'ı ve koşullu PRE geçiş paketi `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364/enterprise-repository-review-9bccbeac` altında. PRE migration uzlaştırması, doğrulanmış Recovery noktası ve ayrı onay geçiş önkoşullarıdır.
+- **Fiziksel repository düzeni.** Playwright girişleri ve test altyapısı `frontend/config/playwright/` altında. Koşu çıktıları `.artifacts/` altında.
+- **Nihai Enterprise LOCAL adayı.** Büyük modüller domain ve lifecycle sınırlarına göre ayrıldı. [Mimari denetim](../architecture/overview.md#refactoring-policy) private import, yerleşim ve takip edilen çıktı ihlallerini yakalar. Bu adayın ham release sonucu ve kaynak fingerprint’i `YDS-Atlas-Final-Enterprise-Engineering-Review.zip` tesliminde doğrulanır.
+- **Definitive Architecture LOCAL adayı.** Öğrenme, sohbet, kütüphane, Control Center ve backend HTTP/AI ayrımları uygulandı. Merkezi policy büyük modül büyümesini ve yanlış yerleşimi engelliyor. Nihai fingerprint ve ham release sonucu `YDS-Atlas-Definitive-Architecture-Closure.zip` kanıtındadır.
+- **Yol haritası.** Step 6 bütünleşik LOCAL kabulü, Step 7 PRE geçişi, Step 8 PRE testleri, Step 9 PRE kabulü ve Step 10 PROD kabulü. Sonraki aşama ürün sahibi onayı gerektirir.
+- **Hosted kabul.** PRE kimlik, Auth, TLS, büyük arşiv streaming ve hosted restore açık. PROD bağımsız saklama, monoton witness, kesintisiz çalıştırıcı ve dış alarm teslimi bekliyor. Gerçek DPAPI export/import, fiziksel ikinci cihaz ve Vault anahtarı ayrı kabul ister. [Yayın yol haritası](../deployment.md).
+- **Kanıt saklama.** Tarihsel diff, ham rapor ve görsel manifesti `%LOCALAPPDATA%/AtlasProjectArchive-Step5-8cb89364` altındadır. Korunan Recovery yedekleri ve anahtarlar yerindedir.

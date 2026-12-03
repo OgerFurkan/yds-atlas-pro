@@ -323,9 +323,7 @@ for (const score of [90, 20]) {
       const studyCard = page.getByRole("button", { name: "1. günün kelimeleriyle çalış" });
       await expect(studyCard).toBeEnabled();
       await expect(studyCard).toHaveAccessibleDescription(
-        score >= 80
-          ? /gündeki tüm kelimeler öğrenildi/
-          : /doğrulanmış 2 kolay, 1 orta, 2 YDS örneği/,
+        score >= 80 ? /gündeki tüm kelimeler öğrenildi/ : /Türkçeye çevrilmiş beş farklı örnek/,
       );
       await expect(page).toHaveURL(/#library/);
       await page.getByRole("button", { name: "1. günü aç, 1 kelimeyi yönet" }).click();

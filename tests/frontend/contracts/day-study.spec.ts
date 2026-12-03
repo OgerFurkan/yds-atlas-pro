@@ -281,13 +281,16 @@ test("a 502 after saving one word leaves partial progress visible and retry open
   expect(fixture.requests.saved).toEqual(incompleteDayWords.map((word) => word.id));
 });
 
-test("bulk day completion repairs five untiered examples and preserves the already ready word", async ({
+test("bulk day completion repairs missing translations and preserves the already ready word", async ({
   page,
 }) => {
   const [first, second, third] = readyDayWords;
   const legacy = {
     ...first,
-    examples: first.examples.map(({ difficulty: _difficulty, ...example }) => example),
+    examples: first.examples.map(({ sentence, translation }, index) => ({
+      sentence,
+      translation: index === 0 ? "" : translation,
+    })),
   };
   const fixture = await installDayStudyMock(page, {
     words: [legacy, second, { ...third, examples: [] }],

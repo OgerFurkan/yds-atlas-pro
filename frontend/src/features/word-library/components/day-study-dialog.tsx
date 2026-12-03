@@ -26,6 +26,7 @@ export function DayStudyDialog({
   accountId,
   canRestudy,
   busy,
+  starting,
   blocked,
   onClose,
   onStart,
@@ -39,6 +40,7 @@ export function DayStudyDialog({
   accountId: string | null;
   canRestudy: boolean;
   busy: boolean;
+  starting: boolean;
   blocked: boolean;
   onClose: () => void;
   onStart: (selected: WordEntry[]) => void;
@@ -309,14 +311,16 @@ export function DayStudyDialog({
 
         <footer className="shrink-0 space-y-2 border-t border-[var(--atlas-ui-border)] bg-[var(--atlas-ui-surface)] px-5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3 sm:pb-4">
           <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
-            {draftConflict
-              ? text("draftConflict")
-              : blocked && !openStudy
-                ? text("checking")
-                : text("history")}
+            {starting
+              ? text("savingPlan")
+              : draftConflict
+                ? text("draftConflict")
+                : blocked && !openStudy
+                  ? text("checking")
+                  : text("history")}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" type="button" onClick={onClose}>
+            <Button variant="outline" type="button" disabled={starting} onClick={onClose}>
               {t("library.daily.manage.confirmCancel")}
             </Button>
             {!openStudy && (

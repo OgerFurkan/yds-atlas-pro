@@ -30,6 +30,7 @@ export function DailyPlanView({
   error,
   onGroupSizeChange,
   onStudyGroup,
+  startingStudy,
   canRestudy,
   openStudy: currentStudy,
   studyDraftConflict,
@@ -57,7 +58,8 @@ export function DailyPlanView({
   words: WordEntry[];
   error?: string;
   onGroupSizeChange: (size: number) => void;
-  onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => void;
+  onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => Promise<boolean>;
+  startingStudy: boolean;
   canRestudy: boolean;
   openStudy?: OpenStudyTask;
   studyDraftConflict?: boolean;
@@ -103,7 +105,7 @@ export function DailyPlanView({
   const visibleGroups = showAll ? plan.groups : compactGroups;
   const study = useDayStudy({
     plan,
-    onStudyGroup,
+    onStudyGroup: (group) => void launchGroup(group),
     onSaveStudyWord,
     listStudyWords,
     studyBlocked,
@@ -144,10 +146,12 @@ export function DailyPlanView({
   }
 
   const studyGroup = studyDay === null ? undefined : plan.groups[studyDay - 1];
-  function launchStudy(words: WordEntry[], action: typeof onStudyGroup) {
+  async function launchGroup(group: DailyGroup) {
+    if (await onStudyGroup(group, canRestudy)) setStudyDay(null);
+  }
+  function launchStudy(words: WordEntry[]) {
     if (!studyGroup) return;
-    setStudyDay(null);
-    action({ ...studyGroup, playable: words.length, playableWords: words }, canRestudy);
+    void launchGroup({ ...studyGroup, playable: words.length, playableWords: words });
   }
 
   const studyFeedback = preparation && (
@@ -158,7 +162,7 @@ export function DailyPlanView({
       selectedDay={selectedDay}
       editFirstIncomplete={editFirstIncomplete}
       openDay={openDay}
-      onStudyGroup={studyDay === null ? onStudyGroup : undefined}
+      onStudyGroup={studyDay === null ? (group) => void launchGroup(group) : undefined}
     />
   );
   // Account switch never reuses a previous account's review words.
@@ -261,13 +265,15 @@ export function DailyPlanView({
           study={study}
           accountId={accountId}
           canRestudy={canRestudy}
-          busy={preparing}
+          busy={preparing || startingStudy}
+          starting={startingStudy}
           blocked={studyBlocked}
           onClose={() => {
+            if (startingStudy) return;
             study.cancelStudy();
             setStudyDay(null);
           }}
-          onStart={(chosen) => launchStudy(chosen, onStudyGroup)}
+          onStart={launchStudy}
           openStudy={currentStudy}
           draftConflict={studyDraftConflict}
           onEdit={(word) => {

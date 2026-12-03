@@ -19,10 +19,13 @@ import {
   devicePlan,
   documentOf,
   fingerprint,
+  persistedStudyDay,
+  preservesDevicePlan,
   preview,
+  projectAccountPlan,
   projectDevicePlan,
 } from "../model/account-plan-projection";
-import { buildDailyPlan, dailyPlanWordIds } from "../model/daily-groups";
+import { buildDailyPlan } from "../model/daily-groups";
 
 type PlanCommand = {
   owner: string;
@@ -90,20 +93,19 @@ export function useAccountPlan(
     setFault("");
     load();
   }, [load]);
-  const localChoice =
-    !!legacy && !accepted && JSON.stringify(state?.plan) !== JSON.stringify(legacy);
+  const localChoice = !!legacy && !accepted && !preservesDevicePlan(state?.plan, legacy);
   const { orphanIds, deviceProjection } = useMemo(
     () => projectDevicePlan(legacy, words),
     [legacy, words],
   );
   const base = useMemo(() => {
     const plan = state?.plan ?? deviceProjection ?? { size: 20, groups: [], exclusions: [] };
-    const repo = preview(plan);
-    if (owner && enabled && verify(words))
-      repo.syncWords(dailyPlanWordIds(words), undefined, true, true);
-    return documentOf(repo);
+    return owner && enabled && verify(words) ? projectAccountPlan(plan, words) : plan;
   }, [state, deviceProjection, words, verify, enabled, owner]);
   const plan = useMemo(() => buildDailyPlan(words, base.size, base.groups), [words, base]);
+  function canInitialize() {
+    return !orphanIds.length && JSON.stringify(devicePlan()) === JSON.stringify(legacy);
+  }
   function guard() {
     if (!api || !owner || !state || !enabled || getStorageScope() !== owner || !verify(words))
       throw new Error("Kütüphane veya hesap değişti. Yeniden yükle.");
@@ -135,7 +137,7 @@ export function useAccountPlan(
         setPending(null);
         observe({ owner: data.owner, revision: data.revision, plan: data.plan });
         setFault("");
-        return { added: 0, duplicates: 0 };
+        return { added: 0, duplicates: 0, accountPlan: null };
       }
       const importing = cmd.day !== undefined;
       const data = await api<{ added: number; duplicates: number }>(
@@ -161,18 +163,19 @@ export function useAccountPlan(
       if (!importing && legacy && JSON.stringify(cmd.plan) === JSON.stringify(deviceProjection))
         await acknowledge(legacy);
       setFault("");
-      return { added: data.added, duplicates: data.duplicates };
+      return { added: data.added, duplicates: data.duplicates, accountPlan: next };
     } catch (error) {
       if (
-        "kind" in cmd &&
         error instanceof ApiError &&
-        (error.code === "DAY_REMOVAL_CONFLICT" ||
-          error.code === "DAY_REMOVAL_ACTIVE" ||
-          error.code === "INVALID_DAY_REMOVAL")
+        (error.code === "PLAN_CONFLICT" ||
+          ("kind" in cmd &&
+            (error.code === "DAY_REMOVAL_CONFLICT" ||
+              error.code === "DAY_REMOVAL_ACTIVE" ||
+              error.code === "INVALID_DAY_REMOVAL")))
       ) {
         await updatePlanCommand(cmd.owner, { expected: raw, next: null });
         setPending(null);
-        if (error.code === "DAY_REMOVAL_CONFLICT") load();
+        if (error.code === "DAY_REMOVAL_CONFLICT" || error.code === "PLAN_CONFLICT") load();
       }
       throw error;
     } finally {
@@ -180,18 +183,56 @@ export function useAccountPlan(
       setBusy(false);
     }
   }
-  async function submit(doc: PrivatePlan) {
-    const { state } = guard();
-    await send({
-      owner: state.owner,
-      revision: state.revision,
+  async function submit(doc: PrivatePlan, expected = guard().state) {
+    const result = await send({
+      owner: expected.owner,
+      revision: expected.revision,
       command: crypto.randomUUID(),
       plan: doc,
     });
+    return result.accountPlan;
+  }
+  async function ensureStudyDay(day: number, ids: readonly string[], signal: AbortSignal) {
+    const { api, state: current } = guard();
+    const latest = accountPlanSchema.parse(await api("/api/account/plan", { signal }));
+    signal.throwIfAborted();
+    if (latest.owner !== current.owner || latest.revision < current.revision)
+      throw new Error("Sunucu planı doğrulanamadı.");
+    guard();
+    observe(latest);
+    const includesSelection = (plan: PrivatePlan | null) => {
+      const assigned = new Set(plan?.groups.find((group) => group.day === day)?.words);
+      return ids.length > 0 && ids.every((id) => assigned.has(id));
+    };
+    if (includesSelection(latest.plan)) return "ready";
+
+    const device = devicePlan();
+    const deviceChanged = JSON.stringify(device) !== JSON.stringify(legacy);
+    if (deviceChanged) {
+      load();
+      return "changed";
+    }
+    if (
+      (!latest.plan && orphanIds.length) ||
+      (latest.plan && device && !accepted && !preservesDevicePlan(latest.plan, device))
+    )
+      return "review";
+
+    const projection = projectAccountPlan(
+      latest.plan ?? deviceProjection ?? { size: 20, groups: [], exclusions: [] },
+      words,
+    );
+    if (!includesSelection(projection)) return "changed";
+    const doc = latest.plan ? persistedStudyDay(latest.plan, projection, day) : projection;
+    signal.throwIfAborted();
+    await submit(doc, latest);
+    signal.throwIfAborted();
+    guard();
+    return "ready";
   }
   async function change<T>(fn: (repo: DailyWordGroupsRepository) => T, size?: number) {
     guard();
-    if (!state?.plan) throw new Error("Önce hesap planını başlat.");
+    if (!state?.plan && !canInitialize()) throw new Error("Cihazdaki planı incele.");
     const repo = preview(base);
     const result = fn(repo);
     const doc = documentOf(repo);
@@ -205,9 +246,11 @@ export function useAccountPlan(
     return result;
   }
   async function importDay(inputs: WordInput[], day: number, createOnly = false) {
-    const { state } = guard();
-    if (!state.plan) throw new Error("Önce hesap planını başlat.");
+    const { state: current } = guard();
     try {
+      if (!current.plan && !canInitialize()) throw new Error("Cihazdaki planı incele.");
+      const state = current.plan ? current : await submit(base, current);
+      if (!state?.plan) throw new Error("Hesap planı doğrulanamadı.");
       return await send({
         owner: state.owner,
         revision: state.revision,
@@ -282,6 +325,7 @@ export function useAccountPlan(
       }
     },
     choiceRevision: state?.revision,
+    ensureStudyDay,
     importDay,
     setGroupSize: async (size: number) => {
       try {

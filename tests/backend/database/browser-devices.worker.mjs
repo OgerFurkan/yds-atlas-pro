@@ -44,25 +44,15 @@ async function verify() {
     }
     const first = pages[0],
       second = pages[1];
-    await first.goto(origin + "#library");
-    await first.getByRole("tab", { name: "Günlük Plan" }).click();
-    const label = "Hesap planını başlat";
-    await first.getByRole("button", { name: label, exact: true }).click();
-    const creation = first.getByRole("dialog", { name: label });
-    const [response] = await Promise.all([
-      first.waitForResponse(
-        (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "PUT",
-      ),
-      creation.getByRole("button", { name: label, exact: true }).click(),
-    ]);
-    assert.equal(response.status(), 200);
-    const saved = await response.json();
-    assert.equal(saved.owner, owner);
     const read = second.waitForResponse(
       (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "GET",
     );
     await second.goto(origin + "#library");
-    assert.deepEqual(await (await read).json(), saved);
+    assert.deepEqual(await (await read).json(), {
+      owner,
+      revision: 0,
+      plan: null,
+    });
     await first.close();
     const reopened = await devices[0].newPage();
     reopened.setDefaultTimeout(10000);
@@ -252,11 +242,37 @@ async function playAssessment(page, second) {
     p.waitForResponse(
       (r) => new URL(r.url()).pathname.startsWith(root) && r.request().method() === method,
     );
-  await page.goto(origin + "#game");
-  await page.getByRole("tab", { name: "Kütüphanem" }).click();
+  await page.goto(origin + "#library");
+  await page.getByRole("tab", { name: "Günlük Plan" }).click();
+  await page.getByText("Hazır: 20 / 20", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
   const opening = response(page, "POST");
-  await page.getByRole("button", { name: "Günlük göreve başla", exact: true }).click();
-  let view = await (await opening).json();
+  const assignment = page.waitForResponse(
+    (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "PUT",
+  );
+  const picker = page.getByRole("dialog", { name: "Nasıl çalışmak istersin?" });
+  await picker.getByRole("button", { name: "Çalışmaya başla · 20 kelime", exact: true }).click();
+  const saveResponse = await assignment;
+  assert.equal(saveResponse.status(), 200);
+  const saved = await saveResponse.json();
+  assert.equal(saved.owner, owner);
+  assert.equal(saved.revision, 1);
+  assert.equal(saved.plan.groups.find(({ day }) => day === 1)?.words.length, 20);
+  const started = await opening;
+  assert.equal(started.status(), 200);
+  const start = started.request().postDataJSON();
+  assert.equal(start.dayStudy, true);
+  assert.equal(start.day, 1);
+  assert.deepEqual([...start.words].sort(), [...saved.plan.groups[0].words].sort());
+  const reread = second.waitForResponse(
+    (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "GET",
+  );
+  await second.reload();
+  assert.deepEqual(await (await reread).json(), saved);
+  console.log(
+    "PASS projected 20-word day saved once, started from the picker and read on an independent device",
+  );
+  let view = await started.json();
   assert.equal(view.total, 20);
   await page.getByRole("button", { name: "Ara ver", exact: true }).click();
   await page.waitForURL("**/#home");

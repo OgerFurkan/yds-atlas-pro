@@ -1,6 +1,7 @@
 import { type PrivatePlan, privatePlanSchema, type WordEntry } from "@yds-atlas/shared";
 import { storageKeys } from "@/shared/lib/storage-keys";
 import { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
+import { dailyPlanWordIds } from "./daily-groups";
 
 export function preview(plan: PrivatePlan) {
   const values = new Map<string, unknown>([
@@ -52,4 +53,33 @@ export function projectDevicePlan(legacy: PrivatePlan | null, words: WordEntry[]
       }
     : legacy;
   return { orphanIds: missing, deviceProjection: projection };
+}
+
+export function projectAccountPlan(plan: PrivatePlan, words: WordEntry[]) {
+  const repo = preview(plan);
+  repo.syncWords(dailyPlanWordIds(words), undefined, true, true);
+  return documentOf(repo);
+}
+
+export function preservesDevicePlan(server: PrivatePlan | null | undefined, device: PrivatePlan) {
+  if (!server || server.size !== device.size) return false;
+  const excluded = new Set(server.exclusions);
+  const assigned = new Map(server.groups.map(({ day, words }) => [day, new Set(words)]));
+  return (
+    device.exclusions.every((id) => excluded.has(id)) &&
+    device.groups.every(({ day, words }) => words.every((id) => assigned.get(day)?.has(id)))
+  );
+}
+
+export function persistedStudyDay(
+  server: PrivatePlan,
+  projection: PrivatePlan,
+  day: number,
+): PrivatePlan {
+  // The derived plan only fills unassigned slots. Save this day's additions,
+  // leaving other days and explicit exclusions as the server last recorded them.
+  const projectedDay = projection.groups.find((group) => group.day === day);
+  if (!projectedDay) return server;
+  const groups = [...server.groups.filter((group) => group.day !== day), projectedDay];
+  return { ...server, groups: groups.sort((first, second) => first.day - second.day) };
 }

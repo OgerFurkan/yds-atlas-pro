@@ -1,5 +1,6 @@
 import type { WordEdit, WordEntry, WordInput } from "@yds-atlas/shared";
 import { CirclePlus, ListFilter } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { BulkWordDialog } from "@/features/word-library/components/bulk-word-dialog";
 import { DailyPlanView } from "@/features/word-library/components/daily-plan-view";
@@ -18,6 +19,7 @@ import type { DailyGroup, OpenStudyTask } from "@/features/word-library/model/da
 import type { WordAddMode } from "@/features/word-library/model/manual-word-import";
 import type { WordFillProgress } from "@/features/word-library/model/prepare-word-inputs";
 import type { GroupFilter } from "@/features/word-library/model/word-library-view";
+import { ApiError } from "@/shared/api/api-client";
 import type { Notify } from "@/shared/lib/notify";
 import { localFixtureProfile } from "@/shared/lib/storage-scope";
 import { Button } from "@/shared/ui/button";
@@ -112,6 +114,51 @@ export function WordLibraryPage({
   const selection = useWordSelection();
   const maintenance = useLibraryMaintenance({ words, automaticLegacyRepair, accountId, onNotify });
   const libraryGuide = useLibraryGuide({ activeView });
+  const [planReviewOpen, setPlanReviewOpen] = useState(false);
+  const [startingStudy, setStartingStudy] = useState(false);
+  const studyStart = useRef<AbortController | null>(null);
+  useEffect(() => () => studyStart.current?.abort(), []);
+  async function startStudy(group: DailyGroup, dayStudy?: boolean) {
+    if (!cloudPlanEnabled || !dayStudy) {
+      onStudyGroup(group, dayStudy);
+      return true;
+    }
+    if (studyStart.current || cloud.busy) return false;
+    const operation = new AbortController();
+    studyStart.current = operation;
+    setStartingStudy(true);
+    try {
+      const result = await cloud.ensureStudyDay(
+        group.day,
+        group.playableWords.map(({ id }) => id),
+        operation.signal,
+      );
+      if (operation.signal.aborted) return false;
+      if (result === "review") {
+        setPlanReviewOpen(true);
+        return true;
+      }
+      if (result === "changed") {
+        onNotify.error(t("library.daily.studyPicker.planChanged"));
+        return false;
+      }
+      onStudyGroup(group, dayStudy);
+      return true;
+    } catch (error) {
+      if (!operation.signal.aborted)
+        onNotify.error(
+          t(
+            error instanceof ApiError && error.code === "PLAN_CONFLICT"
+              ? "library.daily.studyPicker.planChanged"
+              : "library.daily.studyPicker.planSaveFailed",
+          ),
+        );
+      return false;
+    } finally {
+      studyStart.current = null;
+      if (!operation.signal.aborted) setStartingStudy(false);
+    }
+  }
   const {
     formOpen,
     bulkOpen,
@@ -222,9 +269,14 @@ export function WordLibraryPage({
         />
       </div>
 
-      {activeView === "plan" && cloudPlanEnabled && cloud.choice && (
+      {activeView === "plan" && cloudPlanEnabled && (cloud.choice || planReviewOpen) && (
         <div className="mt-3 flex justify-end">
-          <LibraryPlanReconciliation cloud={cloud} words={words} />
+          <LibraryPlanReconciliation
+            cloud={cloud}
+            words={words}
+            open={planReviewOpen}
+            onOpenChange={setPlanReviewOpen}
+          />
         </div>
       )}
       {activeView === "plan" ? (
@@ -235,18 +287,8 @@ export function WordLibraryPage({
           words={words}
           error={daily.error}
           onGroupSizeChange={daily.setGroupSize}
-          onStudyGroup={(group, dayStudy) => {
-            if (cloudPlanEnabled && dayStudy) {
-              const assigned = new Set(
-                cloud.server?.groups.find(({ day }) => day === group.day)?.words,
-              );
-              if (!cloud.server || group.playableWords.some(({ id }) => !assigned.has(id))) {
-                onNotify.error(t("library.daily.studyPicker.planNotSynced"));
-                return;
-              }
-            }
-            onStudyGroup(group, dayStudy);
-          }}
+          onStudyGroup={startStudy}
+          startingStudy={startingStudy}
           canRestudy={canRestudy}
           openStudy={openStudy}
           studyDraftConflict={studyDraftConflict}

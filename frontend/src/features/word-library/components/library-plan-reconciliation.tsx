@@ -77,149 +77,163 @@ export function PendingPlanCommand({
 export function LibraryPlanReconciliation({
   cloud,
   words,
+  open,
+  onOpenChange,
 }: {
   cloud: AccountPlan;
   words: WordEntry[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
-  const [replace, setReplace] = useState(false);
-  const [revision, setRevision] = useState<number>();
-  const [source, setSource] = useState<PrivatePlan | null>(null);
   const labels = new Map(words.map((word) => [word.id, word.word]));
   const title = cloud.legacy ? t("accountData.reviewTitle") : t("accountData.start");
-  async function save() {
-    if (await cloud.chooseLocal(revision, source)) setOpen(false);
-  }
-
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (cloud.busy) return;
-        if (next) {
-          setRevision(cloud.choiceRevision);
-          setSource(cloud.legacy);
-          setReplace(false);
-        }
-        setOpen(next);
-      }}
-    >
+    <Dialog open={open} onOpenChange={(next) => !cloud.busy && onOpenChange(next)}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="w-fit">
           <CalendarDays aria-hidden="true" size={16} /> {title}
         </Button>
       </DialogTrigger>
-      <DialogContent>
-        <DialogHeader className="block pr-14">
-          <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>
-            {t(
-              cloud.legacy
-                ? cloud.server
-                  ? "accountData.reviewHint"
-                  : "accountData.reviewWithoutAccountPlan"
-                : "accountData.startHint",
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4 p-5">
-          {cloud.legacy && (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {(
-                [
-                  ["accountData.local", cloud.legacy, HardDrive],
-                  ["accountData.remote", cloud.server, Cloud],
-                ] as const
-              ).map(([label, doc, Icon]) => (
-                <div
-                  key={label}
-                  className="min-w-0 space-y-2 rounded-xl border border-border bg-muted/30 p-3"
-                >
-                  <h3 className="flex items-center gap-2 text-sm font-semibold">
-                    <Icon size={16} /> {t(label)}
-                  </h3>
-                  {doc ? (
-                    <>
-                      <p className="text-sm">{t("accountData.size", { size: doc.size })}</p>
-                      <details className="text-sm text-muted-foreground">
-                        <summary className="cursor-pointer">
-                          {t("accountData.planDetails", { count: doc.groups.length })}
-                        </summary>
-                        <ul className="mt-2 max-h-40 space-y-2 overflow-auto break-words">
-                          {doc.groups.map((group) => (
-                            <li key={group.day}>
-                              {t("accountData.day", { day: group.day })} ·{" "}
-                              {group.words
-                                .map((id) => labels.get(id) ?? t("accountData.unlistedWord"))
-                                .join(", ")}
-                            </li>
-                          ))}
-                        </ul>
-                        <p className="mt-2">
-                          {t("accountData.excluded")} · {doc.exclusions.length}
-                        </p>
-                      </details>
-                    </>
-                  ) : (
-                    <p className="text-sm text-muted-foreground">{t("accountData.noPlan")}</p>
-                  )}
-                </div>
-              ))}
-            </div>
+      {open && (
+        <PlanReconciliationContent
+          cloud={cloud}
+          labels={labels}
+          title={title}
+          close={() => onOpenChange(false)}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function PlanReconciliationContent({
+  cloud,
+  labels,
+  title,
+  close,
+}: {
+  cloud: AccountPlan;
+  labels: Map<string, string>;
+  title: string;
+  close: () => void;
+}) {
+  const { t } = useTranslation();
+  const [replace, setReplace] = useState(false);
+  const [revision] = useState(cloud.choiceRevision);
+  const [source] = useState<PrivatePlan | null>(cloud.legacy);
+  async function save() {
+    if (await cloud.chooseLocal(revision, source)) close();
+  }
+
+  return (
+    <DialogContent>
+      <DialogHeader className="block pr-14">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>
+          {t(
+            cloud.legacy
+              ? cloud.server
+                ? "accountData.reviewHint"
+                : "accountData.reviewWithoutAccountPlan"
+              : "accountData.startHint",
           )}
-          {cloud.orphanIds.length > 0 && (
-            <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
-              {t("accountData.orphans", { count: cloud.orphanIds.length })}
-            </p>
+        </DialogDescription>
+      </DialogHeader>
+      <div className="space-y-4 p-5">
+        {cloud.legacy && (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {(
+              [
+                ["accountData.local", cloud.legacy, HardDrive],
+                ["accountData.remote", cloud.server, Cloud],
+              ] as const
+            ).map(([label, doc, Icon]) => (
+              <div
+                key={label}
+                className="min-w-0 space-y-2 rounded-xl border border-border bg-muted/30 p-3"
+              >
+                <h3 className="flex items-center gap-2 text-sm font-semibold">
+                  <Icon size={16} /> {t(label)}
+                </h3>
+                {doc ? (
+                  <>
+                    <p className="text-sm">{t("accountData.size", { size: doc.size })}</p>
+                    <details className="text-sm text-muted-foreground">
+                      <summary className="cursor-pointer">
+                        {t("accountData.planDetails", { count: doc.groups.length })}
+                      </summary>
+                      <ul className="mt-2 max-h-40 space-y-2 overflow-auto break-words">
+                        {doc.groups.map((group) => (
+                          <li key={group.day}>
+                            {t("accountData.day", { day: group.day })} ·{" "}
+                            {group.words
+                              .map((id) => labels.get(id) ?? t("accountData.unlistedWord"))
+                              .join(", ")}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-2">
+                        {t("accountData.excluded")} · {doc.exclusions.length}
+                      </p>
+                    </details>
+                  </>
+                ) : (
+                  <p className="text-sm text-muted-foreground">{t("accountData.noPlan")}</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {cloud.orphanIds.length > 0 && (
+          <p className="rounded-lg bg-muted p-3 text-sm text-muted-foreground">
+            {t("accountData.orphans", { count: cloud.orphanIds.length })}
+          </p>
+        )}
+        {replace && (
+          <p className="rounded-lg border border-border p-3 text-sm">{t("accountData.replace")}</p>
+        )}
+        {cloud.choiceError && (
+          <p role="alert" className="text-sm text-destructive">
+            {cloud.choiceError}
+          </p>
+        )}
+        <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          {cloud.server && !replace && (
+            <Button
+              onClick={() =>
+                void cloud.chooseServer().then((ok) => {
+                  if (ok) close();
+                })
+              }
+              disabled={cloud.busy}
+            >
+              {t("accountData.keep")}
+            </Button>
           )}
           {replace && (
-            <p className="rounded-lg border border-border p-3 text-sm">
-              {t("accountData.replace")}
-            </p>
-          )}
-          {cloud.choiceError && (
-            <p role="alert" className="text-sm text-destructive">
-              {cloud.choiceError}
-            </p>
-          )}
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-            {cloud.server && !replace && (
-              <Button
-                onClick={() =>
-                  void cloud.chooseServer().then((ok) => {
-                    if (ok) setOpen(false);
-                  })
-                }
-                disabled={cloud.busy}
-              >
-                {t("accountData.keep")}
-              </Button>
-            )}
-            {replace && (
-              <Button variant="ghost" onClick={() => setReplace(false)} disabled={cloud.busy}>
-                {t("common.cancel")}
-              </Button>
-            )}
-            <Button
-              variant={cloud.server ? (replace ? "destructive" : "outline") : "default"}
-              disabled={cloud.busy}
-              onClick={() => {
-                if (cloud.server && !replace) setReplace(true);
-                else void save();
-              }}
-            >
-              {t(
-                replace
-                  ? "accountData.replaceAction"
-                  : cloud.legacy
-                    ? "accountData.upload"
-                    : "accountData.start",
-              )}
+            <Button variant="ghost" onClick={() => setReplace(false)} disabled={cloud.busy}>
+              {t("common.cancel")}
             </Button>
-          </div>
+          )}
+          <Button
+            variant={cloud.server ? (replace ? "destructive" : "outline") : "default"}
+            disabled={cloud.busy}
+            onClick={() => {
+              if (cloud.server && !replace) setReplace(true);
+              else void save();
+            }}
+          >
+            {t(
+              replace
+                ? "accountData.replaceAction"
+                : cloud.legacy
+                  ? "accountData.upload"
+                  : "accountData.start",
+            )}
+          </Button>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </DialogContent>
   );
 }

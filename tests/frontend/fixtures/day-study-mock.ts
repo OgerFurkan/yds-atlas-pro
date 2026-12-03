@@ -1,7 +1,9 @@
 import { mockOrigin } from "../../../frontend/config/playwright/loopback";
 import type { Page } from "../../../frontend/config/playwright/test-fixtures";
 import {
+  type AccountPlan,
   type GameSession,
+  type PrivatePlan,
   type WordEntry,
   wordEntrySchema,
 } from "../../../packages/shared/src/index";
@@ -54,6 +56,9 @@ export async function installDayStudyMock(
     importStatus?: () => number;
     online?: boolean;
     groups?: { day: number; words: string[] }[];
+    accountPlan?: PrivatePlan | null;
+    devicePlan?: PrivatePlan;
+    planWrite?: (plan: PrivatePlan) => number;
   },
 ) {
   const context = page.context();
@@ -65,15 +70,21 @@ export async function installDayStudyMock(
     imports: 0,
     importCommands: [] as string[],
     deletes: 0,
+    planWrites: [] as PrivatePlan[],
   };
   let nextWord = 200;
   const group = { day: 1, words: words.map((word) => word.id) };
-  const plan = {
+  const accountPlan = options.accountPlan;
+  const plan: AccountPlan = {
     owner,
-    revision: 1,
-    plan: { size: 20, groups: options.groups ?? [group], exclusions: [] },
+    revision: accountPlan === null ? 0 : 1,
+    plan:
+      accountPlan === undefined
+        ? { size: 20, groups: options.groups ?? [group], exclusions: [] }
+        : accountPlan,
   };
-  const planProtocol = options.importStatus || options.groups ? 1 : undefined;
+  const planProtocol =
+    options.importStatus || options.groups || accountPlan !== undefined ? 1 : undefined;
   let session: { snapshot: GameSession; revision: number } | null = null;
   const accessToken = [
     btoa(JSON.stringify({ alg: "HS256", typ: "JWT" })),
@@ -114,6 +125,19 @@ export async function installDayStudyMock(
       });
     if (path === "/api/account/plan" && request.method() === "GET" && planProtocol)
       return route.fulfill({ json: plan });
+    if (path === "/api/account/plan" && request.method() === "PUT" && planProtocol) {
+      const command = request.postDataJSON();
+      requests.planWrites.push(command.plan);
+      const status = options.planWrite?.(command.plan) ?? 200;
+      if (command.owner !== owner || command.revision !== plan.revision || status === 409)
+        return route.fulfill({
+          status: 409,
+          json: { code: "PLAN_CONFLICT", error: "Plan değişti." },
+        });
+      plan.plan = command.plan;
+      plan.revision++;
+      return route.fulfill({ json: plan });
+    }
     if (path === "/api/learning/online" && request.method() === "GET" && options.online)
       return route.fulfill({ json: { current: null } });
     if (path === "/api/words") return route.fulfill({ json: words });
@@ -219,9 +243,23 @@ export async function installDayStudyMock(
     return route.fulfill({ status: 404, json: { error: "Bu işlem demo kapsamında değil." } });
   });
   await page.addInitScript(
-    ({ origin, userId, token, label }) => {
+    ({ origin, userId, token, label, devicePlan }) => {
       if (location.origin !== origin || sessionStorage.getItem("atlas:fixture-initialized")) return;
       sessionStorage.setItem("atlas:fixture-initialized", "1");
+      if (devicePlan) {
+        localStorage.setItem(
+          "yds-atlas-daily-word-groups-v1:" + userId,
+          JSON.stringify(devicePlan.groups),
+        );
+        localStorage.setItem(
+          "yds-atlas-daily-word-exclusions-v1:" + userId,
+          JSON.stringify(devicePlan.exclusions),
+        );
+        localStorage.setItem(
+          "yds-atlas-daily-plan-size-v1:" + userId,
+          JSON.stringify(devicePlan.size),
+        );
+      }
       sessionStorage.setItem(
         "sb-127-auth-token",
         JSON.stringify({
@@ -239,7 +277,13 @@ export async function installDayStudyMock(
         }),
       );
     },
-    { origin: demoOrigin, userId: owner, token: accessToken, label: fixtureSource },
+    {
+      origin: demoOrigin,
+      userId: owner,
+      token: accessToken,
+      label: fixtureSource,
+      devicePlan: options.devicePlan,
+    },
   );
 
   return { words, requests, getSession: () => session?.snapshot };

@@ -1,7 +1,9 @@
 /** TR daily plan translations. */
 export const trVocabularyDaily = {
   studyPicker: {
-    planNotSynced: "Puanlı çalışma için önce bu günün kelimelerini hesap planına kaydet.",
+    savingPlan: "Günün kelimeleri hesap planınla eşitleniyor…",
+    planChanged: "Hesap planı değişti. Güncel kelimeleri kontrol edip çalışmayı yeniden başlat.",
+    planSaveFailed: "Günün kelimeleri doğrulanamadı. Bağlantını kontrol edip yeniden dene.",
     eyebrow: "{{day}}. gün · Puanlı öğrenme",
     title: "Nasıl çalışmak istersin?",
     description: "Bu güne uygun çalışma kapsamını seç.",

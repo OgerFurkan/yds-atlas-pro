@@ -12,6 +12,84 @@ async function openPlan(page: Page) {
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
 }
 
+test("projected words are saved before a selected rated day and known conflicts do not replay", async ({
+  page,
+}) => {
+  const [first, second, ...others] = readyDayWords;
+  const preserved = others[0];
+  const excluded = others[1];
+  let saveStatus = 409;
+  const stored = {
+    size: 20,
+    groups: [{ day: 2, words: [preserved.id] }],
+    exclusions: [excluded.id],
+  };
+  const fixture = await installDayStudyMock(page, {
+    words: [first, second, preserved, excluded],
+    accountPlan: stored,
+    online: true,
+    planWrite: () => saveStatus,
+  });
+  const starts: { words: string[]; day: number; dayStudy: boolean }[] = [];
+  await page.route("**/api/learning/online", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    starts.push(route.request().postDataJSON());
+    await route.fulfill({
+      json: {
+        id: "f17e0000-0000-4000-8000-000000000998",
+        revision: 1,
+        status: "active",
+        phase: "flashcards",
+        step: 0,
+        group: 1,
+        groups: 1,
+        done: 0,
+        total: 1,
+        day: 1,
+        batchSize: 5,
+        lesson: first,
+      },
+    });
+  });
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  const dialog = page.getByRole("dialog", { name: "Nasıl çalışmak istersin?" });
+  await dialog.getByRole("radio", { name: "Kelimeleri kendin seç" }).check();
+  await dialog.getByRole("checkbox", { name: new RegExp(first.word) }).check();
+  const start = dialog.getByRole("button", { name: "Çalışmaya başla · 1 kelime" });
+  await start.click();
+  await expect(page.getByText(/Hesap planı değişti/)).toBeVisible();
+  await expect(start).toBeEnabled();
+  expect(starts).toHaveLength(0);
+  saveStatus = 200;
+  await start.click();
+  await expect.poll(() => starts.length).toBe(1);
+  expect(starts[0]).toMatchObject({ words: [first.id], day: 1, dayStudy: true });
+  expect(fixture.requests.planWrites).toEqual(
+    Array(2).fill({
+      ...stored,
+      groups: [{ day: 1, words: [first.id, second.id] }, ...stored.groups],
+    }),
+  );
+});
+
+test("a conflicting device plan opens comparison before any rated game or write", async ({
+  page,
+}) => {
+  const [first, second] = readyDayWords;
+  const fixture = await installDayStudyMock(page, {
+    words: [first, second],
+    online: true,
+    accountPlan: { size: 20, groups: [{ day: 2, words: [second.id] }], exclusions: [] },
+    devicePlan: { size: 20, groups: [{ day: 2, words: [first.id, second.id] }], exclusions: [] },
+  });
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  await page.getByRole("button", { name: "Çalışmaya başla · 1 kelime" }).click();
+  await expect(page.getByRole("dialog", { name: "Cihazdaki planı incele" })).toBeVisible();
+  expect(fixture.requests.planWrites).toEqual([]);
+});
+
 test("bulk import shows a real save error, retries, and reports incomplete words as saved", async ({
   page,
 }) => {

@@ -1,7 +1,9 @@
 /** EN daily plan translations. */
 export const enVocabularyDaily = {
   studyPicker: {
-    planNotSynced: "Save this day’s words to your account plan before starting scored study.",
+    savingPlan: "Syncing this day’s words with your account plan…",
+    planChanged: "Your account plan changed. Review the updated words and start again.",
+    planSaveFailed: "Could not verify this day’s words. Check your connection and try again.",
     eyebrow: "Day {{day}} · Scored study",
     title: "How would you like to study?",
     description: "Choose what to study for this day.",

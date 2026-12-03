@@ -5,11 +5,13 @@ import { test } from "node:test";
 import { runInNewContext } from "node:vm";
 
 const source = readFileSync(
-  new URL("../../../frontend/src/features/word-library/model/tiered-examples.ts", import.meta.url),
+  new URL("../../../packages/shared/src/game-engine.ts", import.meta.url),
   "utf8",
 );
 const code =
-  stripTypeScriptTypes(source, { mode: "transform" }).replace(/^export /gm, "") +
+  stripTypeScriptTypes(source, { mode: "transform" })
+    .replace(/^import\b[\s\S]*?;$/gm, "")
+    .replace(/^export /gm, "") +
   "\nObject.assign(module.exports, { hasAtlasTiers, ATLAS_TIER_ORDER });";
 const module = { exports: {} };
 runInNewContext(code, { module, exports: module.exports });

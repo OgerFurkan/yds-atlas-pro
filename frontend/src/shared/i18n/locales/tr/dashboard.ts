@@ -12,6 +12,10 @@ export const trDashboard = {
     accountSignOut: "Çıkış yap",
     sessionLoading: "Oturum kontrol ediliyor…",
     draftAdopt: "Taslağı sakla ve bulut oturumunu kullan",
+    draftConflict: "Yerel çalışma taslağın korundu",
+    draftConflictDescription:
+      "Kelimelerini ve geçmişini görüntüleyebilirsin. Öğrenmeye devam etmek için bulut oturumunu seç. Taslağın bu cihazda saklanır.",
+    draftResolveError: "Oturum doğrulanamadı. Taslağın korundu. Yeniden kontrol et.",
     draftConfirm:
       "Yerel taslağın özgün kopyasını bu cihazda saklayıp buluttaki oturumu kullan? Puan eklenmez.",
     goalSaved: "Günlük kelime hedefi {{goal}} olarak güncellendi.",

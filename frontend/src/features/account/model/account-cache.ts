@@ -13,7 +13,10 @@ import { getStorageScope } from "@/shared/lib/storage-scope";
 
 export class AccountDraftConflict extends Error {}
 
-export type AccountBootstrap = AccountState & { draftRevision?: [string, number] };
+export type AccountBootstrap = AccountState & {
+  draftRevision?: [string, number];
+  sessionConflict?: { raw: string; id: string; revision: number };
+};
 
 // Capture the receipt and its matching draft under the bootstrap profile lock.
 export function bootstrapAccount(
@@ -22,8 +25,30 @@ export function bootstrapAccount(
   owner: string,
 ): AccountBootstrap {
   if (getStorageScope() !== owner) throw new Error("Oturum değişti. Hesabı yeniden aç.");
-  cacheAccount(state, includeSession, owner);
+  try {
+    cacheAccount(state, includeSession, owner);
+  } catch (error) {
+    if (!(error instanceof AccountDraftConflict) || !state.session) throw error;
+    const raw = readStoredText(storageKeys.gameSession, owner);
+    if (raw === null) throw error;
+    return {
+      ...state,
+      sessionConflict: { raw, id: state.session.snapshot.id, revision: state.session.revision },
+    };
+  }
   const draft = readSession();
+  if (
+    !includeSession &&
+    draft &&
+    !draft.saved &&
+    !draft.discarded &&
+    !draft.localPractice &&
+    state.session?.snapshot.id === draft.id
+  ) {
+    const raw = readStoredText(storageKeys.gameSession, owner);
+    if (raw !== null)
+      return { ...state, sessionConflict: { raw, id: draft.id, revision: state.session.revision } };
+  }
   if (!draft || draft.saved || draft.tutorial || draft.id === state.session?.snapshot.id)
     return state;
   const receipt = readStoredJson(storageKeys.sessionRevision);
@@ -53,8 +78,8 @@ export function adoptRemoteSession(owner: string, original: string, state: Accou
 }
 
 // JSONB may return record keys in a different order. Array order carries progress.
-function completedProgress(session: GameSession) {
-  return JSON.stringify({ ...session, saved: true }, (_key, value) => {
+function normalizedProgress(session: GameSession) {
+  return JSON.stringify(session, (_key, value) => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return value;
     return Object.fromEntries(
       Object.keys(value)
@@ -120,12 +145,19 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
             );
           if (localActions.length > remoteActions.length) return;
           if (pending === draft.id && localActions.length === remoteActions.length) return;
-        } else if (pending === draft.id || JSON.stringify(draft) !== JSON.stringify(remote)) {
+        } else if (
+          pending === draft.id ||
+          normalizedProgress(draft) !== normalizedProgress(remote)
+        ) {
           const base = readStoredJson(storageKeys.sessionRevision);
           if (JSON.stringify(base) !== JSON.stringify([draft.id, state.session?.revision]))
             throw new AccountDraftConflict(
               "Buluttaki eski biçimli oturumun sürümü değişti. Yerel taslak korundu.",
             );
+          return;
+        } else {
+          // An equivalent legacy draft needs a receipt, not a rewrite of its original bytes.
+          writeStorage(storageKeys.sessionRevision, [draft.id, state.session?.revision], owner);
           return;
         }
       } else if (remote.id !== draft.id) {
@@ -136,7 +168,8 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
         const equivalent =
           localActions?.length && remoteActions?.length
             ? JSON.stringify(localActions) === JSON.stringify(remoteActions)
-            : completedProgress(draft) === completedProgress(remote);
+            : normalizedProgress({ ...draft, saved: true }) ===
+              normalizedProgress({ ...remote, saved: true });
         if (remote.discarded || !equivalent)
           throw new AccountDraftConflict(
             "Kapanmış bulut oturumu ile yerel ilerlemen uzlaştırılamadı. Özgün yerel taslak bu cihazda korundu.",

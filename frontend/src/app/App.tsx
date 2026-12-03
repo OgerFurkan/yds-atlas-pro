@@ -75,11 +75,12 @@ export default function App() {
       userId={auth.user?.id ?? null}
       loadingFallback={homeLoading}
     >
-      {(api, initial) => (
+      {(api, initial, draftNotice) => (
         <AppWorkspace
           auth={auth}
           api={api}
           initial={initial}
+          draftNotice={draftNotice}
           onLogin={openLogin}
           now={now}
           dashboard={dashboard}

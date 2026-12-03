@@ -271,6 +271,49 @@ test("a clean pending marker permits draft recovery while a different pending ta
   }
 });
 
+test("legacy session equality ignores JSONB key order and preserves genuine conflicts", () => {
+  const fixture = installMemoryStorage();
+  const previous = getStorageScope();
+  try {
+    setStorageScope("alice");
+    const word = localWordRepository.save({ word: "Observe" });
+    const draft = { ...createSession([word], 5), attempts: { z: 1, a: 2 } };
+    const state = accountStateSchema.parse({
+      dailyGoal: 20,
+      completedDays: [],
+      progress: [{ day: "2026-12-03", word_id: word.id }],
+      session: { revision: 7, snapshot: { ...draft, attempts: { a: 2, z: 1 } } },
+    });
+    const key = scopedStorageKey(storageKeys.gameSession);
+    const raw = JSON.stringify(draft, null, 2);
+    fixture.storage.setItem(key, raw);
+    const boot = (account: typeof state, includeSession = true) =>
+      commitLocalChanges(() => bootstrapAccount(account, includeSession, "alice"));
+    expect(boot(state).sessionConflict).toBeUndefined();
+    expect(readStorage(storageKeys.sessionRevision, null)).toEqual([draft.id, 7]);
+    expect(fixture.storage.getItem(key)).toBe(raw);
+
+    const changed = accountStateSchema.parse({
+      ...state,
+      session: { revision: 8, snapshot: { ...draft, attempts: { a: 2, z: 2 } } },
+    });
+    expect(boot(changed).sessionConflict).toEqual({ raw, id: draft.id, revision: 8 });
+    expect(boot(changed, false).sessionConflict).toEqual({ raw, id: draft.id, revision: 8 });
+    expect(fixture.storage.getItem(key)).toBe(raw);
+    expect(readStorage(storageKeys.sessionRevision, null)).toEqual([draft.id, 7]);
+    expect(readStorage(storageKeys.dailyProgress, {})).toEqual({ "2026-12-03": [word.id] });
+    expect(localWordRepository.list()).toEqual([word]);
+
+    writeStorage("atlas-preserved-drafts-v1", "invalid archive");
+    expect(() => commitLocalChanges(() => adoptRemoteSession("alice", raw, changed))).toThrow();
+    expect(fixture.storage.getItem(key)).toBe(raw);
+    expect(readStorage(storageKeys.sessionRevision, null)).toEqual([draft.id, 7]);
+  } finally {
+    setStorageScope(previous);
+    fixture.restore();
+  }
+});
+
 for (const marked of [false, true]) {
   for (const outcome of [
     "different actions",

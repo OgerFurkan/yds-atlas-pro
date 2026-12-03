@@ -1,5 +1,5 @@
 import type { WordGroup } from "@yds-atlas/shared";
-import { lazy, Suspense, useCallback, useState, useSyncExternalStore } from "react";
+import { lazy, type ReactNode, Suspense, useCallback, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { ToastContainer } from "react-toastify";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
@@ -49,6 +49,7 @@ export function AppWorkspace({
   auth,
   api,
   initial,
+  draftNotice,
   onLogin,
   now,
   dashboard,
@@ -57,6 +58,7 @@ export function AppWorkspace({
   auth: ReturnType<typeof useAuth>;
   api: ReturnType<typeof createAccountApi> | null;
   initial: AccountBootstrap | null;
+  draftNotice: ReactNode;
   onLogin: () => void;
   now: Date;
   dashboard: ReturnType<typeof useDashboardSummary>;
@@ -86,7 +88,9 @@ export function AppWorkspace({
       }),
     [complete, observeCompletion],
   );
-  const inspectorBlocked = useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame);
+  const activeLocalGame = useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame);
+  const draftBlocked = !!initial?.sessionConflict;
+  const inspectorBlocked = activeLocalGame || draftBlocked;
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
@@ -95,7 +99,7 @@ export function AppWorkspace({
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
   const online = useOnlineAssessment(onlineOwner, coachOpen || screen === "game");
   const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
-  const coachBlocked = coachSession || online.view?.status === "active";
+  const coachBlocked = draftBlocked || coachSession || online.view?.status === "active";
   const [libraryView, setLibraryView] = useState<LibraryView>(() =>
     sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
   );
@@ -174,6 +178,7 @@ export function AppWorkspace({
               : "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-9 lg:px-10"
           }
         >
+          {draftNotice}
           {auth.error && (
             <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
               {auth.error}
@@ -238,33 +243,37 @@ export function AppWorkspace({
               </Suspense>
             )
           ) : screen === "game" ? (
-            <Suspense
-              fallback={
-                <p className="py-20 text-center text-sm text-slate-500">Öğrenme rotan açılıyor…</p>
-              }
-            >
-              <LearningGamePage
-                onlineOwner={onlineOwner}
-                online={online}
-                discardOnEntry={discardOnEntry}
-                onDiscardEntryHandled={() => setDiscardOnEntry(false)}
-                onOnlineFinished={refreshProgress}
-                words={library.words}
-                listWords={library.list}
-                preset={gamePreset}
-                onPresetHandled={clearGamePreset}
-                onBack={() => {
-                  setDiscardOnEntry(false);
-                  navigate("home");
-                }}
-                onNotify={notify}
-                onAddMany={addWords}
-                onApplyScores={applyScores}
-                onPersistSession={account.persist}
-                onCompleteSession={complete ? completeSession : undefined}
-                onOpenLibrary={() => navigateLibrary()}
-              />
-            </Suspense>
+            draftBlocked ? null : (
+              <Suspense
+                fallback={
+                  <p className="py-20 text-center text-sm text-slate-500">
+                    Öğrenme rotan açılıyor…
+                  </p>
+                }
+              >
+                <LearningGamePage
+                  onlineOwner={onlineOwner}
+                  online={online}
+                  discardOnEntry={discardOnEntry}
+                  onDiscardEntryHandled={() => setDiscardOnEntry(false)}
+                  onOnlineFinished={refreshProgress}
+                  words={library.words}
+                  listWords={library.list}
+                  preset={gamePreset}
+                  onPresetHandled={clearGamePreset}
+                  onBack={() => {
+                    setDiscardOnEntry(false);
+                    navigate("home");
+                  }}
+                  onNotify={notify}
+                  onAddMany={addWords}
+                  onApplyScores={applyScores}
+                  onPersistSession={account.persist}
+                  onCompleteSession={complete ? completeSession : undefined}
+                  onOpenLibrary={() => navigateLibrary()}
+                />
+              </Suspense>
+            )
           ) : (
             <Suspense
               fallback={
@@ -283,7 +292,7 @@ export function AppWorkspace({
                 loading={library.loading}
                 verifyPlanWords={library.verifyPlanWords}
                 loadError={library.loadError}
-                automaticLegacyRepair={!!auth.user && !hasActiveLocalGame()}
+                automaticLegacyRepair={!!auth.user && !inspectorBlocked}
                 accountId={auth.user?.id ?? null}
                 cloudPlanEnabled={initial?.planProtocol === 1}
                 onReload={library.reload}

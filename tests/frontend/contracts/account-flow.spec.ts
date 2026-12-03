@@ -760,11 +760,10 @@ for (const terminal of ["completed", "discarded"] as const) {
     };
     const raw = JSON.stringify(draft, null, 2);
     await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key: keys.draft, raw });
-    const conflict = page.getByRole("alert").filter({ hasText: "yerel taslak bu cihazda korundu" });
+    const conflict = page.getByRole("status").filter({ hasText: "Yerel çalışma taslağın korundu" });
     await page.reload();
     await expect(conflict).toBeVisible();
-    await page.getByRole("button", { name: "Yeniden dene" }).click();
-    await expect(conflict).toBeVisible();
+    await expect(page.getByRole("button", { name: "Hesabım", exact: true })).toBeVisible();
     expect(
       await page.evaluate(
         (keys) => [localStorage.getItem(keys.draft), localStorage.getItem(keys.pending)],
@@ -779,6 +778,7 @@ for (const terminal of ["completed", "discarded"] as const) {
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Taslağı sakla ve bulut oturumunu kullan" }).click();
     await expect(page.getByRole("button", { name: "Hesabım", exact: true })).toBeVisible();
+    await expect(conflict).toHaveCount(0);
     expect(
       await page.evaluate(
         (owner) => JSON.parse(localStorage.getItem("atlas-preserved-drafts-v1:" + owner)!),
@@ -790,6 +790,63 @@ for (const terminal of ["completed", "discarded"] as const) {
     ).toEqual([]);
   });
 }
+
+test("a stale legacy session leaves the account accessible and adoption only changes browser storage", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  const entry = readyDayWords[0];
+  const snapshot = createSession([entry], 5);
+  const draft = { ...snapshot, attempts: { ...snapshot.attempts, [entry.id]: 1 } };
+  cloud.accounts[alice].session = { snapshot, revision: 7 };
+  const keys = {
+    draft: "yds-atlas-learning-session-v2:" + alice,
+    archive: "atlas-preserved-drafts-v1:" + alice,
+  };
+  const raw = JSON.stringify(draft, null, 2);
+  await page.addInitScript(
+    ({ key, raw }) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, raw);
+    },
+    { key: keys.draft, raw },
+  );
+  const before = structuredClone(cloud.accounts[alice]);
+  await page.goto("/");
+  await login(page);
+  const conflict = page.getByRole("status").filter({ hasText: "Yerel çalışma taslağın korundu" });
+  await expect(conflict).toBeVisible();
+  await page.getByRole("button", { name: "Kütüphane", exact: true }).click();
+  await expect(page).toHaveURL(/#library$/);
+  const libraryWord = page.getByRole("row", { name: /Evidence kelimesini düzenle/ });
+  await expect(libraryWord).toBeVisible();
+  await expect(conflict).toBeVisible();
+  const resolve = page.getByRole("button", { name: "Taslağı sakla ve bulut oturumunu kullan" });
+  const browserState = () =>
+    page.evaluate(
+      (keys) => [localStorage.getItem(keys.draft), localStorage.getItem(keys.archive)],
+      keys,
+    );
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await resolve.click();
+  expect(await browserState()).toEqual([raw, null]);
+
+  cloud.accounts[alice].session = { snapshot, revision: 8 };
+  page.once("dialog", (dialog) => dialog.accept());
+  await resolve.click();
+  await expect(page.getByText("Oturum doğrulanamadı.", { exact: false })).toBeVisible();
+  expect(await browserState()).toEqual([raw, null]);
+  await page.getByRole("button", { name: "Yeniden dene", exact: true }).click();
+  await expect(resolve).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  await resolve.click();
+  await expect(conflict).toHaveCount(0);
+  const [active, archive] = await browserState();
+  expect(JSON.parse(active!)).toEqual(snapshot);
+  expect(JSON.parse(archive!)).toEqual([raw]);
+  expect(cloud.accounts[alice]).toEqual({ ...before, session: { snapshot, revision: 8 } });
+  await expect(libraryWord).toBeVisible();
+  expect(cloud.requests.filter((request) => request.method !== "GET")).toEqual([]);
+});
 
 test("an old account queue cannot send its next goal after Alice signs in again", async ({
   page,

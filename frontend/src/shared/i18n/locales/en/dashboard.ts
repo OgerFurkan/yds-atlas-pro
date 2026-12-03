@@ -12,6 +12,10 @@ export const enDashboard = {
     accountSignOut: "Sign out",
     sessionLoading: "Checking your session…",
     draftAdopt: "Keep the local draft and use the cloud session",
+    draftConflict: "Your local study draft is safe",
+    draftConflictDescription:
+      "You can view your words and study history. To continue studying, choose the cloud session. Your draft stays on this device.",
+    draftResolveError: "We couldn't verify the session. Your draft is safe. Check again.",
     draftConfirm:
       "Keep the original local draft on this device and use the cloud session? No score is added.",
     goalSaved: "Your daily word goal is now {{goal}}.",

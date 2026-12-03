@@ -20,6 +20,7 @@ export interface LearningGamePageProps {
   listWords: () => WordEntry[];
   preset?: DailyGroupPreset | null;
   onPresetHandled?: () => void;
+  onReloadLegacySession?: () => Promise<void>;
   onPersistSession?: (session: GameSession) => Promise<void>;
   onCompleteSession?: (session: GameSession) => Promise<{ practiceOnly: boolean }>;
 }

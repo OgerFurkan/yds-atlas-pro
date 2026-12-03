@@ -89,17 +89,30 @@ export async function onlineAssessment(
       const plan = await ctx.db.rpc("atlas_read_plan");
       databaseError(plan.error);
       const state = accountPlanSchema.parse(plan.data);
-      const assigned = new Set(state.plan?.groups.find((group) => group.day === start.day)?.words);
+      if (state.owner !== owner) throw invalidAssessment();
+      if (!state.plan)
+        throw new HttpError(
+          400,
+          "Gün çalışması için önce hesap planını eşitle.",
+          "ASSESSMENT_PLAN_REQUIRED",
+        );
+      const assigned = new Set(state.plan.groups.find((group) => group.day === start.day)?.words);
+      if (!words.every((word) => assigned.has(word.id)))
+        throw new HttpError(
+          400,
+          "Günün kelime ataması değişti. Planı yeniden aç.",
+          "ASSESSMENT_DAY_CHANGED",
+        );
       if (
-        state.owner !== owner ||
         !words.every(
-          (word) =>
-            assigned.has(word.id) &&
-            word.meanings.some((meaning) => meaning.trim()) &&
-            hasStudyExamples(word),
+          (word) => word.meanings.some((meaning) => meaning.trim()) && hasStudyExamples(word),
         )
       )
-        throw invalidAssessment();
+        throw new HttpError(
+          400,
+          "Bazı kelimelerin anlamı veya örnekleri eksik. Günün hazırlık listesini kontrol et.",
+          "ASSESSMENT_CONTENT_INCOMPLETE",
+        );
     } else if (!words.every(isGameReady)) throw invalidAssessment();
     const state = {
       ...createAssessmentSnapshot(

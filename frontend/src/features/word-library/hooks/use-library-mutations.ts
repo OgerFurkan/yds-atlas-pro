@@ -78,6 +78,7 @@ export function useLibraryMutations({
     inputs: WordInput[],
     onProgress?: (progress: WordFillProgress) => void,
     mode?: WordAddMode,
+    signal?: AbortSignal,
   ) {
     const withReadiness = (result: { added: number; duplicates: number }) => {
       const keys = new Set(inputs.map((input) => wordKey(input.word)));
@@ -86,7 +87,8 @@ export function useLibraryMutations({
       ).length;
       return { ...result, incomplete };
     };
-    if (bulkTargetDay === null) return withReadiness(await onAddMany(inputs, onProgress, mode));
+    if (bulkTargetDay === null)
+      return withReadiness(await onAddMany(inputs, onProgress, mode, undefined, signal));
     const day = bulkTargetDay;
     const alreadyInDay = new Set(
       daily.plan.groups[day - 1]?.words.map((word) => wordKey(word.word)) ?? [],
@@ -117,8 +119,12 @@ export function useLibraryMutations({
     }
     if (!cloudPlanEnabled)
       throw new Error("Hedef güne kayıt için güncel hesap bağlantısı gerekli.");
-    const result = await onAddMany(inputs, onProgress, mode, (prepared) =>
-      cloud.importDay(prepared, day),
+    const result = await onAddMany(
+      inputs,
+      onProgress,
+      mode,
+      (prepared) => cloud.importDay(prepared, day),
+      signal,
     );
     await onReload();
     return withReadiness(result);
@@ -158,7 +164,15 @@ export function useLibraryMutations({
     setFormOpen(true);
   }
 
-  const dayCommands = libraryDayCommands(daily, words, accountId, onNotify, onRemoveMany, t);
+  const dayCommands = libraryDayCommands(
+    daily,
+    words,
+    accountId,
+    onNotify,
+    onRemoveMany,
+    t,
+    onReload,
+  );
 
   function openCreate() {
     setCreateTargetDay(null);

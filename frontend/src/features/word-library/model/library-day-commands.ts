@@ -15,6 +15,7 @@ export function libraryDayCommands(
   onNotify: Notify,
   onRemoveMany: (ids: string[], beforeRemove?: () => void) => Promise<void>,
   t: TFunction,
+  onReload: () => void,
 ) {
   async function assignWord(wordId: string, day: number) {
     try {
@@ -40,13 +41,9 @@ export function libraryDayCommands(
   }
 
   async function clearPlanDay(day: number, expected: string) {
-    try {
-      if (!(await daily.clearDay(day, expected))) return false;
-      onNotify.success(t("library.daily.manage.dayCleared", { day }));
-      return true;
-    } catch {
-      return false;
-    }
+    if (!(await daily.clearDay(day, expected))) return false;
+    onNotify.success(t("library.daily.manage.dayCleared", { day }));
+    return true;
   }
 
   function getDayRemoval(day: number): DayRemoval | null {
@@ -57,12 +54,48 @@ export function libraryDayCommands(
     const activeWord =
       session && !session.saved && session.words.some((word) => ids.includes(word.id));
     const unknownTask = !session && hasActiveLocalGame();
-    const blocked = accountId ? "account" : activeWord || unknownTask ? "task" : null;
-    const revisions = new Map(words.map((word) => [word.id, word.updatedAt]));
-    return { ...removal, blocked, wordRevisions: ids.map((id) => revisions.get(id) ?? "") };
+    const unavailable = accountId && (!("available" in removal) || !removal.available);
+    const blocked = unavailable ? "account" : activeWord || unknownTask ? "task" : null;
+    const entries = new Map(words.map((word) => [word.id, word]));
+    return {
+      ...removal,
+      blocked,
+      names: ids.map((id) => entries.get(id)?.word ?? ""),
+      wordRevisions: ids.map((id) => entries.get(id)?.updatedAt ?? ""),
+    };
+  }
+
+  async function syncRemovalDay(day: number, revision: string) {
+    if ("syncRemovalDay" in daily) await daily.syncRemovalDay(day, revision);
   }
 
   async function deleteDayWords(day: number, expected: DayRemoval) {
+    if (accountId && "removeDayWords" in daily) {
+      const removal = getDayRemoval(day);
+      if (
+        !removal ||
+        removal.blocked ||
+        removal.conflicts.length ||
+        removal.needsSync ||
+        removal.planRevision !== expected.planRevision ||
+        !removal.ids.length ||
+        JSON.stringify(removal.ids) !== JSON.stringify(expected.ids) ||
+        JSON.stringify(removal.wordRevisions) !== JSON.stringify(expected.wordRevisions)
+      )
+        throw new Error(t("library.daily.manage.deleteDayChanged"));
+      await daily.removeDayWords(
+        day,
+        expected.planRevision,
+        expected.ids.map((id, index) => ({
+          id,
+          name: expected.names[index],
+          updatedAt: expected.wordRevisions[index],
+        })),
+      );
+      onReload();
+      onNotify.success(t("library.daily.manage.dayWordsDeleted", { count: expected.ids.length }));
+      return;
+    }
     await onRemoveMany(expected.ids, () => {
       const removal = getDayRemoval(day);
       if (!removal) throw new Error(t("library.daily.manage.deleteDayChanged"));
@@ -84,5 +117,12 @@ export function libraryDayCommands(
     onNotify.success(t("library.daily.manage.dayWordsDeleted", { count: expected.ids.length }));
   }
 
-  return { assignWord, removeWordFromDay, clearPlanDay, getDayRemoval, deleteDayWords };
+  return {
+    assignWord,
+    removeWordFromDay,
+    clearPlanDay,
+    getDayRemoval,
+    deleteDayWords,
+    syncRemovalDay,
+  };
 }

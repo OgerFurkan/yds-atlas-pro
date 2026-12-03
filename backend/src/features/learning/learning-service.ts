@@ -86,6 +86,11 @@ export async function saveSession(
   if (!data && requested.discarded) return { revision: 0 };
   if (data && (data.assessment_protocol === 1) !== ranked) throw sessionConflict();
   if (!ranked) {
+    if (data?.snapshot?.discarded) {
+      if (requested.discarded && (revision === data.revision || revision === data.revision - 1))
+        return { revision: data.revision as number };
+      throw sessionConflict();
+    }
     if (data && (data.revision !== revision || data.completed_at)) throw sessionConflict();
     return {
       revision: await writer.save(ctx.userId, { ...requested, saved: false }, revision, false),
@@ -109,12 +114,13 @@ export async function saveSession(
   const canonical = { ...replayed, assessmentActions: incoming, discarded: requested.discarded };
   return { revision: await writer.save(ctx.userId, canonical, revision, true) };
 }
-export async function accountState(ctx: RequestContext) {
-  const [settings, session, progress, days] = await Promise.all([
+export async function accountState(ctx: RequestContext, draft?: string) {
+  const [settings, session, progress, days, cancelledDraft] = await Promise.all([
     ctx.db.from("profiles").select("daily_goal").eq("user_id", ctx.userId),
     accountSession(ctx),
     historyRows(ctx, "daily_word_completions"),
     historyRows(ctx, "completed_goal_days"),
+    draft ? findCancelledDraft(ctx, draft) : undefined,
   ]);
   databaseError(settings.error);
   const rows = settings.data;
@@ -128,7 +134,20 @@ export async function accountState(ctx: RequestContext) {
     session,
     progress,
     completedDays: days,
+    cancelledDraft,
   };
+}
+
+async function findCancelledDraft(ctx: RequestContext, id: string) {
+  const { data, error } = await ctx.db
+    .from("learning_sessions")
+    .select("id")
+    .eq("user_id", ctx.userId)
+    .eq("id", id)
+    .eq("snapshot->>discarded", "true")
+    .maybeSingle();
+  databaseError(error);
+  return data?.id === id ? id : undefined;
 }
 
 async function accountSession(ctx: RequestContext) {

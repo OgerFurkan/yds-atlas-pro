@@ -1,6 +1,7 @@
 /** TR daily plan translations. */
 export const trVocabularyDaily = {
   studyPicker: {
+    planNotSynced: "Puanlı çalışma için önce bu günün kelimelerini hesap planına kaydet.",
     eyebrow: "{{day}}. gün · Puanlı öğrenme",
     title: "Nasıl çalışmak istersin?",
     description: "Bu güne uygun çalışma kapsamını seç.",
@@ -163,6 +164,9 @@ export const trVocabularyDaily = {
     clearDayDescription:
       "Günün kelime atamaları kaldırılır. Kitaplığındaki kelimeler, puanlar, notlar ve öğrenme geçmişin korunur.",
     deleteDayWords: "Günü ve kelimeleri sil",
+    deleteDaySyncHint:
+      "Bu günün ekrandaki atamaları bulut planına henüz kaydedilmedi. Kaydettikten sonra silmek istediğin günü yeniden aç.",
+    deleteDaySync: "Gün atamalarını kaydet",
     deleteDayCount: "{{count}} kelime kişisel kütüphaneden kalıcı olarak kaldırılır.",
     deleteDayConfirmTitle: "{{count}} kelime kalıcı olarak silinsin mi?",
     deleteDayConfirmDescription:

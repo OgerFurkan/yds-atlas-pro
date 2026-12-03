@@ -14,6 +14,7 @@ export function useLearningSession({
   preset,
   presetWords,
   onPersistSession,
+  onReloadLegacySession,
   onPresetHandled,
   onNotify,
   onCompleteSession,
@@ -23,6 +24,7 @@ export function useLearningSession({
   | "onlineOwner"
   | "preset"
   | "onPersistSession"
+  | "onReloadLegacySession"
   | "onPresetHandled"
   | "onNotify"
   | "onCompleteSession"
@@ -164,12 +166,15 @@ export function useLearningSession({
       setSyncError(false);
       setDiscardTarget(null);
       onNotify.success(t("taskIntro.discarded"));
-      if (preset && presetWords.length) {
-        await commit(
-          { ...createTask(presetWords, 5, !!onPersistSession), day: preset.day },
-          undefined,
-          null,
-        );
+      if (preset) onPresetHandled?.();
+      if (!current.localPractice && onReloadLegacySession) {
+        try {
+          await onReloadLegacySession();
+          if (alive.current && getStorageScope() === storageOwner.current) setSaved(readSession());
+        } catch {
+          if (alive.current && getStorageScope() === storageOwner.current)
+            onNotify.error(t("taskIntro.discardRefreshFailed"));
+        }
       }
       return true;
     } catch {

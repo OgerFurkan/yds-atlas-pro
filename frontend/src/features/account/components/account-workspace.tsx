@@ -2,6 +2,8 @@
 import type { ReactNode } from "react";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { readSession } from "@/features/learning-game/task-storage";
 import { withLocalWordWrite } from "@/features/word-library/api/local-word-repository";
 import { supabase } from "@/shared/api/supabase-client";
 import { readStoredText } from "@/shared/lib/storage";
@@ -42,7 +44,8 @@ export function AccountWorkspace({
     let active = true;
     const load = async () => {
       const before = readStoredText(storageKeys.gameSession);
-      const state = await api.load();
+      const draft = z.uuid().safeParse(readSession()?.id);
+      const state = await api.load(draft.data);
       return { before, state };
     };
     void load()

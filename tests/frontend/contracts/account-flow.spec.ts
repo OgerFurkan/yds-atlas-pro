@@ -775,6 +775,10 @@ for (const terminal of ["completed", "discarded"] as const) {
       cloud.requests.filter((r) => r.path.startsWith("/api/learning/") && r.method !== "GET"),
     ).toEqual([]);
     expect(cloud.accounts[alice].session).toEqual({ snapshot, revision: 7 });
+    await page.locator(".atlas-chat-launcher").click();
+    await expect(page.getByRole("button", { name: "Görevi iptal et" })).toHaveCount(0);
+    await page.getByRole("button", { name: /^Yerel çalışma taslağın korundu/ }).click();
+    await expect(page.locator("#atlas-draft-resolution")).toBeFocused();
     page.once("dialog", (d) => d.accept());
     await page.getByRole("button", { name: "Taslağı sakla ve bulut oturumunu kullan" }).click();
     await expect(page.getByRole("button", { name: "Hesabım", exact: true })).toBeVisible();
@@ -1548,6 +1552,14 @@ test("discarded cloud task does not reappear after reloading", async ({ page }) 
   await page.goto("/#game");
   await login(page);
   await page.getByRole("button", { name: "Görevi iptal et" }).click();
+  const keys = ["yds-atlas-unsent-session-v1:" + alice, "yds-atlas-session-revision-v1:" + alice];
+  await page.evaluate(
+    ({ keys, id }) => {
+      localStorage.setItem(keys[0], JSON.stringify(id));
+      localStorage.setItem(keys[1], JSON.stringify([id, 3]));
+    },
+    { keys, id: snapshot.id },
+  );
   const confirmation = page.getByRole("alertdialog", { name: "Çalışmayı sonlandır?" });
   await confirmation.getByRole("button", { name: "Çalışmaya devam et" }).click();
   expect(cloud.accounts[alice].session?.revision).toBe(3);
@@ -1564,9 +1576,53 @@ test("discarded cloud task does not reappear after reloading", async ({ page }) 
   });
   expect(cloud.accounts[alice].progress).toEqual([]);
   expect(cloud.libraries[alice][0].score).toBe(0);
+  expect(await page.evaluate((keys) => keys.map((key) => localStorage.getItem(key)), keys)).toEqual(
+    [null, null],
+  );
   await page.reload();
   await expect(page.locator("#task-intro")).toBeVisible();
   await expect(resume).toHaveCount(0);
+});
+
+test("a cancelled draft from another device is archived and the older live task is offered", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  const entry = readyDayWords[0];
+  const draft = createSession([entry], 5);
+  const older = createSession([entry], 5);
+  const draftKey = "yds-atlas-learning-session-v2:" + alice;
+  const archiveKey = "atlas-preserved-drafts-v1:" + alice;
+  const raw = JSON.stringify(draft, null, 2);
+  cloud.accounts[alice].session = { snapshot: older, revision: 2 };
+  await page.addInitScript(
+    ({ key, raw }) => {
+      if (localStorage.getItem(key) === null) localStorage.setItem(key, raw);
+    },
+    { key: draftKey, raw },
+  );
+  await page.route("**/api/account", (route) => {
+    const proof = route.request().headers()["x-atlas-draft"] === draft.id ? draft.id : undefined;
+    return route.fulfill({ json: { ...cloud.accounts[alice], cancelledDraft: proof } });
+  });
+  await page.goto("/#game");
+  await login(page);
+  await expect(page.getByRole("button", { name: "Kaldığım yerden devam et" })).toBeVisible();
+  const state = () =>
+    page.evaluate(
+      ({ draftKey, archiveKey }) => ({
+        current: JSON.parse(localStorage.getItem(draftKey)!),
+        archive: JSON.parse(localStorage.getItem(archiveKey)!),
+      }),
+      { draftKey, archiveKey },
+    );
+  expect(await state()).toMatchObject({ current: { id: older.id }, archive: [raw] });
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Kaldığım yerden devam et" })).toBeVisible();
+  expect(await state()).toMatchObject({ current: { id: older.id }, archive: [raw] });
+  expect(
+    cloud.requests.filter((r) => r.path.startsWith("/api/learning/") && r.method !== "GET"),
+  ).toEqual([]);
 });
 
 test("one Study click uses the verified pool before AI, saves missing fields and opens the day", async ({
@@ -1785,6 +1841,70 @@ test("clearing an account day during an unfinished task preserves the game and t
   expect(cloud.accounts[alice].session).toEqual(previousTask);
   expect(cloud.libraries[alice]).toEqual([original]);
   expect(cloud.requests.filter(({ method }) => method === "DELETE")).toEqual([]);
+});
+
+test("account day removal confirms the exact words and replays one lost receipt", async ({
+  page,
+}) => {
+  const cloud = await mockCloud(page);
+  const [original] = cloud.libraries[alice];
+  let plan = { size: 20, groups: [{ day: 1, words: [original.id] }], exclusions: [] };
+  let revision = 3;
+  const submitted: unknown[] = [];
+  await page.route("**/api/account", (route) =>
+    route.fulfill({ json: { ...cloud.accounts[alice], planProtocol: 1 } }),
+  );
+  await page.route("**/api/account/plan", (route) =>
+    route.fulfill({ json: { owner: alice, revision, plan, dayRemovalProtocol: 1 } }),
+  );
+  await page.route(/\/api\/account\/plan\/day-removal(?:\?|$)/, async (route) => {
+    if (route.request().method() === "GET") {
+      await route.fulfill({
+        json: {
+          owner: alice,
+          day: 1,
+          revision: 3,
+          libraryRevision: "7",
+          words: [{ id: original.id, name: original.word, updatedAt: original.updatedAt }],
+        },
+      });
+      return;
+    }
+    submitted.push(route.request().postDataJSON());
+    if (submitted.length === 1) {
+      plan = { size: 20, groups: [], exclusions: [] };
+      revision = 4;
+      cloud.libraries[alice] = [];
+      await route.abort();
+      return;
+    }
+    expect(submitted[1]).toEqual(submitted[0]);
+    await route.fulfill({
+      json: { owner: alice, day: 1, revision: 4, libraryRevision: "8", removed: 1, plan },
+    });
+  });
+  await page.goto("/");
+  await login(page);
+  await page.goto("/#library");
+  await page.getByRole("tab", { name: "Günlük Plan" }).click();
+  await page.getByRole("button", { name: "1. günü düzenle veya sil" }).click();
+  const options = page.getByRole("alertdialog", { name: "1. günü düzenle veya sil" });
+  await options.getByRole("radio", { name: /Günü ve kelimeleri sil/ }).check();
+  await options.getByRole("button", { name: "Günü ve kelimeleri sil" }).click();
+  const deletion = page.getByRole("alertdialog", { name: "1 kelime kalıcı olarak silinsin mi?" });
+  await expect(deletion.getByText(original.word, { exact: true })).toBeVisible();
+  const confirm = deletion.getByRole("button", { name: "Günü ve kelimeleri sil" });
+  await expect(confirm).toBeDisabled();
+  await deletion.getByRole("checkbox").check();
+  await confirm.click();
+  await expect.poll(() => submitted.length).toBe(1);
+  await page.reload();
+  const pending = page.getByRole("region", { name: /Bekleyen|doğrulanmamış|İşlem/i });
+  await pending.getByRole("button").first().click();
+  await expect.poll(() => submitted.length).toBe(2);
+  await expect(pending).toBeHidden();
+  expect(cloud.libraries[alice]).toEqual([]);
+  expect(cloud.libraries[bob]).toHaveLength(1);
 });
 
 test("authenticated score-free day review sends no writes or Gemini request", async ({ page }) => {

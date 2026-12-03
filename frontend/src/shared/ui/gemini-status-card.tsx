@@ -11,6 +11,17 @@ const keyId = z.string().regex(/^Key \d{2,}$/);
 const model = z.string().regex(/^gemini-[a-z0-9.-]+$/);
 const diagnostics = z.object({
   lastKey: keyId.nullable(),
+  admission: z
+    .object({
+      admitted: count,
+      active: count,
+      activeBulk: count,
+      queued: count,
+      rejected: count,
+      cancelled: count,
+      waitExpired: count,
+    })
+    .optional(),
   keys: z.array(
     z.object({
       id: keyId,
@@ -89,7 +100,7 @@ export function GeminiStatusCard() {
       </section>
     );
   if (!snapshot || snapshot.owner !== owner) return null;
-  const { keys, lastKey, pause } = snapshot.data;
+  const { keys, lastKey, pause, admission } = snapshot.data;
   const at = (time: number | null) =>
     time === null ? "—" : new Date(time).toLocaleString(i18n.language);
   return (
@@ -102,6 +113,18 @@ export function GeminiStatusCard() {
       <p className="text-xs">
         {t("settings.ai.pool", { count: keys.length, last: lastKey ?? "—" })}
       </p>
+      {admission && (
+        <dl className="space-y-1 text-xs text-atlas-muted">
+          <div>
+            <dt>{t("settings.ai.admissionActive")}</dt>
+            <dd>{t("settings.ai.admissionLoad", admission)}</dd>
+          </div>
+          <div>
+            <dt>{t("settings.ai.admissionResolved")}</dt>
+            <dd>{t("settings.ai.admissionCounts", admission)}</dd>
+          </div>
+        </dl>
+      )}
       {pause && (
         <p className="text-xs">
           {t("settings.ai.paused", {

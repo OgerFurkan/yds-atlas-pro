@@ -28,17 +28,18 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
   const assessmentWriter =
     dependencies.assessmentWriter ??
     createAssessmentWriter(config.SUPABASE_ASSESSMENT_DATABASE_URL);
+  const admitAi = createAiAdmission(config, dependencies.consumeQuota);
   const operations = createOperations(
     config,
     assessmentWriter.ping?.bind(assessmentWriter),
     dependencies.readiness,
+    admitAi.snapshot,
   );
   const origins = new Set(
     config.APP_ORIGINS.split(",")
       .map((value) => value.trim())
       .filter(Boolean),
   );
-  const admitAi = createAiAdmission(config, dependencies.consumeQuota);
 
   const handle = async (request: Request): Promise<Response> => {
     const requestId = crypto.randomUUID();
@@ -55,7 +56,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
       headers.set("Access-Control-Expose-Headers", "Retry-After");
       headers.set(
         "Access-Control-Allow-Headers",
-        "Authorization, Content-Type, X-Atlas-Expected-Updated-At",
+        "Authorization, Content-Type, X-Atlas-Expected-Updated-At, X-Atlas-Draft",
       );
       headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     }
@@ -72,6 +73,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
       const ctx = await (dependencies.authenticate?.(request) ?? authenticate(request, config));
       const route = {
         request,
+        requestId,
         path,
         ctx,
         config,
@@ -79,7 +81,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
         beginAi,
         assessmentWriter,
       } satisfies RouteContext;
-      const control = await controlRoutes(route, operations.snapshot);
+      const control = await controlRoutes(route, operations.snapshot, admitAi.snapshot);
       if (control !== unmatchedRoute) return Response.json(control, { headers });
       for (const routeHandler of domainRoutes) {
         const result = await routeHandler(route);

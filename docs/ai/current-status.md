@@ -1,5 +1,11 @@
 ﻿# Güncel çalışma durumu
 
+## 3 Aralık 2026 · Complete MVP Stabilization
+
+- Product Audit V2 adayı üzerinden devam edildi. Genel kabul NO-GO. 62 maddede 47 PASS ve 15 BLOCKED. Ana çalışma ağacındaki 56 kayıt ve canonical SQL dosyaları korundu. Uzak yazma veya dağıtım yapılmadı.
+- Çoklu legacy/online iptali, eski cihaz makbuzu ve oyun ekranına geçişte güncel sunucu durumunun okunması yerelde düzeltildi. Başka hesaba iptal kanıtı verilmez ve aktif değerlendirme kilidi korunur.
+- AI Coach kapasite rezervi ve süreli adil admission eklendi. Readiness için güvenli alt kodlar kaydediliyor. Gerçek Gemini, fiziksel cihazlar, geçmiş olay korelasyonu ve canlı 503 alt nedeni açık. Kalıcı gün/kelime silme için atomik tasarım hazır ve özellik kapalı.
+
 - **3 Aralık 2026 · Final Release Fast Track.** STAGING, 96c23f0 ve ledger21 ile yayında. LOCAL adayda Focused Hero, hesap özeti yüklenirken yerinde kalır. Atlas Coach, görev koruması etkinse kullanım sınırını açıklar ve mesaj göndermez. 60 FPS video yalnız özel LOCAL incelemede kullanılır. Dağıtım hakkı, gerçek AI ve manuel ürün kabulü açık. Recovery DEFERRED.
 
 - **2 Aralık 2026 · Final LOCAL Release Closure.** Günlük Keşif tek tıkla seçili aksanı oynatır. Aksan menüsü ayrı çalışır. Ortak oynatıcı ilk isteği sınırlı süre bekletir, oynatma sinyalini izler ve eski istekleri temizler. Fiziksel ses ve manuel ürün kabulü bekleniyor. STAGING readiness 503 kök nedeni açık.

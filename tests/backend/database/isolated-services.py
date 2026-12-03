@@ -124,7 +124,37 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
         for file in sorted((ROOT/"supabase/migrations").glob("*.sql")):
             if file.name.endswith("_control_and_session_gate.sql"):
                 sql((Path(__file__).parent/"legacy-tooltip.fixture.sql").read_text(encoding="utf-8"))
-            print("Apply",file.name,flush=True);sql(file.read_text(encoding="utf-8-sig"))
+            print("Apply",file.name,flush=True)
+            migration=file.read_text(encoding="utf-8-sig")
+            if file.name.endswith("_atlas_atomic_day_removal.sql"):
+                # Match the hosted ownership boundary without giving the deploy role superuser.
+                sql("""alter schema public owner to postgres;
+                alter schema atlas_account owner to postgres;
+                alter table public.words owner to postgres;
+                alter table public.learning_sessions owner to postgres;
+                alter table atlas_account.plans owner to postgres;
+                alter table atlas_account.library_versions owner to postgres;
+                alter table atlas_account.online_assessments owner to postgres;
+                grant usage on schema auth to postgres;
+                grant references on auth.users to postgres;
+                grant execute on function public.atlas_live_session() to postgres with grant option;
+                alter role postgres nosuperuser createrole;""")
+                result=sp.run(CLI+["exec","-i",tag,"psql","-U","supabase_admin","-d","postgres",
+                    "-XqAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=terse"],
+                    input=("set session authorization postgres;\n"+migration).encode(),capture_output=True)
+                if result.returncode:
+                    # This fixture applies only fixed SQL to synthetic data.
+                    error=result.stderr.decode(errors="replace").splitlines()
+                    raise RuntimeError(next((line for line in error if line.startswith("ERROR:")),
+                        "Day removal DDL exited without a PostgreSQL error"))
+                actual=sql("""select bool_and(not rolcanlogin and not rolbypassrls and not rolsuper
+                    and not pg_has_role('postgres', oid, 'SET') and not pg_has_role('postgres', oid, 'USAGE'))
+                    and count(*)=2 from pg_roles where rolname in ('atlas_day_remover','atlas_day_removal_guard');""")
+                if actual != "t":
+                    raise RuntimeError("Day removal role ownership boundary did not close")
+                print("PASS migration as non-superuser with temporary SET only",flush=True)
+            else:
+                sql(migration)
         sql(f"alter role atlas_assessment_api password '{pw}'")
         start("-rest",{"PGRST_DB_URI":f"postgres://authenticator:{pw}@127.0.0.1/postgres","PGRST_DB_SCHEMAS":"public","PGRST_DB_ANON_ROLE":"anon","PGRST_DB_MAX_ROWS":"1000","PGRST_JWT_SECRET":jwt,"PGRST_SERVER_HOST":"127.0.0.1","PGRST_ADMIN_SERVER_PORT":"3001"})
         wait("PostgREST schema cache",lambda:ready(3001,"/ready"))

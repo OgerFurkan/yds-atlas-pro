@@ -24,7 +24,9 @@ export async function generateWordList(
   requested?: string[],
   dictionarySources: DictionarySource[] = [],
   senses: RequestedWordSense[] = [],
+  deadline = AbortSignal.timeout(55_000),
 ): Promise<AiWordListResponse> {
+  const providerSignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   if (!config.GEMINI_KEYS.length)
     throw new HttpError(503, "Gemini henüz yapılandırılmadı.", "AI_NOT_CONFIGURED");
 
@@ -84,13 +86,17 @@ export async function generateWordList(
         maxOutputTokens: 12000,
         timeoutMs: 35_000,
         config,
-        signal,
+        signal: providerSignal,
         fetcher,
       });
     } catch (error) {
       // Cancellation must never be treated as successful partial generation.
-      if (signal?.aborted || !accepted.size) throw error;
-      providerFailure = error;
+      if (signal?.aborted) throw error;
+      const failure = deadline.aborted
+        ? new HttpError(504, "AI tamamlama süresi doldu.", "AI_TIMEOUT")
+        : error;
+      if (!accepted.size) throw failure;
+      providerFailure = failure;
       console.error({
         service: "gemini-word-list",
         stage: "partial_retry_failed",
@@ -196,8 +202,12 @@ export async function generateNamedWordsWithDictionary(
   dictionaryFetcher: typeof fetch = fetch,
   senses: RequestedWordSense[] = [],
 ) {
+  const deadline = AbortSignal.timeout(55_000);
+  const dictionarySignal = signal ? AbortSignal.any([signal, deadline]) : deadline;
   const dictionarySources = (
-    await Promise.all(words.map((word) => lookupDictionaryWord(word, signal, dictionaryFetcher)))
+    await Promise.all(
+      words.map((word) => lookupDictionaryWord(word, dictionarySignal, dictionaryFetcher)),
+    )
   ).filter((source): source is DictionarySource => source !== undefined);
   return generateWordList(
     words.length,
@@ -208,5 +218,6 @@ export async function generateNamedWordsWithDictionary(
     words,
     dictionarySources,
     senses,
+    deadline,
   );
 }

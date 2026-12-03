@@ -1,4 +1,5 @@
 import type { ServerConfig } from "../config/env";
+import type { AiLane } from "../features/ai/ai-admission";
 import type { generateChatReply } from "../features/ai/chat";
 import type {
   generateNamedWordsWithDictionary,
@@ -23,11 +24,12 @@ export type Dependencies = {
 };
 export type RouteContext = {
   request: Request;
+  requestId?: string;
   path: string;
   ctx: RequestContext;
   config: ServerConfig;
   dependencies: Dependencies;
-  beginAi: (userId: string) => Promise<void>;
+  beginAi: (userId: string, lane?: AiLane) => Promise<void>;
   assessmentWriter: AssessmentWriter;
 };
 export const unmatchedRoute = Symbol("unmatched route");

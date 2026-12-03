@@ -45,10 +45,17 @@ export type WordFillProgress = {
 export async function prepareWordInputs(
   inputs: WordInput[],
   existing: { word: string }[],
-  complete: (words: string[], senses: RequestedWordSense[]) => Promise<AiWordListResponse>,
+  complete: (
+    words: string[],
+    senses: RequestedWordSense[],
+    signal?: AbortSignal,
+  ) => Promise<AiWordListResponse>,
   onProgress?: (progress: WordFillProgress) => void,
-  lookup?: (input: WordInput) => Promise<WordInput | null>,
+  lookup?: (input: WordInput, signal?: AbortSignal) => Promise<WordInput | null>,
+  cancellation?: AbortSignal,
 ) {
+  const limit = AbortSignal.timeout(120_000);
+  const signal = cancellation ? AbortSignal.any([cancellation, limit]) : limit;
   const known = new Set(existing.map((word) => wordKey(word.word)));
   const prepared = inputs.map((input) => wordInputSchema.parse(input));
   const byKey = new Map<string, (typeof prepared)[number]>();
@@ -60,6 +67,7 @@ export async function prepareWordInputs(
       throw new Error("Aynı kelime için farklı anlamlar girildi. Tek bir anlam grubu seç.");
     if (other && (!word.meanings.length || other.meanings.length)) continue;
     byKey.set(key, word);
+    missing.delete(key);
     const forms = [word.word, ...word.alternatives].map(escapeRegExp);
     const pattern = new RegExp(`(^|[^a-z])(${forms.join("|")})(?=$|[^a-z])`, "i");
     if (
@@ -84,34 +92,55 @@ export async function prepareWordInputs(
   };
   for (let index = 0; index < names.length; index += batchSize) {
     const group: string[] = [];
-    for (const name of names.slice(index, index + batchSize)) {
-      const original = byKey.get(wordKey(name));
-      if (!original) continue;
-      try {
-        const cached = await lookup?.(original);
-        if (
-          cached?.cefr &&
-          cached.cefr !== "Belirtilmedi" &&
-          cached.usageNote?.trim() &&
-          cached.partOfSpeech?.trim() &&
-          cached.meanings?.length &&
-          hasAtlasTiers(cached.examples ?? []) &&
-          matchesRequestedSense(original, cached)
-        ) {
-          results.set(wordKey(name), wordInputSchema.parse(cached));
-        } else group.push(name);
-      } catch (error) {
-        firstFailure ??= error;
-        mark(name, errorReason(error));
-        if (
-          error &&
-          typeof error === "object" &&
-          "status" in error &&
-          [401, 403, 409].includes(Number(error.status))
-        )
-          throw error;
-      }
+    const batch = names.slice(index, index + batchSize);
+    // Check a bounded number of independent, authenticated dictionary reads together.
+    // A rejected auth or assessment state stops later reads and all generation.
+    for (let offset = 0; offset < batch.length; offset += 3) {
+      if (signal.aborted) break;
+      await Promise.all(
+        batch.slice(offset, offset + 3).map(async (name) => {
+          const original = byKey.get(wordKey(name));
+          if (!original || signal.aborted) return;
+          try {
+            const cached = await lookup?.(original, signal);
+            if (signal.aborted) return;
+            if (
+              cached?.cefr &&
+              cached.cefr !== "Belirtilmedi" &&
+              cached.usageNote?.trim() &&
+              cached.partOfSpeech?.trim() &&
+              cached.meanings?.length &&
+              hasAtlasTiers(cached.examples ?? []) &&
+              matchesRequestedSense(original, cached)
+            ) {
+              results.set(wordKey(name), wordInputSchema.parse(cached));
+            } else group.push(name);
+          } catch (error) {
+            if (signal.aborted) return;
+            firstFailure ??= error;
+            mark(name, errorReason(error));
+            if (
+              error &&
+              typeof error === "object" &&
+              "status" in error &&
+              [401, 403, 409].includes(Number(error.status))
+            )
+              throw error;
+          }
+        }),
+      );
     }
+    cancellation?.throwIfAborted();
+    if (limit.aborted) {
+      firstFailure ??= new Error(
+        "Toplu tamamlama süresi doldu. Bekleyen kelimelerle devam edebilirsin.",
+      );
+      for (const name of names.slice(index))
+        if (!results.has(wordKey(name))) mark(name, "Süre dolduğu için gönderilmedi.");
+      break;
+    }
+    // Preserve headword and sense order regardless of response latency.
+    group.sort((left, right) => batch.indexOf(left) - batch.indexOf(right));
     if (!group.length) {
       onProgress?.({ completed: results.size, total: names.length, batchSize });
       continue;
@@ -130,11 +159,17 @@ export async function prepareWordInputs(
     try {
       // The server validates each entry and retries missing headwords once.
       response = await withAiRecovery(
-        () => complete(group, senses),
+        () => complete(group, senses, signal),
         (retry) => onProgress?.({ completed: results.size, total: names.length, batchSize, retry }),
+        undefined,
+        signal,
       );
+      signal.throwIfAborted();
     } catch (error) {
-      firstFailure ??= error;
+      cancellation?.throwIfAborted();
+      firstFailure ??= limit.aborted
+        ? new Error("Toplu tamamlama süresi doldu. Bekleyen kelimelerle devam edebilirsin.")
+        : error;
       const listed = error instanceof ApiError ? error.wordFailures : undefined;
       for (const name of group) {
         const reason = listed?.find((failure) => wordKey(name) === wordKey(failure.word))?.reason;
@@ -228,6 +263,7 @@ export async function prepareWordInputs(
   if (!safePrepared.length && missing.size)
     throw new Error("AI hiçbir kelimeyi güvenle tamamlayamadı. Tekrar dene.");
 
+  cancellation?.throwIfAborted();
   return safePrepared.map((input) => {
     const generated = results.get(wordKey(input.word));
     if (!generated) return input;

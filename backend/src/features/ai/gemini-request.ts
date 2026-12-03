@@ -54,6 +54,8 @@ type JsonRequest = {
 export async function requestGeminiJson(request: JsonRequest): Promise<Response> {
   const wordList = Boolean(request.onWordListFallback);
   // A different JSON task on the same model cannot validate the word-list contract.
+  const deadline = AbortSignal.timeout(request.timeoutMs);
+  const signal = request.signal ? AbortSignal.any([request.signal, deadline]) : deadline;
   const cooldownKey = wordList ? `word-list/${request.model}` : request.model;
   function body(structured: boolean) {
     // In MIME-only mode Gemini still needs the field names and envelope shape.
@@ -74,15 +76,23 @@ export async function requestGeminiJson(request: JsonRequest): Promise<Response>
   }
 
   async function send(structured: boolean) {
-    return requestGeminiContent({
-      config: request.config,
-      model: request.model,
-      service: request.service,
-      body: body(structured),
-      timeoutMs: request.timeoutMs,
-      signal: request.signal,
-      fetcher: request.fetcher,
-    });
+    if (deadline.aborted && !request.signal?.aborted)
+      throw new HttpError(504, "AI tamamlama süresi doldu.", "AI_TIMEOUT");
+    try {
+      return await requestGeminiContent({
+        config: request.config,
+        model: request.model,
+        service: request.service,
+        body: body(structured),
+        timeoutMs: request.timeoutMs,
+        signal,
+        fetcher: request.fetcher,
+      });
+    } catch (error) {
+      if (deadline.aborted && !request.signal?.aborted)
+        throw new HttpError(504, "AI tamamlama süresi doldu.", "AI_TIMEOUT");
+      throw error;
+    }
   }
 
   // When a caller observed an invalid HTTP 200 envelope, it can spend its

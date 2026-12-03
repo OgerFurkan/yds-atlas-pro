@@ -1,14 +1,12 @@
 import type { WordGroup } from "@yds-atlas/shared";
 import { lazy, type ReactNode, Suspense, useCallback, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
-import { ToastContainer } from "react-toastify";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
 import { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
 import "react-toastify/dist/ReactToastify.css";
 
 import { AppFooter } from "@/app/components/app-footer";
 import { AppHeader } from "@/app/components/app-header";
-import { AtlasToastClose, AtlasToastIcon } from "@/app/components/atlas-toast-controls";
 import { useHashScreen } from "@/app/hooks/use-hash-screen";
 import { useNotify } from "@/app/hooks/use-notify";
 import { useStudyNavigation } from "@/app/hooks/use-study-navigation";
@@ -31,6 +29,7 @@ import type { LibraryView } from "@/features/word-library/components/library-vie
 import { wordLibraryActions } from "@/features/word-library/model/word-library-actions";
 import { PreferencesDialog } from "@/shared/ui/preferences-dialog";
 import { SentenceVocabularyProvider } from "@/shared/vocabulary/sentence-vocabulary-provider";
+import { WorkspaceToasts } from "./workspace-toasts";
 
 const WordInspectorPage = lazy(() =>
   import("@/features/word-inspector/components/word-inspector-page").then((module) => ({
@@ -93,7 +92,7 @@ export function AppWorkspace({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
-  const online = useOnlineAssessment(onlineOwner, true);
+  const online = useOnlineAssessment(onlineOwner, true, screen === "game");
   const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
   const activeOnline = online.view?.status === "active";
   const assessmentPending = Boolean(onlineOwner && !online.checked && !online.error);
@@ -175,7 +174,12 @@ export function AppWorkspace({
               : "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-9 lg:px-10"
           }
         >
-          {draftNotice}
+          {draftBlocked && (
+            <div id="atlas-draft-resolution" tabIndex={-1}>
+              {draftNotice}
+            </div>
+          )}
+          {!draftBlocked && draftNotice}
           {auth.error && (
             <p role="alert" className="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-800">
               {auth.error}
@@ -264,6 +268,7 @@ export function AppWorkspace({
                 onAddMany={addWords}
                 onApplyScores={applyScores}
                 onPersistSession={account.persist}
+                onReloadLegacySession={account.reloadLegacySession}
                 onCompleteSession={complete ? completeSession : undefined}
                 onOpenLibrary={() => navigateLibrary()}
               />
@@ -323,25 +328,16 @@ export function AppWorkspace({
           onLogin={onLogin}
           assessmentActive={coachBlocked}
           assessmentPending={assessmentPending}
-          onOpenChange={(open) => {
-            if (open) void online.refresh();
+          onOpenChange={(open) => open && void online.refresh()}
+          draftConflict={draftBlocked}
+          onAssessment={() => {
+            if (draftBlocked) document.getElementById("atlas-draft-resolution")?.focus();
+            else openAssessment(false);
           }}
-          onAssessment={() => openAssessment(false)}
           onAssessmentRejected={() => void online.refresh()}
-          onCancelAssessment={() => openAssessment(true)}
+          onCancelAssessment={draftBlocked ? undefined : () => openAssessment(true)}
         />
-        <ToastContainer
-          position="top-right"
-          autoClose={3500}
-          limit={3}
-          newestOnTop
-          closeOnClick={false}
-          pauseOnFocusLoss
-          aria-label={t("common.notifications")}
-          toastClassName="atlas-toast"
-          icon={AtlasToastIcon}
-          closeButton={AtlasToastClose}
-        />
+        <WorkspaceToasts />
       </div>
     </SentenceVocabularyProvider>
   );

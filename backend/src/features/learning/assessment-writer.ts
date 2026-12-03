@@ -18,6 +18,12 @@ function assessmentDatabaseError(reason: unknown): never {
     typeof reason === "object" && reason !== null && "errno" in reason ? String(reason.errno) : "";
   if (code === "P0002") throw new HttpError(404, "Görev bulunamadı.", "NOT_FOUND");
   if (code === "22023") throw invalidAssessment();
+  if (code === "PT409")
+    throw new HttpError(
+      409,
+      "Kütüphane değişti. Çalışmayı güncel kelimelerle yeniden başlat.",
+      "ASSESSMENT_WORD_CHANGED",
+    );
   throw databaseError({ code });
 }
 
@@ -35,13 +41,20 @@ export function createAssessmentWriter(
     async ping() {
       if (!url) return false;
       const query = connection()`select 1`;
-      const timer = setTimeout(() => query.cancel(), 2500);
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        query.cancel();
+      }, 2500);
       try {
         await query;
-        return true;
+        if (!timedOut) return true;
+      } catch (error) {
+        if (!timedOut) throw error;
       } finally {
         clearTimeout(timer);
       }
+      throw Object.assign(new Error("Writer probe deadline"), { code: "ATLAS_WRITER_DEADLINE" });
     },
     async online(request, path, ctx) {
       const db = connection();

@@ -19,14 +19,21 @@ export function useSentenceLookup(
   enabled: boolean,
   open: boolean,
 ) {
-  const [rows, setRows] = useState<LexiconPreview[]>([]);
-  const [status, setStatus] = useState<LookupState>("idle");
+  const [record, setRecord] = useState<{
+    owner: string;
+    parts: typeof parts;
+    attempt: number;
+    status: LookupState;
+    rows: LexiconPreview[];
+  }>();
   const [attempt, setAttempt] = useState(0);
   const fetchedAt = useRef(0);
   const [requested, request] = useState(false);
   useEffect(() => {
     if (!requested || !enabled || !owner) return;
     const abort = new AbortController();
+    const save = (status: LookupState, rows: LexiconPreview[] = []) =>
+      setRecord({ owner, parts, attempt, status, rows });
     const terms = [
       ...new Set(
         parts
@@ -37,8 +44,7 @@ export function useSentenceLookup(
     ];
     terms.sort();
     async function load() {
-      setStatus("loading");
-      setRows([]);
+      save("loading");
       const rows: LexiconPreview[] = [];
       for (let i = 0; i < terms.length; i += 96) {
         const params = new URLSearchParams(terms.slice(i, i + 96).map((w) => ["word", w]));
@@ -51,12 +57,11 @@ export function useSentenceLookup(
       }
       if (!abort.signal.aborted) {
         fetchedAt.current = Date.now();
-        setRows(rows);
-        setStatus("ready");
+        save("ready", rows);
       }
     }
     void load().catch((error: unknown) => {
-      if (!abort.signal.aborted) setStatus(failure(error));
+      if (!abort.signal.aborted) save(failure(error));
     });
     const refresh = () => setAttempt((v) => v + 1);
     window.addEventListener("focus", refresh);
@@ -71,12 +76,22 @@ export function useSentenceLookup(
       window.removeEventListener("focus", refresh);
     };
   }, [requested, enabled, owner, parts, attempt]);
+  // A render can occur before the old request's effect cleans up.
+  const current =
+    enabled &&
+    owner &&
+    record?.owner === owner &&
+    record.parts === parts &&
+    record.attempt === attempt
+      ? record
+      : undefined;
+  const status = current?.status ?? (requested && enabled && owner ? "loading" : "idle");
   useEffect(() => {
     if (!open || !enabled || !owner || status !== "ready") return;
     const timer = window.setTimeout(() => setAttempt((v) => v + 1), 60_000);
     return () => window.clearTimeout(timer);
   }, [open, enabled, owner, status]);
-  return { rows, status, setAttempt, request, fetchedAt };
+  return { rows: current?.rows ?? [], status, setAttempt, request, fetchedAt };
 }
 
 export function useOpenSentenceLookup(

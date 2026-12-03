@@ -25,6 +25,9 @@ export class SessionSync {
       this.acknowledged = initial.snapshot;
     }
   }
+  remember(snapshot: GameSession, revision: number) {
+    this.revisions.set(snapshot.id, revision);
+  }
   save(snapshot: GameSession) {
     const work = this.tail.then(async () => {
       if (this.failure) throw this.failure;

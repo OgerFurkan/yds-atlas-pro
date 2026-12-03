@@ -15,6 +15,7 @@ export async function controlCenter(
   generate: typeof generateWord,
   beginAi: () => Promise<void>,
   operations?: () => Promise<unknown>,
+  admission?: () => Readonly<Record<string, number>>,
 ) {
   if (!config.ATLAS_CONTROL_OWNER_ID || config.ATLAS_CONTROL_OWNER_ID !== ctx.userId)
     throw new HttpError(403, "Yönetim yetkisi gerekli.", "CONTROL_DENIED");
@@ -28,7 +29,7 @@ export async function controlCenter(
   if (path === "/api/control/operations" && request.method === "GET" && operations)
     return operations();
   if (path === "/api/control/ai-status" && request.method === "GET")
-    return geminiDiagnostics(config);
+    return { ...geminiDiagnostics(config), admission: admission?.() };
   if (path === "/api/control/draft" && request.method === "POST") {
     const { word } = aiWordRequestSchema.parse(await readJson(request, 2048));
     if (!config.GEMINI_KEYS.length)

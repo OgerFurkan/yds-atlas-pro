@@ -1,6 +1,6 @@
 import type { WordInput } from "@yds-atlas/shared";
 import { RefreshCw, TriangleAlert } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/api-client";
 import type { Notify } from "@/shared/lib/notify";
 import { Button } from "@/shared/ui/button";
@@ -23,6 +23,7 @@ interface BulkWordDialogProps {
     words: WordInput[],
     onProgress?: (progress: WordFillProgress) => void,
     mode?: WordAddMode,
+    signal?: AbortSignal,
   ) => Promise<{ added: number; duplicates: number; incomplete: number }>;
   onNotify: Notify;
   targetDay?: number;
@@ -39,6 +40,9 @@ export function BulkWordDialog({
 }: BulkWordDialogProps) {
   const [saving, setSaving] = useState(false);
   const lock = useRef(false);
+  const preparation = useRef<AbortController | null>(null);
+  const [preparing, setPreparing] = useState(false);
+  useEffect(() => () => preparation.current?.abort(), []);
   const [missingWords, setMissingWords] = useState<WordInput[]>([]);
   const [failureReasons, setFailureReasons] = useState<Record<string, string>>({});
   const [savedCount, setSavedCount] = useState(0);
@@ -64,6 +68,9 @@ export function BulkWordDialog({
     setSaving(true);
     setSubmitError("");
 
+    const controller = new AbortController();
+    preparation.current = controller;
+    setPreparing(mode === "auto");
     let reasons: Record<string, string> = {};
     let failedWords: string[] = [];
     let issue = "";
@@ -76,8 +83,10 @@ export function BulkWordDialog({
           issue = progress.issue ?? "";
           reasons = progress.failureReasons ?? {};
           onProgress?.(progress);
+          if (progress.completed === progress.total || progress.issue) setPreparing(false);
         },
         mode,
+        controller.signal,
       );
 
       setFailureReasons(reasons);
@@ -99,6 +108,10 @@ export function BulkWordDialog({
       );
       changeOpen(false);
     } catch (error) {
+      if (controller.signal.aborted) {
+        setSubmitError("AI tamamlama iptal edildi. Girdiğin liste korunuyor.");
+        return;
+      }
       const failed = new Set(failedWords.map(wordKey));
       if (failed.size === words.length) {
         setMissingWords(words);
@@ -106,17 +119,21 @@ export function BulkWordDialog({
       }
       if (error instanceof ApiError) {
         setSubmitError(
-          error.status === 401
-            ? "Kaydetmek için oturumunu yenile."
-            : error.status === 400 || error.status === 422
-              ? "Listedeki bilgiler kabul edilmedi. Kelimeleri ve anlamları gözden geçir."
-              : error.message,
+          error.code.startsWith("AI_") || error.code === "INSPECTOR_ACTIVE_ASSESSMENT"
+            ? error.message
+            : error.status === 401
+              ? "Kaydetmek için oturumunu yenile."
+              : error.status === 400 || error.status === 422
+                ? "Listedeki bilgiler kabul edilmedi. Kelimeleri ve anlamları gözden geçir."
+                : error.message,
         );
       } else {
         setSubmitError(error instanceof Error ? error.message : "Kelimeler kaydedilemedi.");
       }
     } finally {
+      preparation.current = null;
       lock.current = false;
+      setPreparing(false);
       setSaving(false);
     }
   }
@@ -178,6 +195,11 @@ export function BulkWordDialog({
             }
           />
 
+          {saving && preparing && (
+            <Button variant="outline" onClick={() => preparation.current?.abort()}>
+              AI tamamlamayı iptal et
+            </Button>
+          )}
           {missingWords.length > 0 && (
             <div
               role="alert"

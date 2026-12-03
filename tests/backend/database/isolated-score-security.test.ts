@@ -269,6 +269,7 @@ test.skipIf(!adminUrl || !writerUrl)(
   async () => {
     if (!adminUrl || !writerUrl) throw new Error("Expected isolated test credentials");
     const options = { max: 1, connectionTimeout: 5 };
+    const removalOnly = process.env.ATLAS_ISOLATED_DAY_REMOVAL_ONLY === "1";
     const pg = new SQL(localDatabase(adminUrl, "supabase_admin"), options);
     const serviceUrl = localDatabase(writerUrl, "atlas_assessment_api");
     const writerA = new SQL(serviceUrl, options);
@@ -311,7 +312,8 @@ test.skipIf(!adminUrl || !writerUrl)(
       { assessmentWriter },
     );
     function api(path: string, init: RequestInit) {
-      return app(new Request("http://127.0.0.1" + path, init));
+      const signal = init.signal ?? AbortSignal.timeout(20_000);
+      return app(new Request("http://127.0.0.1" + path, { ...init, signal }));
     }
     let check = "Auth and application word routes";
     try {
@@ -706,6 +708,11 @@ test.skipIf(!adminUrl || !writerUrl)(
             device,
           ),
         );
+      const older = { ...start([additional]), assessmentActions: undefined };
+      const newer = { ...start([additional]), assessmentActions: undefined };
+      expect((await put(older, 0)).status).toBe(200);
+      expect((await put(newer, 0)).status).toBe(200);
+      await pg`update public.learning_sessions set updated_at=now()-interval '1 day' where id=${older.id}::uuid`;
       const active = await begin();
       expect(active.status).toBe(200);
       const run: OnlineView = await active.json();
@@ -721,6 +728,32 @@ test.skipIf(!adminUrl || !writerUrl)(
       expect(cancelled.status).toBe("cancelled");
       expect(await (await api(cancelPath, json("POST", cancelBody, a.token))).json()).toEqual(
         cancelled,
+      );
+      const account = (token: string, draft: string) =>
+        api("/api/account", {
+          method: "GET",
+          headers: { authorization: "Bearer " + token, "X-Atlas-Draft": draft },
+        });
+      const stillActive = "/api/lexicon/preview?word=resume";
+      expect((await api(stillActive, json("GET", undefined, device))).status).toBe(409);
+      expect(await (await account(device, newer.id)).json()).toMatchObject({
+        session: { snapshot: { id: newer.id } },
+      });
+      const retired = { ...newer, discarded: true as const };
+      expect(await (await put(retired, 1, device)).json()).toEqual({ revision: 2 });
+      expect(await (await put(retired, 1)).json()).toEqual({ revision: 2 });
+      expect((await put(newer, 2)).status).toBe(409);
+      const nextLegacy = await (await account(a.token, newer.id)).json();
+      expect(nextLegacy).toMatchObject({
+        cancelledDraft: newer.id,
+        session: { snapshot: { id: older.id } },
+      });
+      expect((await (await account(b.token, newer.id)).json()).cancelledDraft).toBeUndefined();
+      expect((await api(stillActive, json("GET", undefined, device))).status).toBe(409);
+      expect((await put({ ...older, discarded: true }, 1, a.token)).status).toBe(200);
+      expect((await api(stillActive, json("GET", undefined, device))).status).toBe(200);
+      console.log(
+        "PASS online and two legacy tasks, stale-device receipt, revocation and final Inspector reopening",
       );
       const newRun: OnlineView = await (await begin()).json();
       await pg`update atlas_account.online_assessments set expires_at=now()-interval '1 second' where id=${newRun.id}::uuid`;
@@ -759,6 +792,22 @@ test.skipIf(!adminUrl || !writerUrl)(
       missingTranslation.examples[0].translation = "";
       const [incomplete] = await pg`insert into public.words(user_id,word,content,score)
         values(${b.id}::uuid,${missingTranslation.word},${missingTranslation}::jsonb,0) returning id::text`;
+      const withoutPlan = await api(
+        root,
+        json(
+          "POST",
+          {
+            command: crypto.randomUUID(),
+            words: [learned.id],
+            day: 2,
+            dayStudy: true,
+            batchSize: 5,
+          },
+          b.token,
+        ),
+      );
+      expect(withoutPlan.status).toBe(400);
+      expect(await withoutPlan.json()).toMatchObject({ code: "ASSESSMENT_PLAN_REQUIRED" });
       const saveDay = await api(
         "/api/account/plan",
         json(
@@ -780,14 +829,31 @@ test.skipIf(!adminUrl || !writerUrl)(
       const dayStart = (words: string[], day: number, token = b.token, dayStudy = true) =>
         api(
           root,
-          json("POST", { command: crypto.randomUUID(), words, day, dayStudy, batchSize: 5 }, token),
+          json(
+            "POST",
+            {
+              command: crypto.randomUUID(),
+              words,
+              day: dayStudy ? day : undefined,
+              dayStudy: dayStudy ? true : undefined,
+              batchSize: 5,
+            },
+            token,
+          ),
         );
       expect((await dayStart([learned.id], 2, a.token)).status).toBe(404);
-      expect((await dayStart([learned.id], 3)).status).toBe(400);
-      expect((await dayStart([incomplete.id], 2)).status).toBe(400);
+      const changedDay = await dayStart([learned.id], 3);
+      expect(changedDay.status).toBe(400);
+      expect(await changedDay.json()).toMatchObject({ code: "ASSESSMENT_DAY_CHANGED" });
+      const missingContent = await dayStart([incomplete.id], 2);
+      expect(missingContent.status).toBe(400);
+      expect(await missingContent.json()).toMatchObject({ code: "ASSESSMENT_CONTENT_INCOMPLETE" });
+      const startMilliseconds: number[] = [];
       expect((await dayStart([learned.id], 2, b.token, false)).status).toBe(400);
       for (let attempt = 0; attempt < 2; attempt++) {
+        const start = performance.now();
         const response = await dayStart([learned.id], 2);
+        startMilliseconds.push(Math.round(performance.now() - start));
         expect(response.status).toBe(200);
         let active: OnlineView = await response.json();
         expect(active).toMatchObject({ status: "active", day: 2, total: 1 });
@@ -833,6 +899,7 @@ test.skipIf(!adminUrl || !writerUrl)(
         }
         expect(active.status).toBe("complete");
       }
+      console.log("LOCAL scored day-start samples (ms)", startMilliseconds);
       const [restudyCounts] = await pg`
         select
           (select count(*)::int from public.learning_results where user_id=${b.id}::uuid) as history,
@@ -848,6 +915,235 @@ test.skipIf(!adminUrl || !writerUrl)(
       console.log(
         "PASS scored day restudy preserves prior score at start and deduplicates daily progress",
       );
+
+      check = "supported rated sizes and real cloud day clearing";
+      const pool = Array.from({ length: 40 }, (_, index) =>
+        input("Fixture" + String.fromCharCode(97 + Math.floor(index / 26), 97 + (index % 26))),
+      );
+      const poolRows = await pg<{ id: string }[]>`
+        insert into public.words(user_id,word,content)
+        select ${b.id}::uuid, value->>'word', value from jsonb_array_elements(${pool}::jsonb)
+        returning id::text`;
+      async function replaceDay(revision: number, groupWords: string[], exclusions: string[]) {
+        const change = await api(
+          "/api/account/plan",
+          json(
+            "PUT",
+            {
+              owner: b.id,
+              command: crypto.randomUUID(),
+              revision,
+              plan: {
+                size: 40,
+                groups: groupWords.length ? [{ day: 2, words: groupWords }] : [],
+                exclusions,
+              },
+            },
+            b.token,
+          ),
+        );
+        expect(change.status).toBe(200);
+        return (await change.json()).revision as number;
+      }
+      const poolIds = poolRows.map(({ id }) => id);
+      const poolRevision = await replaceDay(1, poolIds, []);
+      const startTimings: { size: number; scope: string; durationMs: number }[] = [];
+      for (const size of removalOnly ? [] : [1, 5, 10, 20, 40]) {
+        for (const dayStudy of [true, false]) {
+          const before = performance.now();
+          const response = await dayStart(poolIds.slice(0, size), 2, b.token, dayStudy);
+          startTimings.push({
+            size,
+            scope: dayStudy ? "day" : "general",
+            durationMs: Math.round(performance.now() - before),
+          });
+          const resultView = await response.json();
+          if (response.status !== 200)
+            console.log("LOCAL matrix start rejected", {
+              size,
+              dayStudy,
+              status: response.status,
+              code: resultView.code,
+            });
+          expect(response.status).toBe(200);
+          const view: OnlineView = resultView;
+          expect(view).toMatchObject({ status: "active", total: size });
+          const result = await api(
+            root + "/" + view.id,
+            json(
+              "POST",
+              {
+                command: crypto.randomUUID(),
+                revision: view.revision,
+                action: { kind: "cancel" },
+              },
+              b.token,
+            ),
+          );
+          expect(result.status).toBe(200);
+        }
+      }
+      const clearRevision = await replaceDay(poolRevision, [], poolIds);
+      const cleared = await (
+        await api("/api/account/plan", json("GET", undefined, b.token))
+      ).json();
+      expect(cleared).toMatchObject({
+        revision: clearRevision,
+        plan: { groups: [], exclusions: poolIds },
+      });
+      const [preservedPool] =
+        await pg`select count(*)::int as total, sum(score)::int as score from public.words where user_id = ${b.id}::uuid and lower(word) like 'fixture%'`;
+      expect(preservedPool).toEqual({ total: 40, score: 0 });
+      const [afterClear] =
+        await pg`select count(*)::int as history from public.learning_results where user_id=${b.id}::uuid`;
+      expect(afterClear).toEqual({ history: 2 });
+      console.log("LOCAL assessment start matrix", JSON.stringify(startTimings));
+
+      check = "atomic day removal with live ownership, receipts and learning races";
+      const groupIds = poolIds.slice(0, 2);
+      const assignedRevision = await replaceDay(clearRevision, groupIds, poolIds.slice(2));
+      const removalRoute = "/api/account/plan/day-removal";
+      const previewResponse = await api(removalRoute + "?day=2", json("GET", undefined, b.token));
+      expect(previewResponse.status).toBe(200);
+      const deletion = await previewResponse.json();
+      expect(deletion).toMatchObject({ owner: b.id, day: 2, revision: assignedRevision });
+      expect(deletion.words).toHaveLength(2);
+      const confirmed = {
+        kind: "removeDayWords",
+        owner: b.id,
+        day: 2,
+        revision: assignedRevision,
+        libraryRevision: deletion.libraryRevision,
+        command: crypto.randomUUID(),
+        wordIds: groupIds,
+      };
+      const remove = (body = confirmed, token = b.token) =>
+        api(removalRoute, json("POST", body, token));
+      expect((await remove(confirmed, a.token)).status).toBe(403);
+      expect((await api(removalRoute, json("POST", confirmed))).status).toBe(401);
+      expect((await remove({ ...confirmed, wordIds: [first.id] })).status).toBe(409);
+      expect((await remove({ ...confirmed, revision: assignedRevision - 1 })).status).toBe(409);
+      expect((await remove({ ...confirmed, libraryRevision: "0" })).status).toBe(409);
+      const foreignDirect = await fetch(
+        rest + "/rpc/atlas_remove_day_words",
+        json(
+          "POST",
+          {
+            p_day: 2,
+            p_revision: confirmed.revision,
+            p_library_revision: confirmed.libraryRevision,
+            p_command: confirmed.command,
+            p_word_ids: confirmed.wordIds,
+          },
+          a.token,
+        ),
+      );
+      expect(foreignDirect.status).toBe(409);
+      expect(
+        (
+          await fetch(
+            rest + "/rpc/atlas_remove_day_words",
+            json("POST", {
+              p_day: 2,
+              p_revision: confirmed.revision,
+              p_library_revision: confirmed.libraryRevision,
+              p_command: confirmed.command,
+              p_word_ids: confirmed.wordIds,
+            }),
+          )
+        ).ok,
+      ).toBe(false);
+
+      const activeRemovalGuard = await dayStart(groupIds, 2);
+      expect(activeRemovalGuard.status).toBe(200);
+      const activeRemovalView: OnlineView = await activeRemovalGuard.json();
+      const deniedWhileOnline = await remove();
+      expect(deniedWhileOnline.status).toBe(409);
+      expect(await deniedWhileOnline.json()).toMatchObject({ code: "DAY_REMOVAL_ACTIVE" });
+      expect(
+        (
+          await api(
+            root + "/" + activeRemovalView.id,
+            json(
+              "POST",
+              {
+                command: crypto.randomUUID(),
+                revision: activeRemovalView.revision,
+                action: { kind: "cancel" },
+              },
+              b.token,
+            ),
+          )
+        ).status,
+      ).toBe(200);
+
+      const groupWord = wordEntrySchema
+        .array()
+        .parse(await (await api("/api/words", json("GET", undefined, b.token))).json())
+        .find((word) => word.id === groupIds[0]);
+      assert(groupWord);
+      const staleLegacy = { ...start([groupWord]), assessmentActions: undefined };
+      expect((await put(staleLegacy, 0, b.token)).status).toBe(200);
+      const deniedWhileLegacy = await remove();
+      expect(deniedWhileLegacy.status).toBe(409);
+      expect(await deniedWhileLegacy.json()).toMatchObject({ code: "DAY_REMOVAL_ACTIVE" });
+      expect((await put({ ...staleLegacy, discarded: true }, 1, b.token)).status).toBe(200);
+
+      await pg.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtextextended(${b.id}::text, 901))`;
+        expect((await remove()).status).toBe(409);
+      });
+      await pg.begin(async (tx) => {
+        await tx`select pg_advisory_xact_lock(hashtextextended(${b.id}::text, 512))`;
+        expect((await remove()).status).toBe(409);
+      });
+
+      // Force a receipt failure after both deletion triggers and the plan update.
+      await pg`create function atlas_account.test_reject_day_removal_receipt() returns trigger language plpgsql as $$begin raise exception 'fixture receipt failure'; end$$`;
+      await pg`create trigger test_reject_day_removal_receipt before insert on atlas_account.day_removal_receipts for each row execute function atlas_account.test_reject_day_removal_receipt()`;
+      try {
+        expect((await remove()).status).toBe(503);
+        expect(
+          await (await api(removalRoute + "?day=2", json("GET", undefined, b.token))).json(),
+        ).toEqual(deletion);
+      } finally {
+        await pg`drop trigger test_reject_day_removal_receipt on atlas_account.day_removal_receipts`;
+        await pg`drop function atlas_account.test_reject_day_removal_receipt()`;
+      }
+      const fresh = await remove();
+      expect(fresh.status).toBe(200);
+      await fresh.body?.cancel(); // The caller loses the first HTTP receipt.
+      const recovered = await remove();
+      expect(recovered.status).toBe(200);
+      const ack = await recovered.json();
+      expect(ack).toMatchObject({
+        owner: b.id,
+        day: 2,
+        removed: 2,
+        revision: assignedRevision + 1,
+        plan: { groups: [] },
+      });
+      expect(BigInt(ack.libraryRevision)).toBe(BigInt(confirmed.libraryRevision) + 1n);
+      expect((await remove({ ...confirmed, day: 3 })).status).toBe(409);
+      const remainingWords = wordEntrySchema
+        .array()
+        .parse(await (await api("/api/words", json("GET", undefined, b.token))).json());
+      expect(remainingWords.some(({ id }) => groupIds.includes(id))).toBe(false);
+      const [historyAfterRemoval] = await pg`
+        select (select count(*)::int from public.learning_results where user_id=${b.id}::uuid) as history,
+               (select count(*)::int from public.daily_word_completions where user_id=${b.id}::uuid) as daily,
+               (select count(*)::int from atlas_account.day_removal_receipts where user_id=${b.id}::uuid) as receipts`;
+      expect(historyAfterRemoval).toEqual({ history: 2, daily: 1, receipts: 1 });
+      const staleNew = { ...staleLegacy, id: crypto.randomUUID() };
+      async function storeStale() {
+        return await writerA`select public.atlas_store_learning_session(${b.id}::uuid,${staleNew.id}::uuid,${staleNew}::jsonb,0,false)`;
+      }
+      await expect(storeStale()).rejects.toMatchObject({ errno: "PT409" });
+      console.log(
+        "PASS atomic day removal: ownership, active legacy and online guards, stale revisions, rollback, lost reply and history",
+      );
+
+      if (removalOnly) return;
 
       check = "concurrent word edit and legacy compatibility";
       const stale = await api(

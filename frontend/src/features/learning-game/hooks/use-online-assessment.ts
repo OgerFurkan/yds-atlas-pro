@@ -4,7 +4,11 @@ import { ApiError, accountRequest } from "@/shared/api/api-client";
 import { readStorage, writeStorage } from "@/shared/lib/storage";
 import { getStorageScope } from "@/shared/lib/storage-scope";
 
-export function useOnlineAssessment(owner: string | undefined, enabled = true) {
+export function useOnlineAssessment(
+  owner: string | undefined,
+  enabled = true,
+  refreshOnEntry = false,
+) {
   const api = useMemo(() => (owner ? accountRequest(owner) : null), [owner]);
   const root = "/api/learning/online";
   const receiptKey = "atlas-online-assessment-receipt-v1";
@@ -18,7 +22,7 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
   const alive = useRef(true);
   const current = useCallback(() => alive.current && owner === getStorageScope(), [owner]);
   const refresh = useCallback(async () => {
-    if (!api || lock.current) return;
+    if (!api || lock.current || pending.current) return;
     lock.current = true;
     setBusy(true);
     try {
@@ -28,7 +32,10 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
         if (current) return current;
         if (typeof receipt === "string" && /^[a-f0-9-]{36}$/i.test(receipt)) {
           try {
-            return await api<OnlineView>(root + "/" + receipt);
+            const previous = await api<OnlineView>(root + "/" + receipt);
+            return previous.status === "cancelled" || previous.status === "expired"
+              ? null
+              : previous;
           } catch (error) {
             if (!(error instanceof ApiError) || error.status !== 404) throw error;
           }
@@ -39,12 +46,11 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
       if (current()) {
         setChecked(true);
         setView(response);
-        if (response)
-          try {
-            writeStorage(receiptKey, response.id, owner);
-          } catch {
-            /* Resume remains available on the server. */
-          }
+        try {
+          writeStorage(receiptKey, response?.id ?? null, owner);
+        } catch {
+          /* Resume remains available on the server. */
+        }
         setError("");
       }
     } catch (e) {
@@ -71,6 +77,9 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
       window.removeEventListener("focus", onFocus);
     };
   }, [api, enabled, refresh]);
+  useEffect(() => {
+    if (enabled && refreshOnEntry) void refresh();
+  }, [enabled, refreshOnEntry, refresh]);
   async function send(path: string, body: string) {
     if (!api || lock.current) return;
     lock.current = true;
@@ -81,7 +90,11 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
       if (current()) {
         setView(response);
         try {
-          writeStorage(receiptKey, response.id, owner);
+          writeStorage(
+            receiptKey,
+            response.status === "cancelled" || response.status === "expired" ? null : response.id,
+            owner,
+          );
         } catch {
           /* Keep the current response available. */
         }

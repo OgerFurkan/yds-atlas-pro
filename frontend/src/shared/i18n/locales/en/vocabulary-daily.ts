@@ -1,6 +1,7 @@
 /** EN daily plan translations. */
 export const enVocabularyDaily = {
   studyPicker: {
+    planNotSynced: "Save this day’s words to your account plan before starting scored study.",
     eyebrow: "Day {{day}} · Scored study",
     title: "How would you like to study?",
     description: "Choose what to study for this day.",
@@ -165,6 +166,9 @@ export const enVocabularyDaily = {
     clearDayDescription:
       "Removes the day's assignments. Library words, scores, notes, and learning history are kept.",
     deleteDayWords: "Delete day and words",
+    deleteDaySyncHint:
+      "The assignments shown here are not saved in your cloud plan yet. Save them, then reopen the day you want to delete.",
+    deleteDaySync: "Save day assignments",
     deleteDayCount: "{{count}} words will be permanently removed from your library.",
     deleteDayConfirmTitle: "Permanently delete {{count}} words?",
     deleteDayConfirmDescription:

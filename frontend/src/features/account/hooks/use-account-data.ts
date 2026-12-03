@@ -54,6 +54,16 @@ export function useAccountData(
     },
     [sync, current],
   );
+  const reloadLegacySession = useCallback(async () => {
+    if (!api || !sync || !userId || !current()) return;
+    const state = await api.load();
+    await withLocalWordWrite(() => {
+      if (!current()) return;
+      cacheAccount(state, true, userId);
+      if (state.session) sync.remember(state.session.snapshot, state.session.revision);
+      queueMicrotask(() => window.dispatchEvent(new Event("storage")));
+    });
+  }, [api, sync, userId, current]);
   const refreshProgress = useCallback(async () => {
     if (!api || !current()) return;
     await reloadLibrary();
@@ -161,6 +171,7 @@ export function useAccountData(
   return {
     library,
     refreshProgress,
+    reloadLegacySession: api ? reloadLegacySession : undefined,
     persist: api ? persist : undefined,
     complete: api ? complete : undefined,
     saveGoal,

@@ -32,6 +32,7 @@ export function LearningGamePage({
   preset,
   onPresetHandled,
   onPersistSession,
+  onReloadLegacySession,
   onCompleteSession,
 }: LearningGamePageProps & {
   online: ReturnType<typeof useOnlineAssessment>;
@@ -101,6 +102,7 @@ export function LearningGamePage({
     preset,
     presetWords,
     onPersistSession,
+    onReloadLegacySession,
     onPresetHandled,
     onNotify,
     onCompleteSession,
@@ -114,6 +116,7 @@ export function LearningGamePage({
   useEffect(() => {
     if (
       !preset?.dayStudy ||
+      discardOnEntry ||
       appliedDayPreset.current === preset ||
       !wantsOnline ||
       !online.checked ||
@@ -129,6 +132,7 @@ export function LearningGamePage({
     launchSelectedDay(preset.day, presetWords);
   }, [
     preset,
+    discardOnEntry,
     wantsOnline,
     online.checked,
     online.busy,

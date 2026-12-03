@@ -64,6 +64,7 @@ export interface WordLibraryPageProps {
     onProgress?: (progress: WordFillProgress) => void,
     mode?: WordAddMode,
     persist?: (prepared: WordInput[]) => Promise<{ added: number; duplicates: number }>,
+    signal?: AbortSignal,
   ) => Promise<{ added: number; duplicates: number }>;
   onRemove: (id: string) => Promise<void>;
   onRemoveMany: (ids: string[], beforeRemove?: () => void) => Promise<void>;
@@ -131,6 +132,7 @@ export function WordLibraryPage({
     clearPlanDay,
     getDayRemoval,
     deleteDayWords,
+    syncRemovalDay,
     openCreate,
     changeFormOpen,
     deleteWord,
@@ -233,7 +235,18 @@ export function WordLibraryPage({
           words={words}
           error={daily.error}
           onGroupSizeChange={daily.setGroupSize}
-          onStudyGroup={onStudyGroup}
+          onStudyGroup={(group, dayStudy) => {
+            if (cloudPlanEnabled && dayStudy) {
+              const assigned = new Set(
+                cloud.server?.groups.find(({ day }) => day === group.day)?.words,
+              );
+              if (!cloud.server || group.playableWords.some(({ id }) => !assigned.has(id))) {
+                onNotify.error(t("library.daily.studyPicker.planNotSynced"));
+                return;
+              }
+            }
+            onStudyGroup(group, dayStudy);
+          }}
           canRestudy={canRestudy}
           openStudy={openStudy}
           studyDraftConflict={studyDraftConflict}
@@ -252,6 +265,7 @@ export function WordLibraryPage({
           onClearDay={clearPlanDay}
           getDayRemoval={getDayRemoval}
           onDeleteDayWords={deleteDayWords}
+          onSyncRemovalDay={syncRemovalDay}
           onEditWord={editWord}
           onDeleteWord={(word) => void deleteWord(word)}
         />

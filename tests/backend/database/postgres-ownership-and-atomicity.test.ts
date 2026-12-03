@@ -494,6 +494,11 @@ describe("Postgres ownership, atomicity and quotas", () => {
       },
       atlas_live_session: { args: "", count: 0, role: "authenticated" },
       atlas_online_assessment_active: { args: "", count: 0, role: "authenticated" },
+      atlas_remove_day_words: {
+        args: "integer,integer,bigint,uuid,uuid[]",
+        count: 5,
+        role: "authenticated",
+      },
       atlas_save_plan: { args: "integer,uuid,jsonb", count: 3, role: "authenticated" },
       atlas_store_learning_session: {
         args: "uuid,uuid,jsonb,integer,boolean",
@@ -525,6 +530,21 @@ describe("Postgres ownership, atomicity and quotas", () => {
         );
         expect(privilege.rows[0].allowed).toBe(role === entry.role);
       }
+    }
+    const privateGuards = await db.query<{ safe: boolean }>(`
+      select count(*)=2 and bool_and(not (r.rolcanlogin or r.rolsuper or r.rolbypassrls))
+        and bool_and(not has_schema_privilege(r.oid, 'auth', 'USAGE')) as safe
+      from pg_roles r where rolname in ('atlas_day_remover','atlas_day_removal_guard')
+    `);
+    expect(privateGuards.rows[0].safe).toBe(true);
+    for (const role of ["anon", "authenticated", "service_role", "atlas_assessment_api"]) {
+      const { rows } = await db.query<{ guard: boolean; receipts: boolean; claims: boolean }>(
+        `select has_function_privilege($1, 'atlas_account.guard_day_removal_start()', 'EXECUTE') as guard,
+          has_table_privilege($1, 'atlas_account.day_removal_receipts', 'SELECT, INSERT, UPDATE, DELETE') as receipts,
+          has_function_privilege($1, 'atlas_account.day_removal_owner()', 'EXECUTE') as claims`,
+        [role],
+      );
+      expect(rows[0]).toEqual({ guard: false, receipts: false, claims: false });
     }
   });
   test("durable tooltip SQL is service-only, atomic and fencing-token protected", async () => {

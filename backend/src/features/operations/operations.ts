@@ -10,6 +10,15 @@ export function createOperations(
   config: ServerConfig,
   database: (() => Promise<boolean>) | undefined,
   probe?: () => Promise<Readiness>,
+  aiAdmission?: () => {
+    active: number;
+    activeBulk: number;
+    queued: number;
+    admitted: number;
+    rejected: number;
+    cancelled: number;
+    waitExpired: number;
+  },
 ) {
   const startedAt = new Date().toISOString();
   const latencyBounds = [50, 200, 1000, 5000];
@@ -82,7 +91,7 @@ export function createOperations(
           latencyBounds,
           latency: [...counts.latency],
         },
-        ai: geminiDiagnostics(config),
+        ai: { ...geminiDiagnostics(config), admission: aiAdmission?.() },
         queues: queueStatus,
         recovery,
         disk: null,

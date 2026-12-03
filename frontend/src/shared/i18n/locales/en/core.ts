@@ -51,6 +51,11 @@ export const enCore = {
     ai: {
       title: "Gemini diagnostics",
       unavailable: "Gemini status could not be loaded.",
+      admissionActive: "Current server workload",
+      admissionLoad: "{{active}} active ({{activeBulk}} generating), {{queued}} waiting",
+      admissionResolved: "Since this instance started",
+      admissionCounts:
+        "{{admitted}} admitted, {{rejected}} rejected, {{cancelled}} cancelled in queue, {{waitExpired}} expired in queue",
       measured:
         "Atlas counts provider HTTP attempts on this server process. Restarting clears these observations. The provider’s total allowance and remaining quota are unverified.",
       pool: "Configured keys {{count}} · Last used {{last}}",

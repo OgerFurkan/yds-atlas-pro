@@ -13,6 +13,8 @@ export interface DayRemoval {
   ids: string[];
   planRevision: string;
   wordRevisions: string[];
+  names: string[];
+  needsSync?: boolean;
   conflicts: string[];
   blocked: "account" | "task" | null;
 }
@@ -28,7 +30,7 @@ export function DayRemovalDialog({
   onClose,
   onClear,
   onDelete,
-  restoreFocus,
+  onSync,
 }: {
   day: number;
   removal: DayRemoval;
@@ -36,7 +38,7 @@ export function DayRemovalDialog({
   onClose: () => void;
   onClear: () => Promise<boolean>;
   onDelete: () => Promise<void>;
-  restoreFocus: () => void;
+  onSync?: (day: number, revision: string) => Promise<void>;
 }) {
   const { t } = useTranslation();
   const name = useId();
@@ -46,7 +48,12 @@ export function DayRemovalDialog({
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState("");
   const locked = useRef(false);
-  const canDelete = removal.ids.length > 0 && !removal.blocked && !removal.conflicts.length;
+  const canDelete =
+    removal.ids.length > 0 &&
+    !removal.blocked &&
+    !removal.conflicts.length &&
+    !removal.needsSync &&
+    !taskActive;
   const count = removal.ids.length;
 
   async function submit() {
@@ -76,13 +83,33 @@ export function DayRemovalDialog({
     }
   }
 
+  async function syncDay() {
+    if (locked.current || !onSync) return;
+    locked.current = true;
+    setBusy(true);
+    setIssue("");
+    try {
+      await onSync(day, removal.planRevision);
+      onClose();
+    } catch (error) {
+      setIssue(error instanceof Error ? error.message : t("library.daily.manage.clearDayFailed"));
+    } finally {
+      locked.current = false;
+      setBusy(false);
+    }
+  }
+
   return (
     <Dialog open onOpenChange={(open) => !open && !locked.current && onClose()}>
       <DialogContent
         role="alertdialog"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          restoreFocus();
+          const target =
+            document.getElementById(`daily-day-${day}-remove`) ??
+            document.getElementById(`daily-day-${day}-open`) ??
+            document.getElementById("daily-plan-groups");
+          target?.focus();
         }}
       >
         <DialogHeader className="block pr-14">
@@ -99,6 +126,13 @@ export function DayRemovalDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-3 px-4 py-4 sm:px-5">
+          {finalStep && (
+            <ul className="max-h-32 list-inside list-disc overflow-y-auto rounded-lg bg-muted p-3 text-sm text-foreground">
+              {removal.names.map((name, index) => (
+                <li key={removal.ids[index]}>{name}</li>
+              ))}
+            </ul>
+          )}
           {finalStep ? (
             <label className="flex items-start gap-3 rounded-xl border border-destructive/40 bg-destructive/10 p-4 text-sm font-semibold text-foreground">
               <input
@@ -160,6 +194,19 @@ export function DayRemovalDialog({
             <p className="rounded-lg bg-muted p-3 text-sm text-foreground">
               {t(`library.daily.manage.deleteDayBlocked_${removal.blocked}`)}
             </p>
+          )}
+          {removal.needsSync && onSync && (
+            <div className="space-y-2 rounded-lg bg-muted p-3 text-sm">
+              <p>{t("library.daily.manage.deleteDaySyncHint")}</p>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={busy || taskActive}
+                onClick={() => void syncDay()}
+              >
+                {t("library.daily.manage.deleteDaySync")}
+              </Button>
+            </div>
           )}
           {taskActive && (
             <p className="text-xs text-muted-foreground">

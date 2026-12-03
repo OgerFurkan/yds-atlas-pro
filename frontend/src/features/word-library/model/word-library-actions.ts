@@ -26,6 +26,7 @@ export function wordLibraryActions(
     inputs: WordInput[],
     mode: WordAddMode,
     progress?: (value: WordFillProgress) => void,
+    signal?: AbortSignal,
   ) {
     if (mode === "manual" || !owner) return inputs;
     if (inspectorBlocked || hasActiveLocalGame())
@@ -33,9 +34,10 @@ export function wordLibraryActions(
     return prepareWordInputs(
       inputs,
       library.list(),
-      (names, senses) => completeWordsWithGemini(names, undefined, owner, senses),
+      (names, senses, signal) => completeWordsWithGemini(names, signal, owner, senses),
       progress,
-      (input) => lookupStudyContent(input, owner),
+      (input, signal) => lookupStudyContent(input, owner, signal),
+      signal,
     );
   }
 
@@ -59,8 +61,11 @@ export function wordLibraryActions(
     onProgress?: (progress: WordFillProgress) => void,
     mode: WordAddMode = "auto",
     persist: typeof library.addMany = library.addMany,
+    signal?: AbortSignal,
   ) {
-    return persist(await prepareInputs(inputs, mode, onProgress));
+    const prepared = await prepareInputs(inputs, mode, onProgress, signal);
+    signal?.throwIfAborted();
+    return persist(prepared);
   }
 
   return { saveWord, saveWordProtected, addWords };

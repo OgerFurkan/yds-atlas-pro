@@ -3,8 +3,12 @@ import { accountRequest } from "@/shared/api/api-client";
 export function createAccountApi(userId: string) {
   const call = accountRequest(userId);
   return {
-    async load() {
-      return accountStateSchema.parse(await call("/api/account"));
+    async load(draft?: string) {
+      return accountStateSchema.parse(
+        await call("/api/account", {
+          headers: draft ? { "X-Atlas-Draft": draft } : undefined,
+        }),
+      );
     },
     async saveGoal(goal: number) {
       const result = await call<{ goal?: number }>("/api/account/goal", {

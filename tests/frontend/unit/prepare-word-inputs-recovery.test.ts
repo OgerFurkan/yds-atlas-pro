@@ -128,3 +128,68 @@ test("20 requested words preserve compact partial success and retry only three m
   expect(JSON.stringify(first)).toBe(snapshot);
   expect(new Set([...first, ...second].map((entry) => entry.word)).size).toBe(20);
 });
+
+test("verified shared hits use at most three concurrent lookups and no provider tokens", async () => {
+  let active = 0;
+  let maxActive = 0;
+  let calls = 0;
+  const group = words.slice(0, 5);
+  const result = await prepareWordInputs(
+    group.map((word) => ({ word })),
+    [],
+    async (names) => {
+      calls++;
+      return response(names);
+    },
+    undefined,
+    async (input) => {
+      active++;
+      maxActive = Math.max(maxActive, active);
+      await Bun.sleep(10);
+      active--;
+      return suggestion(input.word);
+    },
+  );
+  expect(result.map((item) => item.word)).toEqual(group);
+  expect(maxActive).toBe(3);
+  expect(calls).toBe(0);
+});
+
+test("cancelling during authenticated lookups prevents later lookups and generation", async () => {
+  const controller = new AbortController();
+  let reads = 0;
+  let provider = 0;
+  await expect(
+    prepareWordInputs(
+      words.map((word) => ({ word })),
+      [],
+      async (group) => {
+        provider++;
+        return response(group);
+      },
+      undefined,
+      async (_word, signal) => {
+        reads++;
+        expect(signal?.aborted).toBe(false);
+        controller.abort();
+        return null;
+      },
+      controller.signal,
+    ),
+  ).rejects.toMatchObject({ name: "AbortError" });
+  expect(reads).toBe(1);
+  expect(provider).toBe(0);
+});
+
+test("a complete replacement for a duplicate incomplete entry needs no AI", async () => {
+  const word = words[0];
+  let calls = 0;
+  const complete = suggestion(word);
+  const result = await prepareWordInputs([{ word }, complete], [], async (group) => {
+    calls++;
+    return response(group);
+  });
+  expect(calls).toBe(0);
+  expect(result).toHaveLength(1);
+  expect(result[0].examples).toEqual(complete.examples);
+});

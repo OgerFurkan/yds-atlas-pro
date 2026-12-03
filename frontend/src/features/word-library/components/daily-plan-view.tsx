@@ -48,6 +48,7 @@ export function DailyPlanView({
   onClearDay,
   getDayRemoval,
   onDeleteDayWords,
+  onSyncRemovalDay,
   onEditWord,
   onDeleteWord,
 }: {
@@ -80,6 +81,7 @@ export function DailyPlanView({
   onClearDay: (day: number, expectedRevision: string) => Promise<boolean>;
   getDayRemoval: (day: number) => DayRemoval | null;
   onDeleteDayWords: (day: number, expected: DayRemoval) => Promise<void>;
+  onSyncRemovalDay?: (day: number, revision: string) => Promise<void>;
   onEditWord: (word: WordEntry) => void;
   onDeleteWord: (word: WordEntry) => void;
 }) {
@@ -301,16 +303,10 @@ export function DailyPlanView({
             if (preparation?.day === clearDay.day) resetPreparation();
             return true;
           }}
+          onSync={onSyncRemovalDay}
           onDelete={async () => {
             await onDeleteDayWords(clearDay.day, clearDay.removal);
             if (preparation?.day === clearDay.day) resetPreparation();
-          }}
-          restoreFocus={() => {
-            const target =
-              document.getElementById(`daily-day-${clearDay.day}-remove`) ??
-              document.getElementById(`daily-day-${clearDay.day}-open`) ??
-              document.getElementById("daily-plan-groups");
-            target?.focus();
           }}
         />
       )}

@@ -22,6 +22,7 @@ import "./coach-dock.css";
 export function AiChatWidget({
   onLogin,
   assessmentActive,
+  draftConflict = false,
   assessmentPending = false,
   bootstrapping = false,
   onOpenChange,
@@ -32,6 +33,7 @@ export function AiChatWidget({
 }: {
   onLogin: () => void;
   assessmentActive: boolean;
+  draftConflict?: boolean;
   assessmentPending?: boolean;
   bootstrapping?: boolean;
   onOpenChange?: (open: boolean) => void;
@@ -149,9 +151,15 @@ export function AiChatWidget({
             {blocked || assessmentPending ? (
               <div className="space-y-3 px-5 py-4">
                 <p role="status" className="text-sm text-muted-foreground">
-                  {t(blocked ? "chat.assessmentBlocked" : "chat.assessmentChecking")}
+                  {t(
+                    draftConflict
+                      ? "dashboard.draftConflictDescription"
+                      : blocked
+                        ? "chat.assessmentBlocked"
+                        : "chat.assessmentChecking",
+                  )}
                 </p>
-                {blocked && onAssessment && onCancelAssessment && (
+                {blocked && onAssessment && (
                   <div className="flex flex-wrap gap-2">
                     <Button
                       variant="outline"
@@ -161,18 +169,20 @@ export function AiChatWidget({
                         onAssessment();
                       }}
                     >
-                      {t("chat.assessmentResume")}
+                      {t(draftConflict ? "dashboard.draftConflict" : "chat.assessmentResume")}
                     </Button>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => {
-                        close(false);
-                        onCancelAssessment();
-                      }}
-                    >
-                      {t("chat.assessmentCancel")}
-                    </Button>
+                    {onCancelAssessment && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => {
+                          close(false);
+                          onCancelAssessment();
+                        }}
+                      >
+                        {t("chat.assessmentCancel")}
+                      </Button>
+                    )}
                   </div>
                 )}
               </div>

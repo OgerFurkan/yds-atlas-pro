@@ -20,6 +20,8 @@ const TERMINAL_AI_CODES = new Set([
   "AI_INVALID_RESPONSE",
   "AI_REQUEST_REJECTED",
   "AI_CANCELLED",
+  // Project quota may be daily, global or unknown. Keep the provider pause.
+  "AI_QUOTA_EXCEEDED",
   "UNAUTHENTICATED",
   "INVALID_RESPONSE",
 ]);

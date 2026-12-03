@@ -27,6 +27,7 @@ export const trVocabulary = {
     discardConfirm: "Çalışmayı sonlandır",
     discardChanged: "Görev başka bir oturumda değişti. Sayfayı yenileyip tekrar dene.",
     discarded: "Yarım görev iptal edildi.",
+    discardRefreshFailed: "Görev iptal edildi. Diğer görevleri kontrol etmek için sayfayı yenile.",
     discardFailed: "Görev iptal edilemedi. Yeniden dene.",
     badge: "GÜNLÜK HEDEFİN İÇİN",
     title: "Günlük Görev",

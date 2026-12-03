@@ -109,7 +109,8 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
   );
   if (includeSession) {
     const stored = readStoredText(storageKeys.gameSession, owner);
-    const remote = state.session?.snapshot;
+    const remote =
+      state.session?.snapshot.id === state.cancelledDraft ? undefined : state.session?.snapshot;
     let draft: GameSession | null = null;
     if (stored !== null) {
       try {
@@ -128,6 +129,20 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
       }
     }
     if (draft?.localPractice) return;
+    if (draft && stored !== null && state.cancelledDraft === draft.id) {
+      const pending = JSON.parse(readStoredText(storageKeys.pendingSession, owner) ?? "null");
+      if (pending != null && pending !== draft.id)
+        throw new Error("Bekleyen oturum değişti. Özgün taslak korundu.");
+      const archive = z
+        .array(z.string())
+        .parse(JSON.parse(readStoredText("atlas-preserved-drafts-v1", owner) ?? "[]"));
+      if (!archive.includes(stored))
+        writeStorage("atlas-preserved-drafts-v1", [...archive, stored], owner);
+      removeStorage(storageKeys.pendingSession, owner);
+      removeStorage(storageKeys.sessionRevision, owner);
+      removeStorage(storageKeys.gameSession, owner);
+      draft = null;
+    }
     if (draft && !draft.saved && !draft.discarded) {
       if (!remote) return;
       const pending = readStoredJson(storageKeys.pendingSession);
@@ -176,7 +191,7 @@ export function cacheAccount(state: AccountState, includeSession = false, owner?
           );
       }
     }
-    if (state.session && !state.session.snapshot.discarded) {
+    if (state.session && remote && !remote.discarded) {
       writeStorage(
         storageKeys.sessionRevision,
         [state.session.snapshot.id, state.session.revision],

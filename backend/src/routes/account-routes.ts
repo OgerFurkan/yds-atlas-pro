@@ -8,8 +8,13 @@ import { type RouteContext, unmatchedRoute } from "./route-context";
 
 export async function accountRoutes({ request, path, ctx, config }: RouteContext) {
   let result: unknown;
-  if (path === "/api/account" && request.method === "GET") result = await accountState(ctx);
-  else if (path === "/api/account/dashboard" && request.method === "GET") {
+  if (path === "/api/account" && request.method === "GET") {
+    const draft = z
+      .uuid()
+      .optional()
+      .parse(request.headers.get("X-Atlas-Draft") ?? undefined);
+    result = await accountState(ctx, draft);
+  } else if (path === "/api/account/dashboard" && request.method === "GET") {
     const params = new URL(request.url).searchParams;
     const month = dashboardMonthSchema.optional().parse(params.get("month") ?? undefined);
     const summary = await ctx.db.rpc("atlas_dashboard", { p_month: month ?? null });
@@ -28,6 +33,7 @@ export async function accountRoutes({ request, path, ctx, config }: RouteContext
     [
       "/api/account/plan",
       "/api/account/plan/import",
+      "/api/account/plan/day-removal",
       "/api/account/export",
       "/api/account/revoke",
       "/api/account/delete",

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test";
 import assert from "node:assert/strict";
 import { createApp } from "../../../backend/src/app";
 import { readConfig } from "../../../backend/src/config/env";
+import { createAiAdmission } from "../../../backend/src/features/ai/ai-admission";
 import type { generateWord, generateWordList } from "../../../backend/src/features/ai/gemini";
 import { assertGeminiResponse } from "../../../backend/src/features/ai/gemini-errors";
 import { resetGeminiKeyPool } from "../../../backend/src/features/ai/gemini-keys";
@@ -168,6 +169,41 @@ describe("Bun API boundary", () => {
     for (let i = 0; i < 44; i++) expect((await ask()).status).toBe(200);
     expect(metered).toBe(46);
   });
+  test("bulk saturation reserves Coach slots and queued owners run in order without charging aborts", async () => {
+    const charged: string[] = [];
+    const admit = createAiAdmission(config, async (owner) => {
+      charged.push(owner);
+      return true;
+    });
+    const held = Array.from({ length: 10 }, () => admit(new AbortController().signal));
+    const abort = new AbortController();
+    const first = admit(new AbortController().signal);
+    const abandoned = admit(abort.signal);
+    const second = admit(new AbortController().signal);
+    const coach = admit(new AbortController().signal);
+    try {
+      await Promise.all(held.map((item, index) => item.beginAi("bulk" + index, "bulk")));
+      const firstWait = first.beginAi("first", "bulk");
+      const cancelledWait = abandoned.beginAi("abandoned", "bulk").catch((error: unknown) => error);
+      const secondWait = second.beginAi("second", "bulk");
+      await coach.beginAi("bulk0", "coach");
+      expect(admit.snapshot()).toMatchObject({ active: 11, activeBulk: 10, queued: 3 });
+      abort.abort();
+      expect(await cancelledWait).toMatchObject({ code: "AI_CANCELLED" });
+      held[0].release();
+      await firstWait;
+      expect(charged.slice(-2)).toEqual(["bulk0", "first"]);
+      expect(admit.snapshot()).toMatchObject({ active: 11, queued: 1 });
+      held[1].release();
+      await secondWait;
+      expect(charged.at(-1)).toBe("second");
+      expect(charged).not.toContain("abandoned");
+    } finally {
+      for (const item of [...held, first, second, abandoned, coach]) item.release();
+    }
+    expect(admit.snapshot()).toMatchObject({ active: 0, activeBulk: 0, queued: 0, cancelled: 1 });
+  });
+
   test("AI suggestions are returned without database writes or secret disclosure", async () => {
     const app = createApp(config, {
       authenticate: authed,

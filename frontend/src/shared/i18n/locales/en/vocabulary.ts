@@ -27,6 +27,7 @@ export const enVocabulary = {
     discardConfirm: "End study session",
     discardChanged: "The task changed in another session. Refresh and try again.",
     discarded: "Unfinished task discarded.",
+    discardRefreshFailed: "Task cancelled. Refresh the page to check for other tasks.",
     discardFailed: "The task could not be discarded. Try again.",
     badge: "FOR YOUR DAILY GOAL",
     title: "Daily task",

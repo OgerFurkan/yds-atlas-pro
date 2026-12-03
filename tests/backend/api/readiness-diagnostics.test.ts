@@ -67,9 +67,28 @@ test("reports writer and Auth failures safely while readiness stays fail-closed"
     });
 
     upstream = 200;
+    for (const [code, outcome] of [
+      ["ERR_TLS_CERT_ALTNAME_INVALID", "tls"],
+      ["ERR_POSTGRES_CONNECTION_TIMEOUT", "connection_timeout"],
+      ["57014", "query_cancelled"],
+      ["ATLAS_WRITER_DEADLINE", "writer_deadline"],
+      ["28P01", "authentication"],
+      ["53300", "pool_capacity"],
+      ["ECONNRESET", "network"],
+      ["EAI_AGAIN", "dns"],
+    ] as const) {
+      const failing = app(async () => {
+        throw new Error(probeSecret, { cause: { errno: code, message: probeSecret } });
+      });
+      expect((await failing(requested("ready"))).status).toBe(503);
+      expect(JSON.parse(String(warn.mock.lastCall?.[0]))).toMatchObject({
+        database: { outcome, code, elapsedMs: expect.any(Number) },
+        processAgeSeconds: expect.any(Number),
+      });
+    }
     const stalled = app(() => new Promise(() => {}));
     expect((await stalled(requested("ready"))).status).toBe(503);
-    expect(JSON.parse(String(warn.mock.calls[2]?.[0]))).toMatchObject({
+    expect(JSON.parse(String(warn.mock.lastCall?.[0]))).toMatchObject({
       event: "readiness_probe_failed",
       database: { outcome: "deadline" },
       auth: { outcome: "ok" },

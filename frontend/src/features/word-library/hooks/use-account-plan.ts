@@ -1,6 +1,7 @@
 import {
   type AccountPlan,
   accountPlanSchema,
+  type DayRemovalCommand,
   type PrivatePlan,
   privatePlanSchema,
   type WordEntry,
@@ -8,12 +9,19 @@ import {
 } from "@yds-atlas/shared";
 import { enrichWordInput } from "@yds-atlas/shared/starter-vocabulary";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { accountRequest } from "@/shared/api/api-client";
+import { ApiError, accountRequest } from "@/shared/api/api-client";
 import { readStoredText, writeRawStorage } from "@/shared/lib/storage";
-import { storageKeys } from "@/shared/lib/storage-keys";
 import { getStorageScope } from "@/shared/lib/storage-scope";
-import { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
+import type { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
+import { previewDayRemoval, submitDayRemoval } from "../api/day-removal-api";
 import { updatePlanCommand } from "../api/plan-command-storage";
+import {
+  devicePlan,
+  documentOf,
+  fingerprint,
+  preview,
+  projectDevicePlan,
+} from "../model/account-plan-projection";
 import { buildDailyPlan, dailyPlanWordIds } from "../model/daily-groups";
 
 type PlanCommand = {
@@ -25,36 +33,6 @@ type PlanCommand = {
   createOnly?: boolean;
   words?: WordInput[];
 };
-function preview(plan: PrivatePlan) {
-  const values = new Map<string, unknown>([
-    [storageKeys.dailyWordGroups, structuredClone(plan.groups)],
-    [storageKeys.dailyWordExclusions, [...plan.exclusions]],
-    [storageKeys.dailyPlanGroupSize, plan.size],
-  ]);
-  return new DailyWordGroupsRepository(
-    (key) => values.get(key),
-    (key, value) => {
-      values.set(key, value);
-    },
-  );
-}
-function documentOf(repo: DailyWordGroupsRepository) {
-  const { groups, size, exclusions } = repo.readPlan();
-  return privatePlanSchema.parse({ size, groups, exclusions });
-}
-function devicePlan() {
-  const repo = new DailyWordGroupsRepository();
-  const { size, groups, exclusions } = repo.readPlan();
-  const doc = { size, groups, exclusions };
-  return doc.groups.length || doc.exclusions.length || doc.size !== 20 ? doc : null;
-}
-async function fingerprint(doc: PrivatePlan) {
-  const bytes = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(JSON.stringify(doc)),
-  );
-  return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("");
-}
 const acceptanceKey = "atlas-plan-device-choice-v1";
 export function useAccountPlan(
   owner: string | null,
@@ -73,11 +51,14 @@ export function useAccountPlan(
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const observe = useCallback((next: AccountPlan) => {
-    setState((previous) =>
-      previous && previous.owner === next.owner && previous.revision > next.revision
-        ? previous
-        : next,
-    );
+    setState((previous) => {
+      if (previous?.owner !== next.owner) return next;
+      if (previous.revision > next.revision) return previous;
+      return {
+        ...next,
+        dayRemovalProtocol: next.dayRemovalProtocol ?? previous.dayRemovalProtocol,
+      };
+    });
   }, []);
   const load = useCallback(() => {
     inFlightRead.current?.abort();
@@ -114,27 +95,10 @@ export function useAccountPlan(
   }, [load]);
   const localChoice =
     !!legacy && !accepted && JSON.stringify(state?.plan) !== JSON.stringify(legacy);
-  const { orphanIds, deviceProjection } = useMemo(() => {
-    if (!legacy) return { orphanIds: [], deviceProjection: null };
-    const owned = new Set(words.map((word) => word.id));
-    const missing = [
-      ...new Set(
-        [...legacy.groups.flatMap((g) => g.words), ...legacy.exclusions].filter(
-          (id) => !owned.has(id),
-        ),
-      ),
-    ];
-    const projection = missing.length
-      ? {
-          size: legacy.size,
-          groups: legacy.groups
-            .map((g) => ({ ...g, words: g.words.filter((id) => owned.has(id)) }))
-            .filter((g) => g.words.length),
-          exclusions: legacy.exclusions.filter((id) => owned.has(id)),
-        }
-      : legacy;
-    return { orphanIds: missing, deviceProjection: projection };
-  }, [legacy, words]);
+  const { orphanIds, deviceProjection } = useMemo(
+    () => projectDevicePlan(legacy, words),
+    [legacy, words],
+  );
   const base = useMemo(() => {
     const plan = state?.plan ?? deviceProjection ?? { size: 20, groups: [], exclusions: [] };
     const repo = preview(plan);
@@ -157,7 +121,7 @@ export function useAccountPlan(
     }
     setAccepted(true);
   }
-  async function send(cmd: PlanCommand, replay = false) {
+  async function send(cmd: PlanCommand | DayRemovalCommand, replay = false) {
     const { api, state } = guard();
     if (cmd.owner !== state.owner) throw new Error("Planın sahibi değişti.");
     const raw = JSON.stringify(cmd);
@@ -168,6 +132,14 @@ export function useAccountPlan(
       await updatePlanCommand(cmd.owner, { expected: replay ? raw : null, next: raw });
       guard();
       setPending(raw);
+      if ("kind" in cmd) {
+        const data = await submitDayRemoval(api, cmd);
+        await updatePlanCommand(cmd.owner, { expected: raw, next: null });
+        setPending(null);
+        observe({ owner: data.owner, revision: data.revision, plan: data.plan });
+        setFault("");
+        return { added: 0, duplicates: 0 };
+      }
       const importing = cmd.day !== undefined;
       const data = await api<{ added: number; duplicates: number }>(
         importing ? "/api/account/plan/import" : "/api/account/plan",
@@ -193,6 +165,19 @@ export function useAccountPlan(
         await acknowledge(legacy);
       setFault("");
       return { added: data.added, duplicates: data.duplicates };
+    } catch (error) {
+      if (
+        "kind" in cmd &&
+        error instanceof ApiError &&
+        (error.code === "DAY_REMOVAL_CONFLICT" ||
+          error.code === "DAY_REMOVAL_ACTIVE" ||
+          error.code === "INVALID_DAY_REMOVAL")
+      ) {
+        await updatePlanCommand(cmd.owner, { expected: raw, next: null });
+        setPending(null);
+        if (error.code === "DAY_REMOVAL_CONFLICT") load();
+      }
+      throw error;
     } finally {
       sending.current = false;
       setBusy(false);
@@ -320,9 +305,35 @@ export function useAccountPlan(
         if (expected !== String(state?.revision)) throw new Error("Plan değişti.");
         return repo.clearDay(day);
       }),
-    getDayRemoval: (day: number) => ({
-      ...preview(base).getDayRemoval(day),
-      planRevision: String(state?.revision),
-    }),
+    getDayRemoval: (day: number) => {
+      const removal = preview(base).getDayRemoval(day);
+      const available = state?.dayRemovalProtocol === 1 && !!state.plan;
+      const stored = state?.plan?.groups.find((group) => group.day === day)?.words ?? [];
+      return {
+        ...removal,
+        planRevision: String(state?.revision),
+        available,
+        needsSync:
+          available &&
+          (stored.length !== removal.ids.length || removal.ids.some((id) => !stored.includes(id))),
+      };
+    },
+    syncRemovalDay: async (_day: number, revision: string) => {
+      const { state } = guard();
+      if (!state.plan || String(state.revision) !== revision) throw new Error("Plan değişti.");
+      await submit(base);
+    },
+    removeDayWords: async (
+      day: number,
+      revision: string,
+      selected: { id: string; name: string; updatedAt: string }[],
+    ) => {
+      const { api, state } = guard();
+      if (state.dayRemovalProtocol !== 1 || revision !== String(state.revision))
+        throw new Error("Plan değişti. Silme kapsamını yeniden aç.");
+      const confirmed = await previewDayRemoval(api, state, day, selected);
+      guard();
+      await send(confirmed);
+    },
   };
 }

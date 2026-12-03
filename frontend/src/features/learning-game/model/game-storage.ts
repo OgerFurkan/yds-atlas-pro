@@ -112,8 +112,17 @@ export function persistSessionChange(next: GameSession | null, expected: GameSes
     !sameSession(current, expected)
   )
     throw new Error("Oyun kaydı değişti veya okunamadı. Güncel oturumu yeniden aç.");
-  if (getStorageScope() && next && !next.localPractice)
-    writeStorage(storageKeys.pendingSession, next.saved ? null : next.id);
+  if (getStorageScope()) {
+    if (next && !next.localPractice)
+      writeStorage(storageKeys.pendingSession, next.saved ? null : next.id);
+    if (!next && expected) {
+      if (readStoredJson(storageKeys.pendingSession) === expected.id)
+        removeStorage(storageKeys.pendingSession);
+      const revision = readStoredJson(storageKeys.sessionRevision);
+      if (Array.isArray(revision) && revision[0] === expected.id)
+        removeStorage(storageKeys.sessionRevision);
+    }
+  }
   persistSession(next);
 }
 

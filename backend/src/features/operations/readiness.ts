@@ -4,7 +4,20 @@ export type Readiness = { database: boolean; auth: boolean };
 
 type ProbeResult =
   | { outcome: "ok" | "not_configured" | "rejected" | "failed" | "deadline" }
-  | { outcome: "http_error"; status: number };
+  | { outcome: "http_error"; status: number }
+  | {
+      outcome:
+        | "dns"
+        | "tls"
+        | "network"
+        | "connection_timeout"
+        | "query_cancelled"
+        | "writer_deadline"
+        | "authentication"
+        | "pool_capacity"
+        | "database_error";
+      code: string;
+    };
 
 const deadlineResult = { outcome: "deadline" } as const;
 const unavailable: Readiness = { database: false, auth: false };
@@ -22,12 +35,62 @@ async function readAuth(config: ServerConfig, signal: AbortSignal): Promise<Prob
   return response.ok ? { outcome: "ok" } : { outcome: "http_error", status: response.status };
 }
 
-async function runProbe(operation: () => Promise<ProbeResult>): Promise<ProbeResult> {
-  try {
-    return await operation();
-  } catch {
-    return { outcome: "failed" };
+const safeCodes = {
+  ENOTFOUND: "dns",
+  EAI_AGAIN: "dns",
+  CERT_HAS_EXPIRED: "tls",
+  DEPTH_ZERO_SELF_SIGNED_CERT: "tls",
+  SELF_SIGNED_CERT_IN_CHAIN: "tls",
+  UNABLE_TO_VERIFY_LEAF_SIGNATURE: "tls",
+  UNABLE_TO_GET_ISSUER_CERT_LOCALLY: "tls",
+  ERR_TLS_CERT_ALTNAME_INVALID: "tls",
+  ERR_POSTGRES_TLS_NOT_AVAILABLE: "tls",
+  ERR_POSTGRES_TLS_UPGRADE_FAILED: "tls",
+  ECONNRESET: "network",
+  ECONNREFUSED: "network",
+  EHOSTUNREACH: "network",
+  ENETUNREACH: "network",
+  EPIPE: "network",
+  ERR_POSTGRES_CONNECTION_CLOSED: "network",
+  ERR_POSTGRES_CONNECTION_FAILED: "network",
+  ERR_POSTGRES_CONNECTION_REFUSED: "network",
+  ETIMEDOUT: "connection_timeout",
+  ERR_POSTGRES_CONNECTION_TIMEOUT: "connection_timeout",
+  ERR_POSTGRES_IDLE_TIMEOUT: "connection_timeout",
+  ATLAS_WRITER_DEADLINE: "writer_deadline",
+  ERR_POSTGRES_QUERY_CANCELLED: "query_cancelled",
+  "57014": "query_cancelled",
+  "28P01": "authentication",
+  "28000": "authentication",
+  "53300": "pool_capacity",
+  "57P03": "database_error",
+  "08001": "network",
+  "08006": "network",
+} as const;
+type TimedProbe = ProbeResult & { elapsedMs?: number };
+
+function diagnose(error: unknown): ProbeResult {
+  // Only fixed identifiers are logged. Error messages and connection options can include secrets.
+  for (let depth = 0; depth < 3 && typeof error === "object" && error !== null; depth++) {
+    const { code, errno, cause } = error as { code?: unknown; errno?: unknown; cause?: unknown };
+    for (const candidate of [errno, code]) {
+      if (typeof candidate === "string" && Object.hasOwn(safeCodes, candidate))
+        return { outcome: safeCodes[candidate as keyof typeof safeCodes], code: candidate };
+    }
+    error = cause;
   }
+  return { outcome: "failed" };
+}
+
+async function runProbe(operation: () => Promise<ProbeResult>): Promise<TimedProbe> {
+  const start = performance.now();
+  let result: ProbeResult;
+  try {
+    result = await operation();
+  } catch (error) {
+    result = diagnose(error);
+  }
+  return { ...result, elapsedMs: Math.round(performance.now() - start) };
 }
 
 export function createReadiness(
@@ -44,8 +107,8 @@ export function createReadiness(
     if (pending) return pending;
 
     const controller = new AbortController();
-    let db: ProbeResult = deadlineResult;
-    let auth: ProbeResult = deadlineResult;
+    let db: TimedProbe = deadlineResult;
+    let auth: TimedProbe = deadlineResult;
     let timer: ReturnType<typeof setTimeout>;
     const started = performance.now();
 
@@ -79,7 +142,9 @@ export function createReadiness(
         if (!probe) {
           if (!checks.database || !checks.auth) {
             // Provider response bodies and exception text can contain credentials.
-            const signature = JSON.stringify({ database: db, auth });
+            const { elapsedMs: _dbTime, ...dbResult } = db;
+            const { elapsedMs: _authTime, ...authResult } = auth;
+            const signature = JSON.stringify({ database: dbResult, auth: authResult });
             if (signature !== lastFailure) {
               console.warn(
                 JSON.stringify({
@@ -87,11 +152,21 @@ export function createReadiness(
                   database: db,
                   auth,
                   elapsedMs: Math.round(performance.now() - started),
+                  processAgeSeconds: Math.floor(process.uptime()),
                 }),
               );
               lastFailure = signature;
             }
           } else {
+            if (lastFailure)
+              console.info(
+                JSON.stringify({
+                  event: "readiness_probe_recovered",
+                  database: db,
+                  auth,
+                  processAgeSeconds: Math.floor(process.uptime()),
+                }),
+              );
             lastFailure = undefined;
           }
         }

@@ -1,4 +1,11 @@
-import { accountPlanSchema, privatePlanSchema, wordInputSchema } from "@yds-atlas/shared";
+import {
+  accountPlanSchema,
+  dayRemovalCommandSchema,
+  dayRemovalPreviewSchema,
+  dayRemovalResultSchema,
+  privatePlanSchema,
+  wordInputSchema,
+} from "@yds-atlas/shared";
 import { z } from "zod";
 import type { ServerConfig } from "../../config/env";
 import { databaseError, HttpError } from "../../shared/errors";
@@ -24,12 +31,53 @@ function owner(ctx: RequestContext, id: string) {
   if (id !== ctx.userId)
     throw new HttpError(403, "Hesap değişti. İşlem durduruldu.", "OWNER_CHANGED");
 }
+async function removeDay(request: Request, ctx: RequestContext) {
+  const url = new URL(request.url);
+  const preview = request.method === "GET";
+  let response: Awaited<ReturnType<RequestContext["db"]["rpc"]>>;
+  if (preview) {
+    const day = z
+      .string()
+      .regex(/^(?:[1-9]|[1-5][0-9]|60)$/)
+      .parse(url.searchParams.get("day"));
+    response = await ctx.db.rpc("atlas_preview_day_removal", { p_day: Number(day) });
+  } else if (request.method === "POST") {
+    const input = dayRemovalCommandSchema.parse(await readJson(request, 4096));
+    owner(ctx, input.owner);
+    response = await ctx.db.rpc("atlas_remove_day_words", {
+      p_day: input.day,
+      p_revision: input.revision,
+      p_library_revision: input.libraryRevision,
+      p_command: input.command,
+      p_word_ids: input.wordIds,
+    });
+  } else throw new HttpError(405, "İşlem desteklenmiyor.");
+  if (response.error?.code === "PT422")
+    throw new HttpError(
+      409,
+      "Kelime silmeden önce açık çalışmaları tamamla veya iptal et.",
+      "DAY_REMOVAL_ACTIVE",
+    );
+  if (response.error?.code === "PT409" || response.error?.code === "55P03")
+    throw new HttpError(
+      409,
+      "Gün veya kütüphane değişti. Güncel kapsamı yeniden onayla.",
+      "DAY_REMOVAL_CONFLICT",
+    );
+  if (response.error?.code === "22023")
+    throw new HttpError(422, "Silme kapsamı geçersiz.", "INVALID_DAY_REMOVAL");
+  databaseError(response.error);
+  const result = (preview ? dayRemovalPreviewSchema : dayRemovalResultSchema).parse(response.data);
+  owner(ctx, result.owner);
+  return result;
+}
 export async function accountData(
   request: Request,
   path: string,
   ctx: RequestContext,
   config: ServerConfig,
 ) {
+  if (path === "/api/account/plan/day-removal") return removeDay(request, ctx);
   if (path === "/api/account/plan" || path === "/api/account/plan/import") {
     let response: Awaited<ReturnType<RequestContext["db"]["rpc"]>>;
     let imported = false;
@@ -84,7 +132,9 @@ export async function accountData(
             })
             .parse(response.data),
         }
-      : state;
+      : state.plan
+        ? { ...state, dayRemovalProtocol: 1 }
+        : state;
   }
   if (request.method !== "POST") throw new HttpError(405, "İşlem desteklenmiyor.");
   const input = z

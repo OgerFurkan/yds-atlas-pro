@@ -52,6 +52,11 @@ export const trCore = {
     ai: {
       title: "Gemini teknik durumu",
       unavailable: "Gemini durum bilgisi yüklenemedi.",
+      admissionActive: "Sunucudaki AI yükü",
+      admissionLoad: "{{active}} aktif ({{activeBulk}} üretim), {{queued}} bekliyor",
+      admissionResolved: "Bu sunucu örneği açıldığından beri",
+      admissionCounts:
+        "{{admitted}} kabul, {{rejected}} ret, sırada {{cancelled}} iptal ve {{waitExpired}} zaman aşımı",
       measured:
         "Atlas bu sunucu sürecindeki sağlayıcı HTTP denemelerini sayar. Süreç yeniden başladığında göstergeler sıfırlanır. Sağlayıcının toplam ve kalan kotası doğrulanmadı.",
       pool: "Yapılandırılmış anahtar {{count}} · Son kullanılan {{last}}",

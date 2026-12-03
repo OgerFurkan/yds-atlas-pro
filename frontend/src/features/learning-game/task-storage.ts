@@ -2,6 +2,7 @@
 export {
   hasActiveLocalGame,
   hasCoachLocalGame,
+  preserveUnreadableSession,
   readSession,
   sameSession,
   subscribeGameChanges,

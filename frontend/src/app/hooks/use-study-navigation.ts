@@ -1,8 +1,17 @@
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
-import { hasActiveLocalGame, readSession } from "@/features/learning-game/task-storage";
-import type { DailyGroup, DailyGroupPreset } from "@/features/word-library/model/daily-groups";
+import {
+  hasActiveLocalGame,
+  preserveUnreadableSession,
+  readSession,
+} from "@/features/learning-game/task-storage";
+import { withLocalWordWrite } from "@/features/word-library/library-storage";
+import type {
+  DailyGroup,
+  DailyGroupPreset,
+  OpenStudyTask,
+} from "@/features/word-library/model/daily-groups";
 import type { Notify } from "@/shared/lib/notify";
 
 export function useStudyNavigation(
@@ -11,23 +20,24 @@ export function useStudyNavigation(
   notify: Notify,
 ) {
   const { t } = useTranslation();
-  const [discardOnEntry, setDiscardOnEntry] = useState(false);
+  const [taskEntry, setTaskEntry] = useState<"cancel" | "resume" | null>(null);
   const [gamePreset, setGamePreset] = useState<DailyGroupPreset | null>(null);
   const clearGamePreset = useCallback(() => setGamePreset(null), []);
 
-  function openAssessment(discard: boolean) {
-    setDiscardOnEntry(discard);
+  function openAssessment(discard: boolean, resume = false) {
+    setTaskEntry(discard ? "cancel" : resume ? "resume" : null);
     setGamePreset(null);
     if (online.view?.status === "active") online.setPractice(false);
+    else if (online.view && (discard || resume)) online.forget();
     navigate("game");
   }
 
-  function studyDailyGroup(group: DailyGroup, dayStudy = false) {
-    if (hasActiveLocalGame()) {
+  function beginDayStudy(group: DailyGroup, dayStudy: boolean) {
+    if (readSession() && hasActiveLocalGame()) {
       notify.info(t("taskIntro.chooseSavedTask"));
-      if (!readSession()) return;
     }
-    setDiscardOnEntry(false);
+    setTaskEntry(null);
+    if (online.view && online.view.status !== "active") online.forget();
     setGamePreset({
       day: group.day,
       wordIds: group.playableWords.map((word) => word.id),
@@ -37,23 +47,44 @@ export function useStudyNavigation(
     navigate("game");
   }
 
+  function studyDailyGroup(group: DailyGroup, dayStudy = false) {
+    if (readSession() || !hasActiveLocalGame()) return beginDayStudy(group, dayStudy);
+    void withLocalWordWrite(preserveUnreadableSession)
+      .then((preserved) => {
+        if (preserved) notify.info(t("library.daily.studyPicker.draftArchived"));
+        beginDayStudy(group, dayStudy);
+      })
+      .catch(() => notify.error(t("taskIntro.discardFailed")));
+  }
+
   const saved = readSession();
-  const canResume =
-    online.view?.status === "active" ||
-    Boolean(saved && !saved.saved && !saved.discarded && saved.phase !== "complete");
-  function resumeDailyStudy(group: DailyGroup, dayStudy: boolean = false) {
-    if (online.view?.status === "active" || !group.playable) openAssessment(false);
-    else studyDailyGroup(group, dayStudy);
+  let openStudy: OpenStudyTask | undefined;
+  if (online.view?.status === "active") {
+    openStudy = {
+      day: online.view.day,
+      kind: "online",
+      resume: () => openAssessment(false),
+      cancel: () => openAssessment(true),
+    };
+  } else if (saved && !saved.saved && !saved.tutorial) {
+    const results = saved.phase === "complete";
+    openStudy = {
+      day: saved.day,
+      kind: results ? "results" : saved.localPractice ? "practice" : "local",
+      resume: () => openAssessment(false, true),
+      cancel: results ? undefined : () => openAssessment(true),
+    };
   }
 
   return {
-    discardOnEntry,
-    setDiscardOnEntry,
+    discardOnEntry: taskEntry === "cancel",
+    resumeOnEntry: taskEntry === "resume",
+    clearTaskEntry: () => setTaskEntry(null),
     gamePreset,
     setGamePreset,
     clearGamePreset,
     openAssessment,
     studyDailyGroup,
-    resumeDailyStudy: canResume ? resumeDailyStudy : undefined,
+    openStudy,
   };
 }

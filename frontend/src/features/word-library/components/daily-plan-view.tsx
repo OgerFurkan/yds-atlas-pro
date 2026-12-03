@@ -7,6 +7,7 @@ import {
   type DailyGroup,
   type DailyPlan,
   isDayStudyReady,
+  type OpenStudyTask,
   reviewableWords,
 } from "@/features/word-library/model/daily-groups";
 import { checkAiHealth } from "@/shared/hooks/use-ai-health";
@@ -30,7 +31,8 @@ export function DailyPlanView({
   onGroupSizeChange,
   onStudyGroup,
   canRestudy,
-  onResumeStudy,
+  openStudy: currentStudy,
+  studyDraftConflict,
   onSaveStudyWord,
   listStudyWords,
   studyBlocked,
@@ -56,7 +58,8 @@ export function DailyPlanView({
   onGroupSizeChange: (size: number) => void;
   onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => void;
   canRestudy: boolean;
-  onResumeStudy?: (group: DailyGroup, dayStudy?: boolean) => void;
+  openStudy?: OpenStudyTask;
+  studyDraftConflict?: boolean;
   onSaveStudyWord: (
     input: WordInput,
     id: string,
@@ -263,7 +266,8 @@ export function DailyPlanView({
             setStudyDay(null);
           }}
           onStart={(chosen) => launchStudy(chosen, onStudyGroup)}
-          onResume={onResumeStudy && ((chosen) => launchStudy(chosen, onResumeStudy))}
+          openStudy={currentStudy}
+          draftConflict={studyDraftConflict}
           onEdit={(word) => {
             setStudyDay(null);
             onEditWord(word);

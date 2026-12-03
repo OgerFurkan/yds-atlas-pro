@@ -746,17 +746,19 @@ test.skipIf(!adminUrl || !writerUrl)(
       check = "scored day restudy is ready, assigned and counted once";
       const owned = input("Restudy");
       const meaning = owned.meanings[0];
-      const completeWord = {
+      const legacyWord = {
         ...owned,
         examples: owned.examples.map((example, index) => ({
           ...example,
           translation: meaning + " örnek " + index,
-          difficulty: ["easy", "easy", "medium", "yds", "yds"][index],
-          translationFocus: [meaning],
         })),
       };
       const [learned] = await pg`insert into public.words(user_id,word,content,score)
-        values(${b.id}::uuid,${owned.word},${completeWord}::jsonb,90) returning id::text`;
+        values(${b.id}::uuid,${owned.word},${legacyWord}::jsonb,90) returning id::text`;
+      const missingTranslation = input("IncompleteRestudy");
+      missingTranslation.examples[0].translation = "";
+      const [incomplete] = await pg`insert into public.words(user_id,word,content,score)
+        values(${b.id}::uuid,${missingTranslation.word},${missingTranslation}::jsonb,0) returning id::text`;
       const saveDay = await api(
         "/api/account/plan",
         json(
@@ -765,7 +767,11 @@ test.skipIf(!adminUrl || !writerUrl)(
             owner: b.id,
             command: crypto.randomUUID(),
             revision: 0,
-            plan: { size: 20, groups: [{ day: 2, words: [learned.id, other.id] }], exclusions: [] },
+            plan: {
+              size: 20,
+              groups: [{ day: 2, words: [learned.id, incomplete.id] }],
+              exclusions: [],
+            },
           },
           b.token,
         ),
@@ -778,7 +784,7 @@ test.skipIf(!adminUrl || !writerUrl)(
         );
       expect((await dayStart([learned.id], 2, a.token)).status).toBe(404);
       expect((await dayStart([learned.id], 3)).status).toBe(400);
-      expect((await dayStart([other.id], 2)).status).toBe(400);
+      expect((await dayStart([incomplete.id], 2)).status).toBe(400);
       expect((await dayStart([learned.id], 2, b.token, false)).status).toBe(400);
       for (let attempt = 0; attempt < 2; attempt++) {
         const response = await dayStart([learned.id], 2);
@@ -787,6 +793,17 @@ test.skipIf(!adminUrl || !writerUrl)(
         expect(active).toMatchObject({ status: "active", day: 2, total: 1 });
         const [before] = await pg`select score from public.words where id=${learned.id}::uuid`;
         if (attempt === 0) expect(before.score).toBe(90);
+        if (attempt === 0) {
+          for (const path of [
+            "/api/lexicon/preview?word=restudy",
+            "/api/lexicon/inspect?word=restudy",
+            "/api/dictionary/turkish?word=restudy",
+          ]) {
+            const denied = await api(path, json("GET", undefined, b.token));
+            expect(denied.status).toBe(409);
+            expect(await denied.json()).toMatchObject({ code: "INSPECTOR_ACTIVE_ASSESSMENT" });
+          }
+        }
         for (let step = 0; active.status === "active" && step < 60; step++) {
           let action: OnlineAction;
           if (active.confidence) action = { kind: "confidence", value: 0 };
@@ -821,6 +838,13 @@ test.skipIf(!adminUrl || !writerUrl)(
           (select count(*)::int from public.learning_results where user_id=${b.id}::uuid) as history,
           (select count(*)::int from public.daily_word_completions where user_id=${b.id}::uuid and word_id=${learned.id}::uuid) as daily`;
       expect(restudyCounts).toEqual({ history: 2, daily: 1 });
+      const [unchanged] = await pg`select content from public.words where id=${learned.id}::uuid`;
+      expect(unchanged.content).toEqual(legacyWord);
+      const available = await api(
+        "/api/lexicon/preview?word=restudy",
+        json("GET", undefined, b.token),
+      );
+      expect(available.status).toBe(200);
       console.log(
         "PASS scored day restudy preserves prior score at start and deduplicates daily progress",
       );

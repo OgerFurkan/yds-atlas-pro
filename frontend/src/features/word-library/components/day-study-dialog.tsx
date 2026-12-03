@@ -1,4 +1,5 @@
 import { getWordGroup, type WordEntry } from "@yds-atlas/shared";
+import { studyExampleGaps } from "@yds-atlas/shared/game-engine";
 import { Brain, Layers, ListChecks, Play, Target } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -8,7 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/shared/
 import { Input } from "@/shared/ui/input";
 import { Progress } from "@/shared/ui/progress";
 import type { useDayStudy } from "../hooks/use-day-study";
-import { type DailyGroup, isDayStudyReady, missingStudyContent } from "../model/daily-groups";
+import { type DailyGroup, missingStudyContent, type OpenStudyTask } from "../model/daily-groups";
+import { OpenStudyNotice } from "./open-study-notice";
 
 const scopes = [
   { id: "remaining", icon: Target, color: "text-atlas-accent" },
@@ -27,7 +29,8 @@ export function DayStudyDialog({
   blocked,
   onClose,
   onStart,
-  onResume,
+  openStudy,
+  draftConflict,
   onEdit,
   activity,
 }: {
@@ -39,7 +42,8 @@ export function DayStudyDialog({
   blocked: boolean;
   onClose: () => void;
   onStart: (selected: WordEntry[]) => void;
-  onResume?: (selected: WordEntry[]) => void;
+  openStudy?: OpenStudyTask;
+  draftConflict?: boolean;
   onEdit: (word: WordEntry) => void;
   activity?: ReactNode;
 }) {
@@ -49,9 +53,8 @@ export function DayStudyDialog({
   const [search, setSearch] = useState("");
   const text = (key: string, values?: { count?: number; day?: number }) =>
     t(`library.daily.studyPicker.${key}`, values ?? {});
-  const missing = (word: WordEntry) => missingStudyContent(word);
   const label = (word: WordEntry) =>
-    missing(word)
+    [...missingStudyContent(word).filter((item) => item !== "examples"), ...studyExampleGaps(word)]
       .map((item) => t(`library.daily.manage.wordStudyGap_${item}`))
       .join(" · ");
   const remaining = group.words.filter((word) => getWordGroup(word.score) !== "learned");
@@ -66,10 +69,8 @@ export function DayStudyDialog({
     custom: all.filter((word) => selection.includes(word.id)),
   };
   const chosen = wordsByScope[scope];
-  const ready = chosen.filter((word) =>
-    canRestudy ? !missing(word).length : isDayStudyReady(word),
-  );
-  const gaps = chosen.filter((word) => missing(word).length);
+  const ready = chosen.filter((word) => !missingStudyContent(word).length);
+  const gaps = chosen.filter((word) => missingStudyContent(word).length);
   const visible = all.filter((word) =>
     [word.word, ...word.meanings].some((value) =>
       value.toLocaleLowerCase("tr").includes(search.trim().toLocaleLowerCase("tr")),
@@ -101,6 +102,7 @@ export function DayStudyDialog({
 
         <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-5 pb-4 sm:px-6">
           {activity}
+          {openStudy && <OpenStudyNotice study={openStudy} onClose={onClose} />}
           <section className="space-y-1.5 rounded-xl border border-[var(--atlas-ui-border)] bg-[var(--atlas-ui-hover)] p-3 sm:space-y-2 sm:p-3.5">
             <div className="flex items-baseline justify-between gap-2">
               <span className="text-sm font-medium">{text("progress")}</span>
@@ -117,7 +119,9 @@ export function DayStudyDialog({
               <span>{text("learned", { count: group.learned })}</span>
               <span>{text("left", { count: remaining.length })}</span>
               <span>
-                {text("ready", { count: all.filter((word) => !missing(word).length).length })}
+                {text("ready", {
+                  count: all.filter((word) => !missingStudyContent(word).length).length,
+                })}
               </span>
             </div>
           </section>
@@ -238,28 +242,33 @@ export function DayStudyDialog({
 
           {!!gaps.length && (
             <section className="space-y-2 rounded-xl border border-primary/55 bg-primary/8 p-3 text-sm">
-              <strong>{text("missing", { count: gaps.length })}</strong>
-              <ul className="space-y-1">
-                {gaps.map((word) => (
-                  <li key={word.id} className="flex items-center justify-between gap-2 text-xs">
-                    <span className="min-w-0 break-words">
-                      {word.word} · {label(word)}
-                    </span>
-                    {!word.lexicon && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        type="button"
-                        disabled={busy}
-                        aria-label={t("library.daily.manage.editWord", { word: word.word })}
-                        onClick={() => onEdit(word)}
-                      >
-                        {text("edit")}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <details>
+                <summary className="cursor-pointer font-semibold focus-visible:outline-ring">
+                  {text("missing", { count: gaps.length })}
+                </summary>
+                <p className="my-2 text-xs text-muted-foreground">{text("missingHint")}</p>
+                <ul className="space-y-1">
+                  {gaps.map((word) => (
+                    <li key={word.id} className="flex items-center justify-between gap-2 text-xs">
+                      <span className="min-w-0 break-words">
+                        {word.word} · {label(word)}
+                      </span>
+                      {!word.lexicon && (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          type="button"
+                          disabled={busy}
+                          aria-label={t("library.daily.manage.editWord", { word: word.word })}
+                          onClick={() => onEdit(word)}
+                        >
+                          {text("edit")}
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </details>
               {accountId && editable.length > 0 && (
                 <Button
                   size="sm"
@@ -271,7 +280,7 @@ export function DayStudyDialog({
                       group,
                       true,
                       true,
-                      study.canGenerate,
+                      false,
                       editable.map(({ id }) => id),
                     )
                   }
@@ -300,22 +309,17 @@ export function DayStudyDialog({
 
         <footer className="shrink-0 space-y-2 border-t border-[var(--atlas-ui-border)] bg-[var(--atlas-ui-surface)] px-5 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pt-3 sm:pb-4">
           <p className="text-xs leading-relaxed text-muted-foreground" aria-live="polite">
-            {blocked ? text("blocked") : text("history")}
+            {draftConflict
+              ? text("draftConflict")
+              : blocked && !openStudy
+                ? text("checking")
+                : text("history")}
           </p>
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" type="button" onClick={onClose}>
               {t("library.daily.manage.confirmCancel")}
             </Button>
-            {onResume && (
-              <Button
-                type="button"
-                className="min-h-11 flex-1 whitespace-normal bg-[var(--atlas-ui-primary)] text-[color:var(--atlas-ui-primary-fg)] hover:bg-[var(--atlas-ui-primary-hover)] focus-visible:ring-[var(--atlas-ui-focus)]"
-                onClick={() => onResume(ready)}
-              >
-                {t("taskIntro.continue")}
-              </Button>
-            )}
-            {!onResume && (
+            {!openStudy && (
               <Button
                 type="button"
                 disabled={busy || blocked || !ready.length}

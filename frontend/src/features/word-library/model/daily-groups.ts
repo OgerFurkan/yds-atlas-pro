@@ -70,6 +70,13 @@ export interface DailyGroupPreset {
   dayStudy?: boolean;
 }
 
+export interface OpenStudyTask {
+  day?: number;
+  kind: "online" | "local" | "practice" | "results";
+  resume: () => void;
+  cancel?: () => void;
+}
+
 /** Persisted assignments contain word IDs, not duplicated word data. */
 export interface DayAssignment {
   day: number;

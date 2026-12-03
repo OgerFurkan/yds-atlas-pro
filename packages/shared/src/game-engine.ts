@@ -29,7 +29,8 @@ function wordPattern(word: WordEntry) {
 }
 
 export function usableExamples(word: WordEntry) {
-  return word.examples.filter((example) => wordPattern(word).test(example.sentence));
+  const pattern = wordPattern(word);
+  return word.examples.filter((example) => pattern.test(example.sentence));
 }
 
 /** Canonical order for every newly prepared Atlas word; never label arbitrary text as YDS. */
@@ -70,10 +71,28 @@ export function isGameReady(word: WordEntry) {
 }
 
 export function hasStudyExamples(word: WordEntry) {
-  return (
-    hasAtlasTiers(word.examples) &&
-    usableExamples({ ...word, examples: word.examples.slice(0, 5) }).length === 5
-  );
+  return studyExamples(word).length >= ATLAS_TIER_ORDER.length;
+}
+
+export function studyExamples(word: WordEntry) {
+  const seen = new Set<string>();
+  return usableExamples(word).filter(({ sentence, translation }) => {
+    const key = sentence.normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+    if (!translation.trim() || seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+export function studyExampleGaps(word: WordEntry) {
+  if (hasStudyExamples(word)) return [];
+  const matching = usableExamples(word);
+  const gaps: ("translation" | "target" | "insufficient")[] = [];
+  if (matching.some(({ translation }) => !translation.trim())) gaps.push("translation");
+  if (matching.length < word.examples.filter(({ sentence }) => sentence.trim()).length)
+    gaps.push("target");
+  gaps.push("insufficient");
+  return gaps;
 }
 
 export function isFinal(session: GameSession) {

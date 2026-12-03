@@ -57,11 +57,13 @@ function SentenceTokens({
   useEffect(() => () => clearTimeout(timer.current), []);
   const prefix = `${id}-`;
   const { select } = ctx;
-  const open = !!ctx.active?.startsWith(prefix);
+  const interactive = ctx.enabled || allowDuringGame;
+  const lookup = interactive && ctx.lookup;
+  const open = interactive && !!ctx.active?.startsWith(prefix);
   const { rows, status, setAttempt, request, fetchedAt } = useSentenceLookup(
     parts,
     ctx.owner,
-    ctx.lookup,
+    lookup,
     open,
   );
   function close(focus = false) {
@@ -89,9 +91,9 @@ function SentenceTokens({
   const exact = rows.filter((r) => r.word === key);
   const matches = exact.length ? exact : rows.filter((r) => candidates.includes(r.word));
   const selected = matches.length === 1 ? matches[0] : undefined;
-  const interactive = ctx.enabled || allowDuringGame;
+  const showPersonal = preferPersonal || allowDuringGame;
   const personalFocus =
-    preferPersonal &&
+    showPersonal &&
     focusWord?.meanings.length &&
     (candidates.includes(normalizeTooltipWord(focusWord.word)) ||
       focusWord.alternatives?.some((term) => normalizeTooltipWord(term) === key));
@@ -100,11 +102,10 @@ function SentenceTokens({
   );
   const preferred = terms.find((term) => term === "pen pal" || term === "pen pals");
   const known =
-    ctx.enabled && !personalFocus ? terms.map(getStarterWord).find((word) => word) : undefined;
+    interactive && !personalFocus ? terms.map(getStarterWord).find((word) => word) : undefined;
   const remote = useOpenSentenceLookup(
     open &&
-      ctx.enabled &&
-      ctx.lookup &&
+      lookup &&
       !personalFocus &&
       ((status === "ready" && !matches.length && !known) ||
         status === "unavailable" ||
@@ -135,7 +136,7 @@ function SentenceTokens({
       setKey(token);
       setOffset(part.offset);
       ctx.select(prefix + part.offset);
-      if (!preferPersonal || !focus || !focusWord?.meanings.length) request(true);
+      if (!showPersonal || !focus || !focusWord?.meanings.length) request(true);
     }
     const clearCloseTimer = () => clearTimeout(timer.current);
     const scheduleClose = (event: PointerEvent) => {
@@ -243,14 +244,14 @@ function SentenceTokens({
             <SentenceTooltipCard
               text={part.text}
               token={token}
-              personal={preferPersonal && focus ? (focusWord ?? undefined) : undefined}
+              personal={showPersonal && focus ? (focusWord ?? undefined) : undefined}
               selected={selected}
               fallback={remote?.result}
               known={known}
-              renderDefinitionAction={ctx.lookup ? renderAction : undefined}
+              renderDefinitionAction={lookup ? renderAction : undefined}
               action={selected && renderAction?.(selected)}
               matches={matches}
-              lookup={ctx.lookup}
+              lookup={lookup}
               owner={ctx.owner}
               status={remote?.status ?? status}
               onClose={() => close(true)}

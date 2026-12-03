@@ -10,6 +10,7 @@ import { createTask, type LearningGamePageProps } from "../model/learning-task";
 
 export function useLearningSession({
   onlineOwner,
+  resumeOnEntry,
   preset,
   presetWords,
   onPersistSession,
@@ -26,10 +27,12 @@ export function useLearningSession({
   | "onNotify"
   | "onCompleteSession"
   | "onApplyScores"
-> & { presetWords: WordEntry[] }) {
+> & { presetWords: WordEntry[]; resumeOnEntry: boolean }) {
   const { t } = useTranslation();
   const [saved, setSaved] = useState(readSession);
-  const [session, setSession] = useState<GameSession | null>(null);
+  const [session, setSession] = useState<GameSession | null>(() =>
+    resumeOnEntry && saved && !saved.saved && !saved.tutorial ? saved : null,
+  );
   const [discarding, setDiscarding] = useState(false);
   const [discardTarget, setDiscardTarget] = useState<GameSession | null>(null);
   const [discardError, setDiscardError] = useState("");

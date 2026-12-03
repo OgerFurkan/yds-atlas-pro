@@ -14,7 +14,7 @@ import { WordFormDialog } from "@/features/word-library/components/word-form-dia
 import { useDailyPlan } from "@/features/word-library/hooks/use-daily-plan";
 import { useWordLibraryView } from "@/features/word-library/hooks/use-word-library-view";
 import { useWordSelection } from "@/features/word-library/hooks/use-word-selection";
-import type { DailyGroup } from "@/features/word-library/model/daily-groups";
+import type { DailyGroup, OpenStudyTask } from "@/features/word-library/model/daily-groups";
 import type { WordAddMode } from "@/features/word-library/model/manual-word-import";
 import type { WordFillProgress } from "@/features/word-library/model/prepare-word-inputs";
 import type { GroupFilter } from "@/features/word-library/model/word-library-view";
@@ -40,7 +40,8 @@ export interface WordLibraryPageProps {
   automaticLegacyRepair?: boolean;
   studyBlocked?: boolean;
   canRestudy?: boolean;
-  onResumeStudy?: (group: DailyGroup, dayStudy?: boolean) => void;
+  openStudy?: OpenStudyTask;
+  studyDraftConflict?: boolean;
   cloudPlanEnabled?: boolean;
   accountId?: string | null;
   onReload: () => void;
@@ -81,7 +82,8 @@ export function WordLibraryPage({
   automaticLegacyRepair = false,
   studyBlocked = false,
   canRestudy = false,
-  onResumeStudy,
+  openStudy,
+  studyDraftConflict,
   accountId = null,
   cloudPlanEnabled = false,
   onReload,
@@ -233,7 +235,8 @@ export function WordLibraryPage({
           onGroupSizeChange={daily.setGroupSize}
           onStudyGroup={onStudyGroup}
           canRestudy={canRestudy}
-          onResumeStudy={onResumeStudy}
+          openStudy={openStudy}
+          studyDraftConflict={studyDraftConflict}
           onSaveStudyWord={onSaveProtected}
           listStudyWords={listStudyWords}
           studyBlocked={studyBlocked}

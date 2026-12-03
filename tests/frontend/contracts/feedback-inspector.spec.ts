@@ -359,7 +359,12 @@ test("active saved game denies Inspector without deleting progress or contacting
     tutorial: false,
     saved: false,
   };
-  const seen = await mockInspectorCloud(page, { snapshot: savedGame, revision: 1 });
+  const seen = await mockInspectorCloud(
+    page,
+    { snapshot: savedGame, revision: 1 },
+    false,
+    savedGame.words,
+  );
   await page.goto("/");
   await login(page);
   // An active game must survive account restore and Inspector navigation intact.
@@ -372,6 +377,10 @@ test("active saved game denies Inspector without deleting progress or contacting
     }, gameStorageKey);
   await expect.poll(readPersistedGame).not.toBeNull();
   await expect.poll(readPersistedGame).toEqual(savedGame);
+  await page.goto("/#library");
+  await page.getByTestId("sentence-word").filter({ hasText: "Evidence", visible: true }).click();
+  await expect(page.getByRole("dialog", { name: "Kelime bilgisi" })).toContainText("Kanıt");
+  expect(seen.filter((x) => x.path === "/api/lexicon/preview")).toHaveLength(0);
   await page.goto("/#inspector");
   await expect(page.getByRole("alert")).toContainText(
     "Devam eden oyunun sırasında Word Inspector kapalı",

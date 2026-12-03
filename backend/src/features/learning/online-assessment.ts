@@ -11,6 +11,7 @@ import {
   hasStudyExamples,
   isGameReady,
   shuffle,
+  studyExamples,
 } from "@yds-atlas/shared/game-engine";
 import type { SQL } from "bun";
 import { z } from "zod";
@@ -101,7 +102,15 @@ export async function onlineAssessment(
         throw invalidAssessment();
     } else if (!words.every(isGameReady)) throw invalidAssessment();
     const state = {
-      ...createAssessmentSnapshot(shuffle(words), start.batchSize, crypto.randomUUID()),
+      ...createAssessmentSnapshot(
+        shuffle(
+          start.dayStudy
+            ? words.map((word) => ({ ...word, examples: studyExamples(word) }))
+            : words,
+        ),
+        start.batchSize,
+        crypto.randomUUID(),
+      ),
       day: start.day,
     };
     return db.begin(async (tx) => {

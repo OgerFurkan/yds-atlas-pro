@@ -1,4 +1,11 @@
-import { readStorage, readStoredJson, removeStorage, writeStorage } from "@/shared/lib/storage";
+import { z } from "zod";
+import {
+  readStorage,
+  readStoredJson,
+  readStoredText,
+  removeStorage,
+  writeStorage,
+} from "@/shared/lib/storage";
 import { storageKeys } from "@/shared/lib/storage-keys";
 import { getStorageScope } from "@/shared/lib/storage-scope";
 import { type GameSession, gameSessionSchema, gameStorageKey } from "./game-session";
@@ -65,6 +72,19 @@ export function hasActiveLocalGame() {
   } catch {
     return true;
   }
+}
+
+/** Called under the profile write lock, only when a new task is explicitly requested. */
+export function preserveUnreadableSession() {
+  const raw = readStoredText(gameStorageKey);
+  if (raw === null || readSession() || !hasActiveLocalGame()) return false;
+  const archiveKey = "atlas-preserved-drafts-v1";
+  const archive = z.array(z.string()).parse(readStoredJson(archiveKey) ?? []);
+  if (!archive.includes(raw)) writeStorage(archiveKey, [...archive, raw]);
+  removeStorage(storageKeys.pendingSession);
+  removeStorage(storageKeys.sessionRevision);
+  persistSession(null);
+  return true;
 }
 
 const gameChangeEvent = "atlas-learning-session-changed";

@@ -88,20 +88,18 @@ export function AppWorkspace({
     [complete, observeCompletion],
   );
   const draftBlocked = !!initial?.sessionConflict;
-  const localInspectorBlocked =
-    useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame) || draftBlocked;
+  const localWriteBlocked = useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame);
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
-  const [coachOpen, setCoachOpen] = useState(false);
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
-  const online = useOnlineAssessment(
-    onlineOwner,
-    coachOpen || screen === "game" || screen === "library",
-  );
+  const online = useOnlineAssessment(onlineOwner, true);
   const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
   const activeOnline = online.view?.status === "active";
-  const inspectorBlocked = localInspectorBlocked || activeOnline;
+  const assessmentPending = Boolean(onlineOwner && !online.checked && !online.error);
+  const inspectorBlocked = coachSession || activeOnline || assessmentPending;
+  const libraryWriteBlocked =
+    localWriteBlocked || draftBlocked || activeOnline || assessmentPending;
   const coachBlocked = draftBlocked || coachSession || activeOnline;
   const [libraryView, setLibraryView] = useState<LibraryView>(() =>
     sessionStorage.getItem("atlas:daily-plan-help") === "1" ? "plan" : "words",
@@ -109,13 +107,14 @@ export function AppWorkspace({
   const [initialGroup, setInitialGroup] = useState<WordGroup | "all">("all");
   const {
     discardOnEntry,
-    setDiscardOnEntry,
+    resumeOnEntry,
+    clearTaskEntry,
     gamePreset,
     setGamePreset,
     clearGamePreset,
     openAssessment,
     studyDailyGroup,
-    resumeDailyStudy,
+    openStudy,
   } = useStudyNavigation(online, navigate, notify);
 
   function navigateLibrary(group: WordGroup | "all" = "all") {
@@ -134,14 +133,14 @@ export function AppWorkspace({
   const { saveWord, saveWordProtected, addWords } = wordLibraryActions(
     library,
     auth.user?.id,
-    inspectorBlocked,
+    libraryWriteBlocked,
   );
 
   return (
     <SentenceVocabularyProvider
       userId={auth.user?.id}
-      enabled={screen !== "game" && !inspectorBlocked}
-      allowPoolLookup={!!auth.user && screen !== "game" && !inspectorBlocked}
+      enabled={screen !== "game"}
+      allowPoolLookup={!!auth.user && !inspectorBlocked}
     >
       <div
         className={`flex min-h-dvh flex-col bg-atlas-canvas ${screen === "home" ? "focused-home-shell" : ""}`}
@@ -158,6 +157,7 @@ export function AppWorkspace({
           planActive={screen === "library" && libraryView === "plan"}
           onOpenPlan={openLibraryPlan}
           onNavigate={(nextScreen) => {
+            clearTaskEntry();
             if (nextScreen === "library") {
               setInitialGroup("all");
               setLibraryView(
@@ -249,14 +249,15 @@ export function AppWorkspace({
                 onlineOwner={onlineOwner}
                 online={online}
                 discardOnEntry={discardOnEntry}
-                onDiscardEntryHandled={() => setDiscardOnEntry(false)}
+                resumeOnEntry={resumeOnEntry}
+                onDiscardEntryHandled={clearTaskEntry}
                 onOnlineFinished={refreshProgress}
                 words={library.words}
                 listWords={library.list}
                 preset={gamePreset}
                 onPresetHandled={clearGamePreset}
                 onBack={() => {
-                  setDiscardOnEntry(false);
+                  clearTaskEntry();
                   navigate("home");
                 }}
                 onNotify={notify}
@@ -285,7 +286,7 @@ export function AppWorkspace({
                 loading={library.loading}
                 verifyPlanWords={library.verifyPlanWords}
                 loadError={library.loadError}
-                automaticLegacyRepair={!!auth.user && !inspectorBlocked}
+                automaticLegacyRepair={!!auth.user && !libraryWriteBlocked}
                 accountId={auth.user?.id ?? null}
                 cloudPlanEnabled={initial?.planProtocol === 1}
                 onReload={library.reload}
@@ -298,9 +299,10 @@ export function AppWorkspace({
                 onRemove={library.remove}
                 onRemoveMany={library.removeMany}
                 onStudyGroup={studyDailyGroup}
-                studyBlocked={coachBlocked || inspectorBlocked}
+                studyBlocked={draftBlocked || !!openStudy || assessmentPending}
                 canRestudy={!auth.user || Boolean(onlineOwner && initial?.planProtocol === 1)}
-                onResumeStudy={resumeDailyStudy}
+                openStudy={draftBlocked ? undefined : openStudy}
+                studyDraftConflict={draftBlocked}
                 onNotify={notify}
               />
             </Suspense>
@@ -320,8 +322,10 @@ export function AppWorkspace({
           owner={auth.user?.id ?? null}
           onLogin={onLogin}
           assessmentActive={coachBlocked}
-          assessmentPending={Boolean(onlineOwner && !online.checked && !online.error)}
-          onOpenChange={setCoachOpen}
+          assessmentPending={assessmentPending}
+          onOpenChange={(open) => {
+            if (open) void online.refresh();
+          }}
           onAssessment={() => openAssessment(false)}
           onAssessmentRejected={() => void online.refresh()}
           onCancelAssessment={() => openAssessment(true)}

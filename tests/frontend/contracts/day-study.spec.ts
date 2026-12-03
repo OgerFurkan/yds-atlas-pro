@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "../../../frontend/config/playwright/test-fixtures";
+import type { OnlineView } from "../../../packages/shared/src/index";
 import { incompleteDayWords, installDayStudyMock, readyDayWords } from "../fixtures/day-study-mock";
 
 const prepare = "1. günü hazırla ve çalış";
@@ -317,7 +318,10 @@ test("legacy days 2–5 show actual readiness gaps and shared preparation works 
   const legacy = {
     ...first,
     score: 36,
-    examples: first.examples.map(({ difficulty: _difficulty, ...example }) => example),
+    examples: first.examples.map(({ sentence, translation }, index) => ({
+      sentence,
+      translation: index === 0 ? "" : translation,
+    })),
   };
   const missingMeaning = { ...second, meanings: [] };
   const wrongExample = {
@@ -354,6 +358,12 @@ test("legacy days 2–5 show actual readiness gaps and shared preparation works 
     await expect(card(day).getByRole("button", { name: "Hazır: 0 / 1" })).toBeVisible();
     await action(day).click();
     await expect(page.getByRole("button", { name: "Önce eksikleri tamamla" })).toBeDisabled();
+    if (day === 2) {
+      const details = page.getByRole("dialog").locator("details");
+      await expect(details.getByText(/Türkçe çeviri eksik/)).toBeHidden();
+      await details.locator("summary").click();
+      await expect(details.getByText(/Türkçe çeviri eksik/)).toBeVisible();
+    }
     await page.keyboard.press("Escape");
     await card(day)
       .getByRole("button", { name: `${day}. günü aç, ${count} kelimeyi yönet` })
@@ -397,6 +407,101 @@ test("legacy days 2–5 show actual readiness gaps and shared preparation works 
   await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
   await expect.poll(() => fixture.getSession()?.day).toBe(2);
   expect(fixture.getSession()?.words.map((word) => word.id)).toEqual([legacy.id]);
+});
+
+test("a completed day with twenty translated legacy words can be studied again without repair", async ({
+  page,
+}) => {
+  const words = readyDayWords.map((word) => ({
+    ...word,
+    score: 90,
+    examples: word.examples.map(({ sentence, translation }) => ({ sentence, translation })),
+  }));
+  const fixture = await installDayStudyMock(page, {
+    words,
+    online: true,
+    groups: [{ day: 1, words: words.map(({ id }) => id) }],
+  });
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  const dialog = page.getByRole("dialog", { name: "Nasıl çalışmak istersin?" });
+  await expect(dialog.getByRole("radio", { name: "Tüm kelimeleri çalış" })).toBeChecked();
+  await expect(dialog.getByText("20 kelime hazır")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Çalışmaya başla · 20 kelime" })).toBeEnabled();
+  await expect(dialog.locator("details")).toHaveCount(0);
+  expect(fixture.requests.saved).toEqual([]);
+  expect(fixture.requests.complete).toEqual([]);
+  expect(fixture.words).toEqual(words);
+});
+
+test("day picker identifies a real task and releases a terminal receipt", async ({ page }) => {
+  const word = readyDayWords[0];
+  await installDayStudyMock(page, {
+    words: [word],
+    online: true,
+    groups: [{ day: 1, words: [word.id] }],
+  });
+  let active = true;
+  const task: OnlineView = {
+    id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    revision: 3,
+    phase: "flashcards",
+    status: "active",
+    total: 1,
+    done: 0,
+    batchSize: 5,
+    groupMatching: true,
+    finalMatching: true,
+    group: 1,
+    day: 4,
+  };
+  await page.route("**/api/learning/online**", (route) => {
+    const root = new URL(route.request().url()).pathname === "/api/learning/online";
+    return route.fulfill({
+      json: root ? { current: active ? task : null } : { ...task, status: "expired" },
+    });
+  });
+  await openPlan(page);
+  const trigger = page.getByRole("button", { name: study });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Nasıl çalışmak istersin?" });
+  await expect(dialog.getByText("Açık puanlı görev · 4. gün")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Görevi iptal et" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "Kaldığım yerden devam et" })).toBeEnabled();
+  active = false;
+  const refreshed = page.waitForResponse((response) => response.url().endsWith(task.id));
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await refreshed;
+  await expect(dialog.getByRole("button", { name: "Kaldığım yerden devam et" })).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Çalışmaya başla · 1 kelime" })).toBeEnabled();
+});
+
+test("an unreadable old draft is preserved before starting a new day", async ({ page }) => {
+  const word = readyDayWords[0];
+  const fixture = await installDayStudyMock(page, { words: [word] });
+  const owner = "f17e0000-0000-4000-8000-000000000999";
+  const raw = "{unreadable prior draft}";
+  await page.addInitScript(
+    ({ owner, raw }) => {
+      const once = "atlas:test-unreadable-draft";
+      if (sessionStorage.getItem(once)) return;
+      sessionStorage.setItem(once, "1");
+      localStorage.setItem(`yds-atlas-learning-session-v2:${owner}`, raw);
+    },
+    { owner, raw },
+  );
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  await expect(page.getByRole("button", { name: "Kaldığım yerden devam et" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Çalışmaya başla · 1 kelime" }).click();
+  await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
+  await expect.poll(() => fixture.getSession()?.day).toBe(1);
+  expect(
+    await page.evaluate(
+      (id) => JSON.parse(localStorage.getItem(`atlas-preserved-drafts-v1:${id}`) ?? "[]"),
+      owner,
+    ),
+  ).toEqual([raw]);
 });
 
 test("day study picker keeps completed, custom and hard scopes distinct and fits the viewport", async ({

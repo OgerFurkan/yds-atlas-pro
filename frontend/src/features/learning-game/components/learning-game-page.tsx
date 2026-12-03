@@ -1,3 +1,4 @@
+import { studyExamples } from "@yds-atlas/shared/game-engine";
 import { useEffect, useEffectEvent, useMemo, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { isDayStudyReady, missingStudyContent } from "@/features/word-library/model/daily-groups";
@@ -18,6 +19,7 @@ export function LearningGamePage({
   onlineOwner,
   online,
   discardOnEntry,
+  resumeOnEntry,
   onDiscardEntryHandled,
   onOnlineFinished,
   words,
@@ -34,6 +36,7 @@ export function LearningGamePage({
 }: LearningGamePageProps & {
   online: ReturnType<typeof useOnlineAssessment>;
   discardOnEntry: boolean;
+  resumeOnEntry: boolean;
   onDiscardEntryHandled: () => void;
 }) {
   const { t } = useTranslation();
@@ -62,11 +65,14 @@ export function LearningGamePage({
   const presetWords = useMemo(() => {
     if (!preset) return [];
     const ids = new Set(preset.wordIds);
-    return words.filter(
+    const eligible = words.filter(
       (word) =>
         ids.has(word.id) &&
         (preset.dayStudy ? !missingStudyContent(word).length : isDayStudyReady(word)),
     );
+    return preset.dayStudy
+      ? eligible.map((word) => ({ ...word, examples: studyExamples(word) }))
+      : eligible;
   }, [preset, words]);
 
   const {
@@ -91,6 +97,7 @@ export function LearningGamePage({
     setSaved,
   } = useLearningSession({
     onlineOwner,
+    resumeOnEntry,
     preset,
     presetWords,
     onPersistSession,

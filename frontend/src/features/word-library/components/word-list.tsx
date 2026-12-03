@@ -155,7 +155,9 @@ function WordCard({
             aria-label={t("library.selectWord", { word: word.word })}
           />
         </label>
-        <strong className="min-w-0 flex-1 break-words text-base text-slate-800">{word.word}</strong>
+        <strong className="min-w-0 flex-1 break-words text-base text-slate-800">
+          <SentenceWordTooltips text={word.word} focusWord={word} preferPersonal />
+        </strong>
         <span
           className={`inline-grid h-[21px] min-w-[29px] place-items-center rounded border px-1 text-sm font-bold ${word.cefr === "Belirtilmedi" ? "border-slate-200 bg-slate-50 text-slate-400" : "border-sky-100 bg-sky-50 text-sky-800"}`}
         >

@@ -59,14 +59,18 @@ export function useOnlineAssessment(owner: string | undefined, enabled = true) {
   }, [api, current, owner]);
   useEffect(() => {
     alive.current = true;
-    if (enabled)
+    const onFocus = () => void refresh();
+    if (enabled && api) {
       void Promise.resolve().then(() => {
         if (alive.current) return refresh();
       });
+      window.addEventListener("focus", onFocus);
+    }
     return () => {
       alive.current = false;
+      window.removeEventListener("focus", onFocus);
     };
-  }, [enabled, refresh]);
+  }, [api, enabled, refresh]);
   async function send(path: string, body: string) {
     if (!api || lock.current) return;
     lock.current = true;

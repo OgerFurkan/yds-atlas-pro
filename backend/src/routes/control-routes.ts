@@ -4,7 +4,7 @@ import { controlCenter } from "../features/feedback/control-center";
 import type { createOperations } from "../features/operations/operations";
 import { type RouteContext, unmatchedRoute } from "./route-context";
 export async function controlRoutes(
-  { path, request, ctx, config, dependencies, beginAi }: RouteContext,
+  { path, request, ctx, config, dependencies, beginAi, runAi }: RouteContext,
   snapshot: ReturnType<typeof createOperations>["snapshot"],
   admission: ReturnType<typeof createAiAdmission>["snapshot"],
 ) {
@@ -17,5 +17,6 @@ export async function controlRoutes(
     () => beginAi(ctx.userId, "bulk"),
     snapshot,
     admission,
+    runAi.snapshot,
   );
 }

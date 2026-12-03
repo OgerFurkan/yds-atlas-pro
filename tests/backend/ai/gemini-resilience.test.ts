@@ -20,7 +20,7 @@ function options(keys: string[], fetcher: MockFetcher, model: string) {
   };
 }
 
-test("503 on one project uses a different project without exposing keys", async () => {
+test("503 retries on the same project without rotating its key", async () => {
   const requested: string[] = [];
   const fetcher: MockFetcher = async (_url, init) => {
     const key = new Headers(init?.headers).get("x-goog-api-key") ?? "";
@@ -32,7 +32,7 @@ test("503 on one project uses a different project without exposing keys", async 
   );
   expect(response.status).toBe(200);
   expect(requested).toHaveLength(2);
-  expect(new Set(requested).size).toBe(2);
+  expect(new Set(requested).size).toBe(1);
 });
 
 test("503 failover has a strict bound even when five projects are configured", async () => {
@@ -45,20 +45,20 @@ test("503 failover has a strict bound even when five projects are configured", a
     options(["a-503", "b-503", "c-503", "d-503", "e-503"], fetcher, "gemini-res-bounded"),
   );
   expect(response.status).toBe(503);
-  expect(count).toBe(3);
+  expect(count).toBe(2);
 });
 
-test("a single project retries a transient 500 at most twice", async () => {
+test("a single project recovers on its one permitted retry", async () => {
   let count = 0;
   const fetcher: MockFetcher = async () => {
     count++;
-    return new Response("{}", { status: count < 3 ? 500 : 200 });
+    return new Response("{}", { status: count < 2 ? 500 : 200 });
   };
   const response = await requestGeminiContent(
     options(["test-single-500"], fetcher, "gemini-res-one"),
   );
   expect(response.status).toBe(200);
-  expect(count).toBe(3);
+  expect(count).toBe(2);
 });
 
 test("five API keys in one Google project share a 429 cooldown when explicitly mapped", async () => {

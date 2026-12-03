@@ -1,5 +1,6 @@
 import type { ServerConfig } from "../../config/env";
 import { HttpError } from "../../shared/errors";
+import { providerHealth } from "./provider-health";
 
 type CooldownReason = "rate_limit" | "invalid" | "denied";
 type Cooldown = { until: number; reason: CooldownReason };
@@ -131,7 +132,16 @@ export function geminiAvailability(config: ServerConfig) {
   if (!config.SUPABASE_SECRET_KEY || !config.GEMINI_KEYS.length) return "not-configured";
   const { GEMINI_KEYS: keys, GEMINI_MODEL_WORD: word, GEMINI_MODEL_CHAT: chat } = config;
   const pause = quotaPauses.get(JSON.stringify(keys));
+  const candidates = [
+    ...new Set([
+      word,
+      chat,
+      ...([word, chat].includes("gemini-3.5-flash-lite") ? ["gemini-3.1-flash-lite"] : []),
+    ]),
+  ];
+  const health = providerHealth(fetch);
   if (
+    candidates.every((model) => !health.canDispatch(model)) ||
     (pause && pause.until > Date.now()) ||
     (geminiPoolStatus(keys, word).readyKeys === 0 && geminiPoolStatus(keys, chat).readyKeys === 0)
   )

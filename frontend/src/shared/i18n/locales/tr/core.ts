@@ -50,6 +50,16 @@ export const trCore = {
     system: "Sistem",
     close: "Kapat",
     ai: {
+      models: "Model sağlığı",
+      activeModel: "Son başarılı model: {{model}}",
+      modelCalls: "{{successful}} / {{attempts}} HTTP başarısı",
+      modelFailures:
+        "{{throttled}} kota reddi, {{unavailable}} hizmet hatası, {{timedOut}} zaman aşımı",
+      modelLatency: "p50 {{p50}} ms · p95 {{p95}} ms",
+      modelTokens:
+        "{{inputTokens}} girdi ve {{outputTokens}} çıktı tokenı · {{tokenReports}} bildirim",
+      modelLastSuccess: "Son başarılı istek {{time}}",
+      cacheStats: "Önbellek %{{ratio}} · {{joined}} birleşen · {{inFlight}} sürüyor",
       title: "Gemini teknik durumu",
       unavailable: "Gemini durum bilgisi yüklenemedi.",
       admissionActive: "Sunucudaki AI yükü",

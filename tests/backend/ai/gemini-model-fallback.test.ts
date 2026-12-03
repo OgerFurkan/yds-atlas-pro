@@ -81,10 +81,10 @@ test("both unavailable models stop after a bounded number of requests", async ()
   );
   expect(response.status).toBe(503);
   expect(visited.filter((url) => url.includes("gemini-3.5-flash-lite"))).toHaveLength(1);
-  expect(visited.filter((url) => url.includes("gemini-3.1-flash-lite"))).toHaveLength(3);
+  expect(visited.filter((url) => url.includes("gemini-3.1-flash-lite"))).toHaveLength(1);
 });
 
-test("a 503 opens a brief model-capacity gate for subsequent word requests", async () => {
+test("two transient failures open a model-capacity gate across tasks", async () => {
   resetGeminiModelCapacity();
   const visited: string[] = [];
   const fetcher: FetchMock = async (url) => {
@@ -93,6 +93,7 @@ test("a 503 opens a brief model-capacity gate for subsequent word requests", asy
   };
   const keys = ["capacity-probe-a", "capacity-probe-b"];
   await request(fetcher, "gemini-word", keys);
+  await request(fetcher, "gemini-chat", keys);
   visited.length = 0;
   const response = await request(fetcher, "gemini-tiered-sentence", keys);
   expect(response.status).toBe(200);

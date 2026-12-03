@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { GameSession } from "@yds-atlas/shared";
 import { SQL } from "bun";
 import { databaseError, HttpError } from "../../shared/errors";
@@ -34,7 +35,23 @@ export function createAssessmentWriter(
   function connection() {
     if (!url)
       throw new HttpError(503, "Değerlendirme servisi yapılandırılmadı.", "ASSESSMENT_UNAVAILABLE");
-    sql ??= new SQL(url, { max: 5, connectionTimeout: 5 });
+    if (!sql) {
+      const target = new URL(url);
+      const hosted = /^(?:[a-z0-9-]+\.pooler\.supabase\.com|db\.[a-z0-9]+\.supabase\.co)$/.test(
+        target.hostname,
+      );
+      // Match Supabase's PostgreSQL trust chain without changing HTTPS or process-wide trust.
+      const tls = hosted
+        ? {
+            rejectUnauthorized: true,
+            ca: readFileSync(
+              new URL("../../config/supabase-postgres-ca.crt", import.meta.url),
+              "utf8",
+            ),
+          }
+        : undefined;
+      sql = new SQL(url, { max: 5, connectionTimeout: 5, idleTimeout: 30, ...(tls && { tls }) });
+    }
     return sql;
   }
   return {

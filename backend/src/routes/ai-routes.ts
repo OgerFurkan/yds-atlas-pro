@@ -4,12 +4,7 @@ import {
   aiWordListRequestSchema,
   aiWordRequestSchema,
 } from "@yds-atlas/shared";
-import { generateChatReply } from "../features/ai/chat";
-import {
-  generateEnrichedWord,
-  generateNamedWordsWithDictionary,
-  generateWordList,
-} from "../features/ai/gemini";
+import { geminiProvider } from "../features/ai/ai-provider";
 import { assertNoActiveAssessment } from "../features/feedback/inspector-service";
 import { HttpError } from "../shared/errors";
 import { readJson } from "../shared/http";
@@ -22,7 +17,7 @@ export async function aiRoutes({
   ctx,
   config,
   dependencies,
-  beginAi,
+  runAi,
 }: RouteContext) {
   let result: unknown;
   if (
@@ -58,38 +53,43 @@ export async function aiRoutes({
       stage = "assessment_gate";
       await assertNoActiveAssessment(ctx);
       stage = "admission";
-      await beginAi(ctx.userId, "messages" in input ? "coach" : "bulk");
-      stage = "admitted_assessment_gate";
-      await assertNoActiveAssessment(ctx);
-      if (request.signal.aborted) throw new HttpError(499, "İstek iptal edildi.", "AI_CANCELLED");
-      stage = "provider_and_validation";
-      result =
-        "messages" in input
-          ? await (dependencies.generateChat ?? generateChatReply)(input, config, request.signal)
-          : "word" in input
-            ? await (dependencies.generate ?? generateEnrichedWord)(
-                input.word,
-                config,
-                request.signal,
-              )
-            : "words" in input
-              ? await (dependencies.generateNamed ?? generateNamedWordsWithDictionary)(
-                  input.words,
-                  config,
-                  request.signal,
-                  undefined,
-                  undefined,
-                  input.senses,
-                )
-              : await (dependencies.generateList ?? generateWordList)(
-                  input.count,
-                  input.exclude,
-                  config,
-                  request.signal,
-                );
+      const provider = dependencies.aiProvider ?? geminiProvider;
+      result = await runAi(
+        ctx.userId,
+        path,
+        input,
+        "messages" in input ? "coach" : "bulk",
+        request.signal,
+        async (signal) => {
+          stage = "admitted_assessment_gate";
+          await assertNoActiveAssessment(ctx);
+          if (signal.aborted) throw new HttpError(499, "İstek iptal edildi.", "AI_CANCELLED");
+          stage = "provider_and_validation";
+          return "messages" in input
+            ? (dependencies.generateChat ?? provider.chat)(input, config, signal)
+            : "word" in input
+              ? (dependencies.generate ?? provider.enrich)(input.word, config, signal)
+              : "words" in input
+                ? (dependencies.generateNamed ?? provider.complete)(
+                    input.words,
+                    config,
+                    signal,
+                    undefined,
+                    undefined,
+                    input.senses,
+                  )
+                : (dependencies.generateList ?? provider.suggest)(
+                    input.count,
+                    input.exclude,
+                    config,
+                    signal,
+                  );
+        },
+      );
       // Another device may start a study while the provider is generating.
       stage = "final_assessment_gate";
       await assertNoActiveAssessment(ctx);
+      if (request.signal.aborted) throw new HttpError(499, "İstek iptal edildi.", "AI_CANCELLED");
       stage = "complete";
       log(200, "OK");
     } catch (error) {

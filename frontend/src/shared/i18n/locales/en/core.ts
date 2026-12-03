@@ -49,6 +49,16 @@ export const enCore = {
     system: "System",
     close: "Close",
     ai: {
+      models: "Model health",
+      activeModel: "Last successful model: {{model}}",
+      modelCalls: "{{successful}} / {{attempts}} successful HTTP responses",
+      modelFailures:
+        "{{throttled}} quota errors, {{unavailable}} unavailable, {{timedOut}} timeouts",
+      modelLatency: "p50 {{p50}} ms · p95 {{p95}} ms",
+      modelTokens:
+        "{{inputTokens}} input and {{outputTokens}} output tokens · {{tokenReports}} reports",
+      modelLastSuccess: "Last successful request {{time}}",
+      cacheStats: "{{ratio}}% cache hit rate · {{joined}} joined · {{inFlight}} in progress",
       title: "Gemini diagnostics",
       unavailable: "Gemini status could not be loaded.",
       admissionActive: "Current server workload",

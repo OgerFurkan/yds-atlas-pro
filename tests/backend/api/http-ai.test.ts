@@ -156,7 +156,9 @@ describe("Bun API boundary", () => {
         return { reply: "Sample", provider: "Gemini", model: "test" };
       },
     });
-    const ask = () => app(post("/api/ai/chat", { messages: [{ role: "user", content: "Hi" }] }));
+    let sequence = 0;
+    const ask = () =>
+      app(post("/api/ai/chat", { messages: [{ role: "user", content: `Hi ${sequence++}` }] }));
     const active = [ask(), ask()];
     await started;
     const blocked = await ask();

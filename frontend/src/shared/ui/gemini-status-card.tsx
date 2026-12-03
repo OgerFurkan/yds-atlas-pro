@@ -11,6 +11,32 @@ const keyId = z.string().regex(/^Key \d{2,}$/);
 const model = z.string().regex(/^gemini-[a-z0-9.-]+$/);
 const diagnostics = z.object({
   lastKey: keyId.nullable(),
+  cache: z.object({ hits: count, misses: count, joined: count, inFlight: count }).optional(),
+  provider: z
+    .object({
+      lastModel: model.nullable(),
+      models: z.array(
+        z.object({
+          model,
+          circuit: z.enum(["CLOSED", "OPEN", "HALF_OPEN"]),
+          reopenAt: timestamp,
+          attempts: count,
+          successful: count,
+          unavailable: count,
+          throttled: count,
+          timedOut: count,
+          retries: count,
+          fallbacks: count,
+          p50Ms: count.nullable(),
+          p95Ms: count.nullable(),
+          inputTokens: count,
+          outputTokens: count,
+          tokenReports: count,
+          lastSuccess: timestamp,
+        }),
+      ),
+    })
+    .optional(),
   admission: z
     .object({
       admitted: count,
@@ -100,7 +126,7 @@ export function GeminiStatusCard() {
       </section>
     );
   if (!snapshot || snapshot.owner !== owner) return null;
-  const { keys, lastKey, pause, admission } = snapshot.data;
+  const { keys, lastKey, pause, admission, provider, cache } = snapshot.data;
   const at = (time: number | null) =>
     time === null ? "—" : new Date(time).toLocaleString(i18n.language);
   return (
@@ -124,6 +150,40 @@ export function GeminiStatusCard() {
             <dd>{t("settings.ai.admissionCounts", admission)}</dd>
           </div>
         </dl>
+      )}
+      {provider && (
+        <section aria-label={t("settings.ai.models")} className="space-y-2 text-xs">
+          <p>{t("settings.ai.activeModel", { model: provider.lastModel ?? "—" })}</p>
+          <ul className="space-y-2">
+            {provider.models.map((item) => (
+              <li key={item.model} className="space-y-1 rounded-md border border-atlas-line p-2">
+                <p className="font-semibold">
+                  {item.model} · {item.circuit}
+                </p>
+                <p>{t("settings.ai.modelCalls", item)}</p>
+                <p>{t("settings.ai.modelFailures", item)}</p>
+                <p>
+                  {t("settings.ai.modelLatency", {
+                    p50: item.p50Ms ?? "—",
+                    p95: item.p95Ms ?? "—",
+                  })}
+                </p>
+                <p>{t("settings.ai.modelTokens", item)}</p>
+                <p>{t("settings.ai.modelLastSuccess", { time: at(item.lastSuccess) })}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {cache && (
+        <p className="text-xs">
+          {t("settings.ai.cacheStats", {
+            ...cache,
+            ratio: Math.round(
+              (100 * cache.hits) / Math.max(1, cache.hits + cache.misses + cache.joined),
+            ),
+          })}
+        </p>
       )}
       {pause && (
         <p className="text-xs">

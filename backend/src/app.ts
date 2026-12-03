@@ -1,5 +1,6 @@
 import type { ServerConfig } from "./config/env";
 import { createAiAdmission } from "./features/ai/ai-admission";
+import { createAiWork } from "./features/ai/ai-work";
 import { createAssessmentWriter } from "./features/learning/assessment-writer";
 import { createOperations } from "./features/operations/operations";
 import { accountRoutes } from "./routes/account-routes";
@@ -29,6 +30,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
     dependencies.assessmentWriter ??
     createAssessmentWriter(config.SUPABASE_ASSESSMENT_DATABASE_URL);
   const admitAi = createAiAdmission(config, dependencies.consumeQuota);
+  const runAi = createAiWork(admitAi);
   const operations = createOperations(
     config,
     assessmentWriter.ping?.bind(assessmentWriter),
@@ -79,6 +81,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
         config,
         dependencies,
         beginAi,
+        runAi,
         assessmentWriter,
       } satisfies RouteContext;
       const control = await controlRoutes(route, operations.snapshot, admitAi.snapshot);

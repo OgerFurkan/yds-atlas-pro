@@ -38,6 +38,7 @@ export async function generateWordList(
     requested,
     senses,
   });
+  const budget = { remaining: 4 };
   let providerFailure: unknown;
   let contentBlocked = false;
   const modelsUsed = new Set<string>();
@@ -88,6 +89,7 @@ export async function generateWordList(
         config,
         signal: providerSignal,
         fetcher,
+        budget,
       });
     } catch (error) {
       // Cancellation must never be treated as successful partial generation.
@@ -150,6 +152,7 @@ export async function generateWordList(
     });
   }
 
+  if (signal?.aborted) throw new HttpError(499, "İstek iptal edildi.", "AI_CANCELLED");
   const { suggestions, failures } = finish(providerFailure, contentBlocked);
   if (providerFailure) {
     // The usable subset is returned even when a later top-up attempt fails.

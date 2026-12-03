@@ -46,6 +46,7 @@ type JsonRequest = {
   timeoutMs: number;
   signal?: AbortSignal;
   fetcher: typeof fetch;
+  budget?: { remaining: number };
 };
 
 // Model and endpoint combinations differ in structured-output support. Chat works with plain
@@ -56,6 +57,7 @@ export async function requestGeminiJson(request: JsonRequest): Promise<Response>
   // A different JSON task on the same model cannot validate the word-list contract.
   const deadline = AbortSignal.timeout(request.timeoutMs);
   const signal = request.signal ? AbortSignal.any([request.signal, deadline]) : deadline;
+  const budget = request.budget ?? { remaining: 3 };
   const cooldownKey = wordList ? `word-list/${request.model}` : request.model;
   function body(structured: boolean) {
     // In MIME-only mode Gemini still needs the field names and envelope shape.
@@ -87,6 +89,7 @@ export async function requestGeminiJson(request: JsonRequest): Promise<Response>
         timeoutMs: request.timeoutMs,
         signal,
         fetcher: request.fetcher,
+        budget,
       });
     } catch (error) {
       if (deadline.aborted && !request.signal?.aborted)
@@ -114,13 +117,26 @@ export async function requestGeminiJson(request: JsonRequest): Promise<Response>
 
   const response = await send(true);
   try {
-    await assertGeminiResponse(response, request.service);
+    await assertGeminiResponse(response.clone(), request.service);
     return response;
   } catch (error) {
     if (
       request.signal?.aborted ||
       !(error instanceof HttpError) ||
       error.code !== "AI_REQUEST_REJECTED"
+    )
+      throw error;
+    const upstream = await response
+      .clone()
+      .json()
+      .catch(() => null);
+    const cause = upstream?.error?.status;
+    const detail = upstream?.error?.message;
+    if (
+      cause === "FAILED_PRECONDITION" ||
+      (typeof detail === "string" &&
+        detail.length > 0 &&
+        !/schema|response.?mime|structured/i.test(detail))
     )
       throw error;
     console.error({

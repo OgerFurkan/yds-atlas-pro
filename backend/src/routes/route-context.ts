@@ -1,5 +1,7 @@
 import type { ServerConfig } from "../config/env";
 import type { AiLane } from "../features/ai/ai-admission";
+import type { AiProvider } from "../features/ai/ai-provider";
+import type { createAiWork } from "../features/ai/ai-work";
 import type { generateChatReply } from "../features/ai/chat";
 import type {
   generateNamedWordsWithDictionary,
@@ -12,6 +14,7 @@ import type { Readiness } from "../features/operations/operations";
 import type { RequestContext } from "../shared/supabase";
 
 export type Dependencies = {
+  aiProvider?: AiProvider;
   authenticate?: (request: Request) => Promise<RequestContext>;
   generate?: typeof generateWord;
   generateList?: typeof generateWordList;
@@ -30,6 +33,7 @@ export type RouteContext = {
   config: ServerConfig;
   dependencies: Dependencies;
   beginAi: (userId: string, lane?: AiLane) => Promise<void>;
+  runAi: ReturnType<typeof createAiWork>;
   assessmentWriter: AssessmentWriter;
 };
 export const unmatchedRoute = Symbol("unmatched route");

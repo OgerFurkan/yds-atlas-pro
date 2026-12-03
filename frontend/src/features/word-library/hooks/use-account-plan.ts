@@ -54,10 +54,7 @@ export function useAccountPlan(
     setState((previous) => {
       if (previous?.owner !== next.owner) return next;
       if (previous.revision > next.revision) return previous;
-      return {
-        ...next,
-        dayRemovalProtocol: next.dayRemovalProtocol ?? previous.dayRemovalProtocol,
-      };
+      return next;
     });
   }, []);
   const load = useCallback(() => {

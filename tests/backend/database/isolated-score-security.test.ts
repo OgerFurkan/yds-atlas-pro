@@ -307,6 +307,7 @@ test.skipIf(!adminUrl || !writerUrl)(
         SUPABASE_PUBLISHABLE_KEY: "isolated-test-only",
         SUPABASE_ASSESSMENT_DATABASE_URL: serviceUrl,
         SUPABASE_SECRET_KEY: serviceKey,
+        ATLAS_ATOMIC_DAY_REMOVAL_ENABLED: "true",
         ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
       }),
       { assessmentWriter },

@@ -77,7 +77,15 @@ export async function accountData(
   ctx: RequestContext,
   config: ServerConfig,
 ) {
-  if (path === "/api/account/plan/day-removal") return removeDay(request, ctx);
+  if (path === "/api/account/plan/day-removal") {
+    if (!config.ATLAS_ATOMIC_DAY_REMOVAL_ENABLED)
+      throw new HttpError(
+        404,
+        "Hesaplı kalıcı gün silme kullanılamıyor.",
+        "DAY_REMOVAL_UNAVAILABLE",
+      );
+    return removeDay(request, ctx);
+  }
   if (path === "/api/account/plan" || path === "/api/account/plan/import") {
     let response: Awaited<ReturnType<RequestContext["db"]["rpc"]>>;
     let imported = false;
@@ -120,8 +128,14 @@ export async function accountData(
     if (response.error?.code === "22023")
       throw new HttpError(422, "Plan veya gün kapasitesi geçersiz.", "INVALID_PLAN");
     databaseError(response.error);
-    const state = accountPlanSchema.parse(response.data);
-    owner(ctx, state.owner);
+    const { owner: planOwner, revision, plan } = accountPlanSchema.parse(response.data);
+    owner(ctx, planOwner);
+    const state = {
+      owner: planOwner,
+      revision,
+      plan,
+      ...(plan && config.ATLAS_ATOMIC_DAY_REMOVAL_ENABLED && { dayRemovalProtocol: 1 }),
+    };
     return imported
       ? {
           ...state,
@@ -132,9 +146,7 @@ export async function accountData(
             })
             .parse(response.data),
         }
-      : state.plan
-        ? { ...state, dayRemovalProtocol: 1 }
-        : state;
+      : state;
   }
   if (request.method !== "POST") throw new HttpError(405, "İşlem desteklenmiyor.");
   const input = z

@@ -46,6 +46,10 @@ const schema = z
     SUPABASE_ASSESSMENT_DATABASE_URL: optional.pipe(
       z.url({ protocol: /^postgres(?:ql)?$/ }).optional(),
     ),
+    ATLAS_ATOMIC_DAY_REMOVAL_ENABLED: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
     ATLAS_FEEDBACK_LEXICON_ENABLED: z
       .enum(["true", "false"])
       .default("false")

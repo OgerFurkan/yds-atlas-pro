@@ -88,9 +88,9 @@ export function AppWorkspace({
       }),
     [complete, observeCompletion],
   );
-  const activeLocalGame = useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame);
   const draftBlocked = !!initial?.sessionConflict;
-  const inspectorBlocked = activeLocalGame || draftBlocked;
+  const inspectorBlocked =
+    useSyncExternalStore(subscribeGameChanges, hasActiveLocalGame) || draftBlocked;
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
@@ -106,6 +106,12 @@ export function AppWorkspace({
   const [initialGroup, setInitialGroup] = useState<WordGroup | "all">("all");
   const [gamePreset, setGamePreset] = useState<DailyGroupPreset | null>(null);
   const clearGamePreset = useCallback(() => setGamePreset(null), []);
+
+  function openAssessment(discard: boolean) {
+    setDiscardOnEntry(discard);
+    if (online.view?.status === "active") online.setPractice(false);
+    navigate("game");
+  }
 
   function navigateLibrary(group: WordGroup | "all" = "all") {
     setInitialGroup(group);
@@ -123,9 +129,7 @@ export function AppWorkspace({
   function studyDailyGroup(group: DailyGroup) {
     if (hasActiveLocalGame()) {
       notify.info(t("taskIntro.chooseSavedTask"));
-      if (!readSession()) {
-        return;
-      }
+      if (!readSession()) return;
     }
     setGamePreset({
       day: group.day,
@@ -242,38 +246,34 @@ export function AppWorkspace({
                 />
               </Suspense>
             )
-          ) : screen === "game" ? (
-            draftBlocked ? null : (
-              <Suspense
-                fallback={
-                  <p className="py-20 text-center text-sm text-slate-500">
-                    Öğrenme rotan açılıyor…
-                  </p>
-                }
-              >
-                <LearningGamePage
-                  onlineOwner={onlineOwner}
-                  online={online}
-                  discardOnEntry={discardOnEntry}
-                  onDiscardEntryHandled={() => setDiscardOnEntry(false)}
-                  onOnlineFinished={refreshProgress}
-                  words={library.words}
-                  listWords={library.list}
-                  preset={gamePreset}
-                  onPresetHandled={clearGamePreset}
-                  onBack={() => {
-                    setDiscardOnEntry(false);
-                    navigate("home");
-                  }}
-                  onNotify={notify}
-                  onAddMany={addWords}
-                  onApplyScores={applyScores}
-                  onPersistSession={account.persist}
-                  onCompleteSession={complete ? completeSession : undefined}
-                  onOpenLibrary={() => navigateLibrary()}
-                />
-              </Suspense>
-            )
+          ) : screen === "game" && draftBlocked ? null : screen === "game" ? (
+            <Suspense
+              fallback={
+                <p className="py-20 text-center text-sm text-slate-500">Öğrenme rotan açılıyor…</p>
+              }
+            >
+              <LearningGamePage
+                onlineOwner={onlineOwner}
+                online={online}
+                discardOnEntry={discardOnEntry}
+                onDiscardEntryHandled={() => setDiscardOnEntry(false)}
+                onOnlineFinished={refreshProgress}
+                words={library.words}
+                listWords={library.list}
+                preset={gamePreset}
+                onPresetHandled={clearGamePreset}
+                onBack={() => {
+                  setDiscardOnEntry(false);
+                  navigate("home");
+                }}
+                onNotify={notify}
+                onAddMany={addWords}
+                onApplyScores={applyScores}
+                onPersistSession={account.persist}
+                onCompleteSession={complete ? completeSession : undefined}
+                onOpenLibrary={() => navigateLibrary()}
+              />
+            </Suspense>
           ) : (
             <Suspense
               fallback={
@@ -327,17 +327,9 @@ export function AppWorkspace({
           assessmentActive={coachBlocked}
           assessmentPending={Boolean(onlineOwner && !online.checked && !online.error)}
           onOpenChange={setCoachOpen}
-          onAssessment={() => {
-            setDiscardOnEntry(false);
-            if (online.view?.status === "active") online.setPractice(false);
-            navigate("game");
-          }}
+          onAssessment={() => openAssessment(false)}
           onAssessmentRejected={() => void online.refresh()}
-          onCancelAssessment={() => {
-            if (online.view?.status === "active") online.setPractice(false);
-            setDiscardOnEntry(true);
-            navigate("game");
-          }}
+          onCancelAssessment={() => openAssessment(true)}
         />
         <ToastContainer
           position="top-right"

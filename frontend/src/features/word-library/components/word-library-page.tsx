@@ -164,7 +164,9 @@ export function WordLibraryPage({
     return (
       <PendingPlanCommand
         cloud={cloud}
+        onAbandoned={() => setPlanReviewOpen(false)}
         onConfirmed={() => {
+          setPlanReviewOpen(false);
           if (bulkTargetDay !== null) {
             setBulkOpen(false);
             setBulkTargetDay(null);
@@ -233,8 +235,8 @@ export function WordLibraryPage({
           <LibraryPlanReconciliation
             cloud={cloud}
             words={words}
-            open={planReviewOpen}
-            onOpenChange={setPlanReviewOpen}
+            requested={planReviewOpen}
+            onDismiss={() => setPlanReviewOpen(false)}
           />
         </div>
       )}

@@ -17,6 +17,7 @@ import { previewDayRemoval, submitDayRemoval } from "../api/day-removal-api";
 import { updatePlanCommand } from "../api/plan-command-storage";
 import { syncStudyDay } from "../api/study-day-plan-api";
 import {
+  accountPlanDayRemoval,
   devicePlan,
   documentOf,
   fingerprint,
@@ -120,7 +121,7 @@ export function useAccountPlan(
     }
     setAccepted(true);
   }
-  async function send(cmd: PlanCommand | DayRemovalCommand, replay = false) {
+  async function send(cmd: PlanCommand | DayRemovalCommand, replay = false, automatic = false) {
     const { api, state } = guard();
     if (cmd.owner !== state.owner) throw new Error("Planın sahibi değişti.");
     const raw = JSON.stringify(cmd);
@@ -167,7 +168,7 @@ export function useAccountPlan(
     } catch (error) {
       if (
         error instanceof ApiError &&
-        (error.code === "PLAN_CONFLICT" ||
+        ((automatic && error.code === "PLAN_CONFLICT") ||
           ("kind" in cmd &&
             (error.code === "DAY_REMOVAL_CONFLICT" ||
               error.code === "DAY_REMOVAL_ACTIVE" ||
@@ -183,13 +184,14 @@ export function useAccountPlan(
       setBusy(false);
     }
   }
-  async function submit(doc: PrivatePlan, expected = guard().state) {
-    const result = await send({
+  async function submit(doc: PrivatePlan, expected = guard().state, automatic = false) {
+    const command = {
       owner: expected.owner,
       revision: expected.revision,
       command: crypto.randomUUID(),
       plan: doc,
-    });
+    };
+    const result = await send(command, false, automatic);
     return result.accountPlan;
   }
   async function change<T>(fn: (repo: DailyWordGroupsRepository) => T, size?: number) {
@@ -288,7 +290,18 @@ export function useAccountPlan(
     },
     choiceRevision: state?.revision,
     ensureStudyDay: (day: number, ids: readonly string[], signal: AbortSignal) =>
-      syncStudyDay({ guard, observe, submit, load, legacy, accepted, words, day, ids, signal }),
+      syncStudyDay({
+        guard,
+        observe,
+        submit: (doc, expected) => submit(doc, expected, true),
+        load,
+        legacy,
+        accepted,
+        words,
+        day,
+        ids,
+        signal,
+      }),
     importDay,
     setGroupSize: async (size: number) => {
       try {
@@ -309,19 +322,7 @@ export function useAccountPlan(
         if (expected !== String(state?.revision)) throw new Error("Plan değişti.");
         return repo.clearDay(day);
       }),
-    getDayRemoval: (day: number) => {
-      const removal = preview(base).getDayRemoval(day);
-      const available = state?.dayRemovalProtocol === 1 && !!state.plan;
-      const stored = state?.plan?.groups.find((group) => group.day === day)?.words ?? [];
-      return {
-        ...removal,
-        planRevision: String(state?.revision),
-        available,
-        needsSync:
-          available &&
-          (stored.length !== removal.ids.length || removal.ids.some((id) => !stored.includes(id))),
-      };
-    },
+    getDayRemoval: (day: number) => accountPlanDayRemoval(base, state, day),
     syncRemovalDay: async (_day: number, revision: string) => {
       const { state } = guard();
       if (!state.plan || String(state.revision) !== revision) throw new Error("Plan değişti.");

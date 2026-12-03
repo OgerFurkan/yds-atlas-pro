@@ -1,4 +1,9 @@
-import { type PrivatePlan, privatePlanSchema, type WordEntry } from "@yds-atlas/shared";
+import {
+  type AccountPlan,
+  type PrivatePlan,
+  privatePlanSchema,
+  type WordEntry,
+} from "@yds-atlas/shared";
 import { storageKeys } from "@/shared/lib/storage-keys";
 import { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
 import { dailyPlanWordIds } from "./daily-groups";
@@ -82,4 +87,18 @@ export function persistedStudyDay(
   if (!projectedDay) return server;
   const groups = [...server.groups.filter((group) => group.day !== day), projectedDay];
   return { ...server, groups: groups.sort((first, second) => first.day - second.day) };
+}
+
+export function accountPlanDayRemoval(base: PrivatePlan, state: AccountPlan | null, day: number) {
+  const removal = preview(base).getDayRemoval(day);
+  const available = state?.dayRemovalProtocol === 1 && !!state.plan;
+  const stored = state?.plan?.groups.find((group) => group.day === day)?.words ?? [];
+  return {
+    ...removal,
+    planRevision: String(state?.revision),
+    available,
+    needsSync:
+      available &&
+      (stored.length !== removal.ids.length || removal.ids.some((id) => !stored.includes(id))),
+  };
 }

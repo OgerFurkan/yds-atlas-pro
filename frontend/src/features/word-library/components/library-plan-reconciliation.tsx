@@ -17,9 +17,11 @@ type AccountPlan = ReturnType<typeof useAccountPlan>;
 export function PendingPlanCommand({
   cloud,
   onConfirmed,
+  onAbandoned,
 }: {
   cloud: AccountPlan;
   onConfirmed: () => void;
+  onAbandoned: () => void;
 }) {
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
@@ -62,6 +64,7 @@ export function PendingPlanCommand({
               <Button
                 onClick={() => {
                   setConfirm(false);
+                  onAbandoned();
                   void cloud.abandon();
                 }}
               >
@@ -77,30 +80,40 @@ export function PendingPlanCommand({
 export function LibraryPlanReconciliation({
   cloud,
   words,
-  open,
-  onOpenChange,
+  requested,
+  onDismiss,
 }: {
   cloud: AccountPlan;
   words: WordEntry[];
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  requested: boolean;
+  onDismiss: () => void;
 }) {
   const { t } = useTranslation();
+  const [open, setOpen] = useState(false);
+  const active = open || requested;
   const labels = new Map(words.map((word) => [word.id, word.word]));
   const title = cloud.legacy ? t("accountData.reviewTitle") : t("accountData.start");
+  function changeOpen(next: boolean) {
+    if (cloud.busy) return;
+    setOpen(next);
+    if (!next) onDismiss();
+  }
   return (
-    <Dialog open={open} onOpenChange={(next) => !cloud.busy && onOpenChange(next)}>
+    <Dialog open={active} onOpenChange={changeOpen}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline" className="w-fit">
           <CalendarDays aria-hidden="true" size={16} /> {title}
         </Button>
       </DialogTrigger>
-      {open && (
+      {active && (
         <PlanReconciliationContent
           cloud={cloud}
           labels={labels}
           title={title}
-          close={() => onOpenChange(false)}
+          close={() => {
+            setOpen(false);
+            onDismiss();
+          }}
         />
       )}
     </Dialog>

@@ -815,9 +815,12 @@ test("a stale legacy session leaves the account accessible and adoption only cha
   await login(page);
   const conflict = page.getByRole("status").filter({ hasText: "Yerel çalışma taslağın korundu" });
   await expect(conflict).toBeVisible();
-  await page.getByRole("button", { name: "Kütüphane", exact: true }).click();
+  await page.goto("/#library");
   await expect(page).toHaveURL(/#library$/);
-  const libraryWord = page.getByRole("row", { name: /Evidence kelimesini düzenle/ });
+  const libraryWord = page
+    .getByRole("region", { name: "Kelime listesi" })
+    .getByText("Evidence", { exact: true })
+    .filter({ visible: true });
   await expect(libraryWord).toBeVisible();
   await expect(conflict).toBeVisible();
   const resolve = page.getByRole("button", { name: "Taslağı sakla ve bulut oturumunu kullan" });

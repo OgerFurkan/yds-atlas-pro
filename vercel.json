@@ -7,7 +7,8 @@
   "git": {
     "deploymentEnabled": {
       "release/atlas-staging-rc-20261124": false,
-      "atlas-staging": false
+      "atlas-staging": false,
+      "hotfix/release-b1-stability": false
     }
   }
 }

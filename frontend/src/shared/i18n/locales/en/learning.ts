@@ -75,6 +75,7 @@ export const enLearning = {
     onlineComplete: "Assessment complete",
     onlineExpired: "Assessment expired",
     onlineCancelled: "Assessment cancelled",
+    onlineSavingAction: "Checking your action…",
     onlinePause: "Take a break",
     onlineCancel: "Cancel",
     onlineCancelTitle: "Cancel this assessment?",

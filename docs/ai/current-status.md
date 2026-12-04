@@ -1,4 +1,9 @@
-﻿# Güncel çalışma durumu
+# Güncel çalışma durumu
+
+## 4 Aralık 2026 · Release B.1 güvenli LOCAL hotfix
+
+- Release A `5fafb858` tabanında eşleştirmede ilk seçim, tek komutla çift doğrulaması, bekleyen öğrenme eylemlerinin görsel geri bildirimi ve Inspector hedef sözcük algılaması izole edildi. Önceki backend çift komutunu reddederse açık yeni sekme tahtayı yeniden okur. Kaydedilmiş soru biçimi ve eski istemci komutları korunur.
+- Tam Release B.1 NO-GO. Dil kabulü, ETA kalibrasyonu, doğrudan DB günlük sınırı ve özel Coach açık. Uzak kimlik, CI, STAGING, güncel Recovery ve PROD kapıları dağıtımdan önce doğrulanacak.
 
 ## 3 Aralık 2026 · Complete MVP Stabilization
 

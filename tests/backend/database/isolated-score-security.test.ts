@@ -619,7 +619,37 @@ test.skipIf(!adminUrl || !writerUrl)(
         let action: OnlineAction;
         if (view.confidence) action = { kind: "confidence", value: 0 };
         else if (view.next) action = { kind: "next" };
-        else {
+        else if (view.matchPair) {
+          const left = view.choices?.find((entry) => entry.side === "left" && !entry.matched);
+          const meaning = candidates.find((entry) => entry.word === left?.text)?.meanings[0];
+          const right = view.choices?.find(
+            (entry) => entry.side === "right" && entry.text === meaning,
+          );
+          assert(left && right);
+          const pair: OnlineAction = { kind: "match-pair", left: left.token, right: right.token };
+          for (const [token, command, expected] of [
+            [a.token, { ...pair, left: right.token, right: left.token }, 400],
+            [b.token, pair, 404],
+          ] as const) {
+            expect(
+              (
+                await api(
+                  route,
+                  json(
+                    "POST",
+                    {
+                      command: crypto.randomUUID(),
+                      revision: view.revision,
+                      action: command,
+                    },
+                    token,
+                  ),
+                )
+              ).status,
+            ).toBe(expected);
+          }
+          action = pair;
+        } else {
           const selected = view.choices?.find((entry) => entry.side === "left" && entry.selected);
           const contextual = view.phase.endsWith("context");
           const prompt = view.prompt;

@@ -72,6 +72,7 @@ export const trLearning = {
     onlineComplete: "Değerlendirme tamamlandı",
     onlineExpired: "Değerlendirme süresi doldu",
     onlineCancelled: "Değerlendirme iptal edildi",
+    onlineSavingAction: "Seçimin doğrulanıyor…",
     onlinePause: "Ara ver",
     onlineCancel: "İptal et",
     onlineCancelTitle: "Değerlendirme iptal edilsin mi?",

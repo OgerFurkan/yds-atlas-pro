@@ -19,6 +19,7 @@ export {
   spacedDiscovery,
 } from "./daily-discovery";
 export { type DashboardSummary, dashboardMonthSchema, dashboardSummarySchema } from "./dashboard";
+export { headwordForms, headwordMatcher } from "./headword-forms";
 export * from "./learning-game";
 export * from "./lexicon";
 export * from "./online-assessment";

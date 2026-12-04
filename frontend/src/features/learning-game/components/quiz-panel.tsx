@@ -61,6 +61,7 @@ export function QuizView({
   canContinue,
   allowContextLookup = false,
   busy = false,
+  pendingChoice,
   onAnswer,
   onConfidence,
   onNext,
@@ -81,6 +82,7 @@ export function QuizView({
   canContinue: boolean;
   allowContextLookup?: boolean;
   busy?: boolean;
+  pendingChoice?: string;
   onAnswer: (id: string) => void;
   onConfidence: (value: Confidence) => void;
   onNext: () => void;
@@ -109,6 +111,7 @@ export function QuizView({
       </div>
       <div id="question-choices" className="grid gap-3 sm:grid-cols-2">
         {options.map(({ id, text: choice }, index) => {
+          const pending = id === pendingChoice && !feedback;
           const correct = !!feedback && choice === feedback.solution;
           const wrong = feedback?.choice === choice && !feedback.correct;
           return (
@@ -123,7 +126,8 @@ export function QuizView({
               key={id}
               type="button"
               disabled={busy || !!feedback}
-              aria-pressed={feedback?.choice === choice}
+              aria-pressed={pending || feedback?.choice === choice}
+              data-pending={pending || undefined}
               onClick={() => onAnswer(id)}
               className={cn(
                 "group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition active:scale-[0.98] disabled:cursor-default sm:text-base",
@@ -132,7 +136,9 @@ export function QuizView({
                   : wrong
                     ? "border-red-400 bg-red-50 text-red-900"
                     : "border-border bg-card text-card-foreground",
-                !feedback && "hover:border-atlas-blue hover:bg-atlas-blue-pale",
+                pending &&
+                  "border-atlas-blue bg-atlas-blue-pale ring-2 ring-atlas-blue/30 transition-none",
+                !pending && !feedback && "hover:border-atlas-blue hover:bg-atlas-blue-pale",
                 !!feedback && !correct && !wrong && "bg-muted text-muted-foreground",
               )}
             >

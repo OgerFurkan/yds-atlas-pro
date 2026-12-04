@@ -13,8 +13,11 @@ export const onlineStartSchema = z.strictObject({
   day: z.number().int().min(1).max(60).optional(),
   dayStudy: z.literal(true).optional(),
 });
+const choiceToken = z.string().regex(/^[a-f0-9]{32}$/);
+
 export const onlineActionSchema = z.discriminatedUnion("kind", [
-  z.strictObject({ kind: z.literal("choose"), token: z.string().regex(/^[a-f0-9]{32}$/) }),
+  z.strictObject({ kind: z.literal("choose"), token: choiceToken }),
+  z.strictObject({ kind: z.literal("match-pair"), left: choiceToken, right: choiceToken }),
   z.strictObject({ kind: z.literal("next") }),
   z.strictObject({
     kind: z.literal("confidence"),
@@ -55,6 +58,7 @@ export type OnlineView = {
   groupMatching: boolean;
   finalMatching: boolean;
   moreMatches?: boolean;
+  matchPair?: true;
   answerFeedback?: { selected: string; correct: string; confidence: -10 | 0 | 20 | null };
   matchedPair?: { word: string; meaning: string };
   resultTotals?: { correct: number; total: number };

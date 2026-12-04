@@ -91,6 +91,8 @@ export function onlineView(
         };
       }),
     );
+    if (!board.selectedLeft && !board.selectedRight && board.feedback?.correct !== false)
+      view.matchPair = true;
     view.feedback = board.feedback?.correct;
     view.moreMatches = state.queue.length > 0;
     if (board.feedback?.correct) {
@@ -135,6 +137,20 @@ export function takeOnlineAction(
   action: OnlineAction,
 ) {
   const view = onlineView(id, revision, "active", state);
+  if (action.kind === "match-pair") {
+    const board = state.matching;
+    if (!board || !view.matchPair || view.next) throw invalidAssessment();
+    const indexFor = (side: "left" | "right", token: string) =>
+      (view.choices ?? [])
+        .filter((choice) => choice.side === side)
+        .findIndex((choice) => choice.token === token && !choice.matched);
+    const left = indexFor("left", action.left);
+    const right = indexFor("right", action.right);
+    if (left < 0 || right < 0) throw invalidAssessment();
+    const selected = selectMatching(state, "left", board.left[left]);
+    if (selected === state) throw invalidAssessment();
+    return selectMatching(selected, "right", board.right[right]);
+  }
   if (action.kind === "choose") {
     const choices = view.choices ?? [];
     const index = choices.findIndex((item) => item.token === action.token);

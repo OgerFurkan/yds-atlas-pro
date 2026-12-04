@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import type { useOnlineAssessment } from "../hooks/use-online-assessment";
 import type { LearningGamePageProps } from "../model/learning-task";
@@ -16,6 +17,7 @@ export function OnlineAssessmentEntry({
   cancelOnEntry: boolean;
   onCancelEntryHandled: () => void;
 }) {
+  const { t } = useTranslation();
   if (online.error)
     return (
       <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7">
@@ -35,23 +37,29 @@ export function OnlineAssessmentEntry({
     );
   if (online.view)
     return (
-      <OnlineGame
-        key={online.view.id}
-        view={online.view}
-        busy={online.busy}
-        cancelOnEntry={cancelOnEntry}
-        onCancelEntryHandled={onCancelEntryHandled}
-        act={(action) => void online.act(action)}
-        leave={() => {
-          onPresetHandled?.();
-          if (online.view?.status !== "active") online.forget();
-          if (online.view?.status === "complete" && onOnlineFinished) {
-            void onOnlineFinished()
-              .then(onBack)
-              .catch(() => onNotify.error("Sonuç kaydedildi. Hesap verilerini yeniden yükle."));
-          } else onBack();
-        }}
-      />
+      <>
+        <span role="status" className="sr-only">
+          {online.pendingAction && t("game.onlineSavingAction")}
+        </span>
+        <OnlineGame
+          key={online.view.id}
+          view={online.view}
+          busy={online.busy}
+          pendingAction={online.pendingAction}
+          cancelOnEntry={cancelOnEntry}
+          onCancelEntryHandled={onCancelEntryHandled}
+          act={(action) => void online.act(action)}
+          leave={() => {
+            onPresetHandled?.();
+            if (online.view?.status !== "active") online.forget();
+            if (online.view?.status === "complete" && onOnlineFinished) {
+              void onOnlineFinished()
+                .then(onBack)
+                .catch(() => onNotify.error("Sonuç kaydedildi. Hesap verilerini yeniden yükle."));
+            } else onBack();
+          }}
+        />
+      </>
     );
   if (online.busy)
     return (

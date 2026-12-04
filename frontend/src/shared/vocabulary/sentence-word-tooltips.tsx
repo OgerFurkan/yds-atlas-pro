@@ -1,4 +1,9 @@
-import { type LexiconPreview, lemmaCandidates } from "@yds-atlas/shared";
+import {
+  headwordForms,
+  headwordMatcher,
+  type LexiconPreview,
+  lemmaCandidates,
+} from "@yds-atlas/shared";
 import { getStarterWord } from "@yds-atlas/shared/starter-vocabulary";
 import {
   type FocusEvent,
@@ -48,6 +53,10 @@ function SentenceTokens({
   const ctx = useContext(VocabularyContext),
     id = useId();
   const parts = useMemo(() => splitSentenceWords(text), [text]);
+  const target = useMemo(() => {
+    if (!focusWord) return undefined;
+    return { forms: headwordForms(focusWord), match: headwordMatcher(focusWord)(text) };
+  }, [focusWord, text]);
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const [key, setKey] = useState("");
   const [offset, setOffset] = useState(-1);
@@ -92,11 +101,7 @@ function SentenceTokens({
   const matches = exact.length ? exact : rows.filter((r) => candidates.includes(r.word));
   const selected = matches.length === 1 ? matches[0] : undefined;
   const showPersonal = preferPersonal || allowDuringGame;
-  const personalFocus =
-    showPersonal &&
-    focusWord?.meanings.length &&
-    (candidates.includes(normalizeTooltipWord(focusWord.word)) ||
-      focusWord.alternatives?.some((term) => normalizeTooltipWord(term) === key));
+  const personalFocus = showPersonal && focusWord?.meanings.length && isTarget(key, offset);
   const terms = [...nearbyPhrases(parts, offset), key].filter(
     (word) => word.length <= 45 && /^[a-z]+(?:[' -][a-z]+)*$/.test(word),
   );
@@ -118,14 +123,21 @@ function SentenceTokens({
     ctx.owner,
     lookupAttempt,
   );
+  function isTarget(token: string, position: number) {
+    const span = target?.match;
+    return Boolean(
+      target?.forms.has(token) ||
+        (span && position >= span.index && position < span.index + span.text.length) ||
+        (focusWord &&
+          (lemmaCandidates(token).includes(normalizeTooltipWord(focusWord.word)) ||
+            focusWord.alternatives?.some((term) => normalizeTooltipWord(term) === token))),
+    );
+  }
   function renderPiece(part: SentencePiece) {
     if (part.kind !== "word") return <span key={part.offset}>{part.text}</span>;
     const token = normalizeTooltipWord(part.text),
       active = ctx.active === prefix + part.offset;
-    const focus =
-      !!focusWord &&
-      (lemmaCandidates(token).includes(normalizeTooltipWord(focusWord.word)) ||
-        focusWord.alternatives?.some((v) => normalizeTooltipWord(v) === token));
+    const focus = isTarget(token, part.offset);
     function activate(el: HTMLElement) {
       if (status === "ready" && Date.now() - fetchedAt.current > 60_000) {
         fetchedAt.current = Date.now();

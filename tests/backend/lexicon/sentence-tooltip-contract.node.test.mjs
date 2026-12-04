@@ -437,6 +437,7 @@ function draftHarness(payload) {
     z: zodFacade(),
     HttpError,
     parseGeminiJson: JSON.parse,
+    aiIsConfigured: (config) => config.GEMINI_KEYS.length > 0,
     requestGeminiJson: async () =>
       new Response(
         JSON.stringify({

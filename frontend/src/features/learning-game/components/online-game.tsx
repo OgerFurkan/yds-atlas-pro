@@ -19,9 +19,12 @@ import { GameResultsView } from "./game-results";
 import { MatchingView } from "./matching-panel";
 import { QuizView } from "./quiz-panel";
 
+type MatchDraft = { revision: number; side: "left" | "right"; token: string };
+
 export function OnlineGame({
   view,
   busy,
+  pendingAction,
   cancelOnEntry = false,
   onCancelEntryHandled,
   act,
@@ -29,6 +32,7 @@ export function OnlineGame({
 }: {
   view: OnlineView;
   busy: boolean;
+  pendingAction?: OnlineAction;
   cancelOnEntry?: boolean;
   onCancelEntryHandled?: () => void;
   act: (action: OnlineAction) => void;
@@ -36,6 +40,8 @@ export function OnlineGame({
 }) {
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
+  const [draft, setDraft] = useState<MatchDraft | null>(null);
+  const selected = view.matchPair && draft?.revision === view.revision ? draft : null;
   function changeConfirm(open: boolean) {
     setConfirm(open);
     if (!open && cancelOnEntry) onCancelEntryHandled?.();
@@ -43,6 +49,22 @@ export function OnlineGame({
   const next = () => act({ kind: "next" });
   const choose = (token: string) => act({ kind: "choose", token });
   const choices = (view.choices ?? []).map(({ token, ...option }) => ({ id: token, ...option }));
+  const pendingChoice = pendingAction?.kind === "choose" ? pendingAction.token : undefined;
+  const pendingPair = pendingAction?.kind === "match-pair" ? pendingAction : undefined;
+  function selectMatch(side: MatchDraft["side"], token: string) {
+    if (busy) return;
+    if (!view.matchPair) {
+      choose(token);
+    } else if (!selected || selected.side === side) {
+      setDraft({ revision: view.revision, side, token });
+    } else {
+      act({
+        kind: "match-pair",
+        left: side === "left" ? token : selected.token,
+        right: side === "right" ? token : selected.token,
+      });
+    }
+  }
   const lesson = view.lesson;
   const context = view.phase.endsWith("context");
   const terminal = view.status !== "active";
@@ -62,6 +84,7 @@ export function OnlineGame({
       className="mx-auto w-full max-w-4xl space-y-5"
       aria-busy={busy}
       data-phase={view.phase}
+      data-pending-action={pendingAction?.kind}
       data-group={view.group}
     >
       {view.status === "complete" ? (
@@ -93,6 +116,9 @@ export function OnlineGame({
                 ? t("library.daily.manage.dayGameTitle", { day: view.day })
                 : t("taskIntro.title")}
             </h1>
+            <span aria-hidden="true" className="text-xs text-muted-foreground empty:hidden">
+              {pendingAction && t("game.onlineSavingAction")}
+            </span>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
                 <Pause size={16} /> {t("game.onlinePause")}
@@ -137,7 +163,10 @@ export function OnlineGame({
                 pair={view.matchedPair}
                 moreWords={view.moreMatches === true}
                 busy={busy}
-                onSelect={(_, token) => choose(token)}
+                pendingChoice={pendingChoice}
+                pendingPair={pendingPair}
+                draftChoice={selected?.token}
+                onSelect={selectMatch}
                 onRetry={next}
                 onNext={next}
               />
@@ -174,6 +203,7 @@ export function OnlineGame({
                 confidenceEnabled={view.phase.startsWith("final-")}
                 canContinue={view.next === true}
                 busy={busy}
+                pendingChoice={pendingChoice}
                 onAnswer={choose}
                 onConfidence={(value) => act({ kind: "confidence", value })}
                 onNext={next}

@@ -329,7 +329,31 @@ async function playAssessment(page, second) {
       if (view.next)
         action = board().locator(view.feedback === false ? "#matching-retry" : "#matching-next");
       else {
-        const chosen = view.choices.find((entry) => entry.side === "left" && entry.selected);
+        let chosen = view.choices.find((entry) => entry.side === "left" && entry.selected);
+        if (view.matchPair) {
+          chosen = view.choices.find((entry) => entry.side === "left" && !entry.matched);
+          assert.ok(chosen);
+          const first = board()
+            .locator("[data-matching-side=left]")
+            .filter({ has: page.getByText(chosen.text, { exact: true }) });
+          const posts = [];
+          const record = (req) => {
+            if (req.method() === "POST" && new URL(req.url()).pathname.startsWith(root))
+              posts.push(req.postDataJSON().action.kind);
+          };
+          page.on("request", record);
+          try {
+            await first.click();
+            assert.equal(await first.getAttribute("aria-pressed"), "true");
+            assert.equal(
+              (await board().locator("[data-matching-side=right]:enabled").count()) > 0,
+              true,
+            );
+            assert.deepEqual(posts, []);
+          } finally {
+            page.off("request", record);
+          }
+        }
         const choice = chosen
           ? view.choices.find(
               (entry) => entry.side === "right" && entry.text === pairs.get(chosen.text),

@@ -79,6 +79,9 @@ export function MatchingView({
   practice = false,
   nextLabel,
   busy = false,
+  pendingChoice,
+  pendingPair,
+  draftChoice,
   onSelect,
   onRetry,
   onNext,
@@ -93,6 +96,9 @@ export function MatchingView({
   practice?: boolean;
   nextLabel?: string;
   busy?: boolean;
+  pendingChoice?: string;
+  pendingPair?: { left: string; right: string };
+  draftChoice?: string;
   onSelect: (side: "left" | "right", id: string) => void;
   onRetry: () => void;
   onNext: () => void;
@@ -100,7 +106,8 @@ export function MatchingView({
   const { t } = useTranslation();
   const matchedCount = left.filter((item) => item.matched).length;
   const complete = left.length > 0 && matchedCount === left.length;
-  const hasSelection = left.some((item) => item.selected) || right.some((item) => item.selected);
+  const hasSelection =
+    !!draftChoice || left.some((item) => item.selected) || right.some((item) => item.selected);
   return (
     <div id="matching-board" className={cn("space-y-5", practice && "space-y-2")}>
       <div
@@ -163,6 +170,8 @@ export function MatchingView({
               const item = side === "left" ? option : right[index];
               if (!item) return null;
               const { id, text, matched, selected } = item;
+              const pending = id === pendingChoice || id === pendingPair?.[side];
+              const locallySelected = id === draftChoice;
               const wrong = item.wrong ?? (feedback === false && selected);
               return (
                 <button
@@ -173,7 +182,8 @@ export function MatchingView({
                   lang={side === "left" ? "en" : "tr"}
                   data-word-id={practice ? id : undefined}
                   type="button"
-                  aria-pressed={selected}
+                  aria-pressed={locallySelected || pending || selected}
+                  data-pending={pending || undefined}
                   aria-label={`${t(side === "left" ? "game.leftWord" : "game.rightWord")}: ${text}${matched ? `, ${t("game.paired")}` : ""}`}
                   disabled={busy || matched || feedback === false}
                   onClick={() => onSelect(side, id)}
@@ -185,9 +195,10 @@ export function MatchingView({
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-none"
                       : wrong
                         ? "border-red-400 bg-red-50 text-red-800 shadow-[0_3px_0_#fecaca]"
-                        : selected
+                        : locallySelected || pending || selected
                           ? "border-atlas-blue bg-blue-50 text-atlas-navy shadow-[0_3px_0_#bdd6e8] ring-2 ring-blue-100"
                           : "border-border bg-card text-card-foreground enabled:hover:border-atlas-blue/60 enabled:hover:bg-atlas-blue-pale",
+                    (locallySelected || pending) && "transition-none",
                   )}
                 >
                   {matched && <Check size={17} aria-hidden="true" className="shrink-0" />}

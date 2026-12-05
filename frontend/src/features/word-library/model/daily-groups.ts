@@ -1,9 +1,28 @@
 import { getWordGroup, type WordEntry } from "@yds-atlas/shared";
-import { usableExamples } from "@/features/learning-game/model/game-engine";
+import { hasStudyExamples } from "@yds-atlas/shared/game-engine";
 
-/** Finished days remain available for regular scored study without resetting progress. */
+/** Scored study uses only unlearned words with enough material to play. */
 export function isDayStudyReady(word: WordEntry) {
-  return word.meanings.some((meaning) => meaning.trim().length > 0) && usableExamples(word).length >= 5;
+  return getWordGroup(word.score) !== "learned" && !missingStudyContent(word).length;
+}
+
+export function missingStudyContent(word: WordEntry) {
+  const missing: ("meaning" | "examples")[] = [];
+  if (!word.meanings.some((meaning) => meaning.trim())) missing.push("meaning");
+  if (!hasStudyExamples(word)) missing.push("examples");
+  return missing;
+}
+
+export function dayStudyGaps(group: DailyGroup) {
+  let meanings = 0;
+  let examples = 0;
+  for (const word of group.words) {
+    if (getWordGroup(word.score) === "learned") continue;
+    const missing = missingStudyContent(word);
+    if (missing.includes("meaning")) meanings += 1;
+    if (missing.includes("examples")) examples += 1;
+  }
+  return { meanings, examples };
 }
 
 export const DAILY_PLAN_DAYS = 60;
@@ -24,6 +43,14 @@ export interface DailyGroup {
   progress: number;
 }
 
+/**
+ * Review is unscored practice over the whole day: learned words stay in, and
+ * missing details are reported by the review panel instead of being dropped.
+ */
+export function reviewableWords(group: DailyGroup) {
+  return group.words;
+}
+
 export interface DailyPlan {
   groups: DailyGroup[];
   groupSize: number;
@@ -40,6 +67,14 @@ export interface DailyPlan {
 export interface DailyGroupPreset {
   day: number;
   wordIds: string[];
+  dayStudy?: boolean;
+}
+
+export interface OpenStudyTask {
+  day?: number;
+  kind: "online" | "local" | "practice" | "results";
+  resume: () => void;
+  cancel?: () => void;
 }
 
 /** Persisted assignments contain word IDs, not duplicated word data. */
@@ -51,6 +86,13 @@ export interface DayAssignment {
 export function clampDailyGroupSize(size: number) {
   if (!Number.isFinite(size)) return DEFAULT_DAILY_GROUP_SIZE;
   return Math.min(MAX_DAILY_GROUP_SIZE, Math.max(MIN_DAILY_GROUP_SIZE, Math.round(size)));
+}
+
+// Persisted assignments break ties by ID; the legacy display-order fallback also considers spelling.
+export function dailyPlanWordIds(words: readonly WordEntry[]) {
+  return [...words]
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    .map(({ id }) => id);
 }
 
 function creationOrder(first: WordEntry, second: WordEntry) {
@@ -79,7 +121,11 @@ export function buildDailyPlan(
 
   if (assignments) {
     for (const assignment of assignments) {
-      if (!Number.isInteger(assignment.day) || assignment.day < 1 || assignment.day > DAILY_PLAN_DAYS)
+      if (
+        !Number.isInteger(assignment.day) ||
+        assignment.day < 1 ||
+        assignment.day > DAILY_PLAN_DAYS
+      )
         continue;
       const dayWords = byDay.get(assignment.day) ?? [];
       for (const id of assignment.words) {

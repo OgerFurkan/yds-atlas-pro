@@ -1,0 +1,117 @@
+:root {
+  --atlas-motion-interaction: 200ms;
+  --atlas-motion-panel: 240ms;
+  --atlas-motion-result: 600ms;
+  --atlas-motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The Magic UI reveal uses the live button's center and the incoming root snapshot. */
+:root[data-atlas-theme-transition]::view-transition {
+  pointer-events: none;
+}
+@keyframes atlas-theme-reveal {
+  from {
+    clip-path: circle(0% at var(--atlas-theme-reveal-origin));
+  }
+  to {
+    clip-path: circle(var(--atlas-theme-reveal-radius) at var(--atlas-theme-reveal-origin));
+  }
+}
+:root[data-atlas-theme-transition]::view-transition-group(root) {
+  animation: none;
+}
+:root[data-atlas-theme-transition]::view-transition-old(root),
+:root[data-atlas-theme-transition]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+:root[data-atlas-theme-transition]::view-transition-new(root) {
+  animation: atlas-theme-reveal var(--atlas-theme-transition-duration) ease-in-out both;
+}
+
+.atlas-ticker {
+  display: inline-grid;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.atlas-ticker__visual {
+  display: contents;
+}
+.atlas-ticker__visual::before,
+.atlas-ticker__visual::after {
+  grid-area: 1 / 1;
+}
+.atlas-ticker__visual::before {
+  content: attr(data-ticker-current);
+}
+.atlas-ticker__visual::after {
+  content: attr(data-ticker-target);
+  visibility: hidden;
+}
+
+.atlas-interactive-cta {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  transition-duration: var(--atlas-motion-interaction);
+}
+.atlas-interactive-cta__icon {
+  position: relative;
+  display: grid;
+  grid-template-areas: "icon";
+  flex: none;
+}
+.atlas-interactive-cta__icon > svg {
+  grid-area: icon;
+  align-self: center;
+  justify-self: center;
+  transition:
+    opacity var(--atlas-motion-interaction),
+    transform var(--atlas-motion-interaction) var(--atlas-motion-ease);
+}
+.atlas-interactive-cta__arrow {
+  opacity: 0;
+  transform: translateX(-0.25rem);
+}
+.atlas-interactive-cta__sweep {
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 1.25rem;
+  width: 0.75rem;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: 0;
+  background: var(--atlas-ui-primary-hover);
+  transform: translate(-50%, -50%) scale(1);
+  transition:
+    opacity var(--atlas-motion-interaction),
+    transform var(--atlas-motion-interaction) var(--atlas-motion-ease);
+  pointer-events: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .atlas-interactive-cta:not(:disabled):not([aria-busy="true"]):hover
+    .atlas-interactive-cta__sweep {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(72);
+  }
+  .atlas-interactive-cta:not(:disabled):not([aria-busy="true"]):hover .atlas-interactive-cta__rest {
+    opacity: 0;
+    transform: translateX(0.25rem);
+  }
+  .atlas-interactive-cta:not(:disabled):not([aria-busy="true"]):hover
+    .atlas-interactive-cta__arrow {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .atlas-interactive-cta,
+  .atlas-interactive-cta__icon > svg,
+  .atlas-interactive-cta__sweep {
+    transition: none;
+  }
+  .atlas-interactive-cta__sweep {
+    display: none;
+  }
+}

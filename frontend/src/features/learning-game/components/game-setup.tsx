@@ -1,13 +1,13 @@
 ﻿import type { WordEntry, WordInput } from "@yds-atlas/shared";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { dailyGoal } from "@/features/dashboard/model/daily-progress";
 import {
   aiSuggestionToWordInput,
   suggestWordsWithGemini,
 } from "@/features/word-library/api/ai-word-api";
 import type { WordFillProgress } from "@/features/word-library/model/prepare-word-inputs";
 import { wordKey } from "@/features/word-library/model/word-normalization";
+import { dailyGoal } from "@/shared/lib/daily-progress";
 import { Alert, AlertDescription } from "@/shared/ui/alert";
 import { Card, CardContent } from "@/shared/ui/card";
 import { GuidedTour } from "@/shared/ui/guided-tour";
@@ -29,18 +29,26 @@ import { SetupTaskSettings } from "./setup-task-settings";
 export function GameSetup({
   words,
   saved,
+  modeSwitch,
+  pauseMessage,
   listWords,
   onStart,
   onResume,
+  discarding,
+  onDiscard,
   onTutorial,
   onAddMany,
   onOpenLibrary,
 }: {
   words: WordEntry[];
   saved: GameSession | null;
+  modeSwitch?: ReactNode;
+  pauseMessage: "setup.localPauseNotice" | "setup.accountPauseNotice";
   listWords: () => WordEntry[];
   onStart: (words: WordEntry[], batch: 5 | 10) => void | Promise<void>;
   onResume: () => void;
+  discarding: boolean;
+  onDiscard: () => void;
   onTutorial: () => void;
   onOpenLibrary: () => void;
   onAddMany: (
@@ -105,11 +113,19 @@ export function GameSetup({
     }
     setBusy(true);
     try {
-      await onAddMany(
-        names.map((word) => ({ word })),
-        onProgress,
+      const keys = names.map(wordKey);
+      const readyKeys = new Set(
+        listWords()
+          .filter(isGameReady)
+          .map((word) => wordKey(word.word)),
       );
-      setOwnKeys(names.map(wordKey));
+      const needsPreparation = names.filter((name) => !readyKeys.has(wordKey(name)));
+      if (needsPreparation.length)
+        await onAddMany(
+          needsPreparation.map((word) => ({ word })),
+          onProgress,
+        );
+      setOwnKeys(keys);
     } finally {
       setBusy(false);
     }
@@ -142,6 +158,7 @@ export function GameSetup({
   }
 
   async function start(short = false) {
+    if (discarding || (saved && !saved.saved)) return;
     if (guide !== null) return;
     setBusy(true);
     setProgress(null);
@@ -162,27 +179,31 @@ export function GameSetup({
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
+    <div className="mx-auto w-full max-w-6xl space-y-5">
       <SetupIntro
         saved={saved}
         guideActive={guide !== null}
         onStartGuide={startGuide}
         onTutorial={onTutorial}
         onResume={onResume}
+        discarding={discarding}
+        starting={busy}
+        onDiscard={onDiscard}
+        modeSwitch={modeSwitch}
       />
       <div
         id="task-setup-panels"
-        className="grid items-stretch gap-6 lg:grid-cols-[minmax(0,1fr)_300px]"
+        className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,0.48fr)]"
       >
         <Card id="task-configuration" className="min-w-0">
-          <CardContent className="flex h-full flex-col gap-6 p-5 sm:p-7">
+          <CardContent className="flex flex-col gap-5 p-4 sm:p-6">
             <SetupSourcePicker
               source={source}
               onSourceChange={changeSource}
               ready={ready}
               candidates={candidates}
               ownKeys={ownKeys}
-              busy={busy}
+              busy={busy || discarding}
               guideActive={guide !== null}
               onOpenLibrary={onOpenLibrary}
               onReviewed={() => {
@@ -212,9 +233,10 @@ export function GameSetup({
           target={target}
           candidateCount={candidates.length}
           batch={batch}
-          busy={busy}
+          busy={busy || discarding}
           progress={progress}
           saved={saved}
+          pauseMessage={pauseMessage}
           onStart={(short) => void start(short)}
         />
       </div>

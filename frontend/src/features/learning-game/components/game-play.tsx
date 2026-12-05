@@ -1,4 +1,7 @@
-﻿import { Badge } from "@/shared/ui/badge";
+import { usableExamples } from "@yds-atlas/shared/game-engine";
+import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
 import { currentWord, groupWords, isFinal } from "../model/game-engine";
 import { type Confidence, type GameSession, phaseLabels } from "../model/game-session";
@@ -17,6 +20,8 @@ export function GamePlay({
   onMatch,
   onMatchRetry,
   onMatchNext,
+  onlineTraining = false,
+  busy = false,
 }: {
   session: GameSession;
   onRemember: (remembered: boolean) => void;
@@ -28,48 +33,74 @@ export function GamePlay({
   onMatch: (side: "left" | "right", id: string) => void;
   onMatchRetry: () => void;
   onMatchNext: () => void;
+  onlineTraining?: boolean;
+  busy?: boolean;
 }) {
   const word = currentWord(session);
   if (!word && !session.phase.endsWith("matching")) return null;
   const total = isFinal(session) ? session.words.length : groupWords(session).length;
   return (
+    <GameStage phase={session.phase} done={session.stageCompleted} total={total}>
+      {session.phase.endsWith("matching") ? (
+        <MatchingPanel
+          session={session}
+          onSelect={onMatch}
+          onRetry={onMatchRetry}
+          onNext={onMatchNext}
+          busy={busy}
+          onlineTraining={onlineTraining}
+        />
+      ) : session.phase === "flashcards" && word ? (
+        <FlashcardPanel
+          word={onlineTraining ? { ...word, examples: usableExamples(word).slice(0, 5) } : word}
+          busy={busy}
+          onNext={() => onRemember(true)}
+          onFlip={onFlip}
+          onPronounce={onPronounce}
+        />
+      ) : (
+        <QuizPanel
+          session={session}
+          onAnswer={onAnswer}
+          onConfidence={onConfidence}
+          onNext={onNext}
+          busy={busy}
+          onlineTraining={onlineTraining}
+        />
+      )}
+    </GameStage>
+  );
+}
+
+export function GameStage({
+  phase,
+  done,
+  total,
+  children,
+}: {
+  phase: GameSession["phase"];
+  done: number;
+  total: number;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  return (
     <div className="space-y-4">
-      <Card className="overflow-hidden border-slate-200 shadow-sm">
+      <Card className="overflow-hidden border-border shadow-sm">
         <CardContent className="space-y-5 p-4 sm:p-7">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <Badge variant="secondary">{phaseLabels[session.phase]}</Badge>
-            <span className="text-sm text-slate-500">
-              {session.stageCompleted} / {total} tamamlandı
+            <Badge variant="secondary">
+              {t(`game.phases.${phase}`, { defaultValue: phaseLabels[phase] })}
+            </Badge>
+            <span className="text-sm text-muted-foreground">
+              {t("game.stageCompleted", { done, total })}
             </span>
           </div>
-          {session.phase.endsWith("matching") ? (
-            <MatchingPanel
-              session={session}
-              onSelect={onMatch}
-              onRetry={onMatchRetry}
-              onNext={onMatchNext}
-            />
-          ) : session.phase === "flashcards" && word ? (
-            <FlashcardPanel
-              word={word}
-              onNext={() => onRemember(true)}
-              onFlip={onFlip}
-              onPronounce={onPronounce}
-            />
-          ) : (
-            <QuizPanel
-              session={session}
-              onAnswer={onAnswer}
-              onConfidence={onConfidence}
-              onNext={onNext}
-            />
-          )}
+          {children}
         </CardContent>
       </Card>
-      <p className="text-center text-xs leading-6 text-slate-500">
-        {session.phase === "flashcards"
-          ? "Kelimeyi ve örneği incele. Hazır olduğunda sonraki kelimeye geç."
-          : "Acele etme. Anlamı düşün, sonra yanıtını seç."}
+      <p className="text-center text-xs leading-6 text-muted-foreground">
+        {t(phase === "flashcards" ? "game.flashcardStageHint" : "game.questionStageHint")}
       </p>
     </div>
   );

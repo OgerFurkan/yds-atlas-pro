@@ -1,36 +1,75 @@
-﻿import { PawPrint } from "lucide-react";
+import { useAnimate, useInView } from "motion/react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { usePrefersReducedMotion } from "@/shared/hooks/use-prefers-reduced-motion";
+import { HeroVideo } from "./hero-video";
 
-export function AtlasCompanion({ goal, completed }: { goal: number; completed: number }) {
+export function AtlasCompanion({
+  celebrate,
+  onCelebrated,
+}: {
+  celebrate?: boolean;
+  onCelebrated?: () => void;
+}) {
   const { t } = useTranslation();
-  const finished = completed >= goal;
+  const scene = useRef<HTMLElement>(null);
+  const inView = useInView(scene);
+  const reduced = usePrefersReducedMotion();
+  const [desktop, setDesktop] = useState(false);
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+  const [mascot, animateMascot] = useAnimate<HTMLDivElement>();
+
+  useEffect(() => {
+    const viewport = window.matchMedia("(min-width: 1024px) and (pointer: fine)");
+    const update = () => setDesktop(viewport.matches);
+    const visibility = () => setVisible(document.visibilityState === "visible");
+    update();
+    viewport.addEventListener("change", update);
+    document.addEventListener("visibilitychange", visibility);
+    return () => {
+      viewport.removeEventListener("change", update);
+      document.removeEventListener("visibilitychange", visibility);
+    };
+  }, []);
+
+  const animate = desktop && visible && inView && !reduced;
+  useEffect(() => {
+    if (!animate || !celebrate || !mascot.current) return;
+    const node = mascot.current;
+    let current = true;
+    const reaction = animateMascot(
+      node,
+      { y: [0, -7, 0], scale: [1, 1.012, 1] },
+      { duration: 0.52 },
+    );
+    void reaction.then(() => {
+      if (current) onCelebrated?.();
+    });
+    return () => {
+      current = false;
+      reaction.stop();
+      node.style.transform = "";
+    };
+  }, [animate, animateMascot, celebrate, mascot, onCelebrated]);
+
   return (
-    <figure
-      aria-label={t("companion.aria")}
-      className="relative isolate mx-auto w-full max-w-[420px] px-3 sm:px-5"
-    >
-      <div className="relative z-20 -mb-2 mr-auto max-w-[250px] rounded-2xl border border-white/80 bg-white px-4 py-3 shadow-[0_8px_24px_#73401812] after:absolute after:-bottom-2 after:right-8 after:size-4 after:rotate-45 after:rounded-br-sm after:bg-white sm:-ml-5">
-        <p className="text-sm font-bold text-atlas-navy">{t("companion.intro")}</p>
-        <p className="mt-1 text-xs leading-5 text-slate-600">
-          {finished ? (
-            <span className="flex items-center gap-1">
-              {t("companion.finished")}
-              <PawPrint className="h-4 w-4" />
-            </span>
-          ) : completed > 0 ? (
-            t("companion.progress")
-          ) : (
-            t("companion.start")
-          )}
-        </p>
-      </div>
-      <div className="relative ml-auto flex aspect-square w-full max-w-80 items-center justify-center">
-        <span className="absolute inset-1 rounded-full border border-white/50 bg-white/10" />
-        <img
-          className="relative h-full w-full object-contain drop-shadow-xl"
-          src="/brand/atlas-mascot.png"
-          alt={t("companion.alt")}
-        />
+    <figure ref={scene} className="focused-scene" aria-label={t("companion.aria")}>
+      <div
+        ref={mascot}
+        className="focused-scene__mascot"
+        data-mascot-motion={animate ? "active" : "static"}
+      >
+        <picture>
+          <source srcSet="/brand/atlas-hero-study.webp" type="image/webp" />
+          <img
+            src="/brand/atlas-hero-study.png"
+            alt=""
+            width={1536}
+            height={1024}
+            fetchPriority="high"
+          />
+        </picture>
+        <HeroVideo visible={visible && inView} reduced={reduced} />
       </div>
     </figure>
   );

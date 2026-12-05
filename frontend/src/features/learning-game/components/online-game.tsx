@@ -41,19 +41,27 @@ export function OnlineGame({
   const { t } = useTranslation();
   const [confirm, setConfirm] = useState(false);
   const [draft, setDraft] = useState<MatchDraft | null>(null);
-  const selected = view.matchPair && draft?.revision === view.revision ? draft : null;
+  const [retryKey, setRetryKey] = useState<string>();
+  const matchingViewKey = `${view.id}/${view.revision}`;
+  const retrying = view.matchRetryPair === true && retryKey === matchingViewKey;
+  const canPair = view.matchPair || retrying;
+  const selected = canPair && draft?.revision === view.revision ? draft : null;
   function changeConfirm(open: boolean) {
     setConfirm(open);
     if (!open && cancelOnEntry) onCancelEntryHandled?.();
   }
   const next = () => act({ kind: "next" });
   const choose = (token: string) => act({ kind: "choose", token });
-  const choices = (view.choices ?? []).map(({ token, ...option }) => ({ id: token, ...option }));
+  const choices = (view.choices ?? []).map(({ token, ...option }) => ({
+    id: token,
+    ...option,
+    selected: !retrying && option.selected,
+  }));
   const pendingChoice = pendingAction?.kind === "choose" ? pendingAction.token : undefined;
   const pendingPair = pendingAction?.kind === "match-pair" ? pendingAction : undefined;
   function selectMatch(side: MatchDraft["side"], token: string) {
     if (busy) return;
-    if (!view.matchPair) {
+    if (!canPair) {
       choose(token);
     } else if (!selected || selected.side === side) {
       setDraft({ revision: view.revision, side, token });
@@ -64,6 +72,11 @@ export function OnlineGame({
         right: side === "right" ? token : selected.token,
       });
     }
+  }
+  function retryMatch() {
+    if (!view.matchRetryPair) return next();
+    setDraft(null);
+    setRetryKey(matchingViewKey);
   }
   const lesson = view.lesson;
   const context = view.phase.endsWith("context");
@@ -159,7 +172,7 @@ export function OnlineGame({
               <MatchingView
                 left={choices.filter(({ side }) => side === "left")}
                 right={choices.filter(({ side }) => side === "right")}
-                feedback={view.feedback}
+                feedback={retrying ? undefined : view.feedback}
                 pair={view.matchedPair}
                 moreWords={view.moreMatches === true}
                 busy={busy}
@@ -167,7 +180,7 @@ export function OnlineGame({
                 pendingPair={pendingPair}
                 draftChoice={selected?.token}
                 onSelect={selectMatch}
-                onRetry={next}
+                onRetry={retryMatch}
                 onNext={next}
               />
             ) : view.phase === "flashcards" ? (

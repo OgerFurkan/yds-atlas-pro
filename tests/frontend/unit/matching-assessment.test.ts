@@ -1,5 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
+  onlineView,
+  takeOnlineAction,
+} from "../../../backend/src/features/learning/online-question";
+import {
   assessmentScore,
   emptyAssessment,
 } from "../../../frontend/src/features/learning-game/model/assessment";
@@ -35,6 +39,30 @@ function matchingSession(count = 7): GameSession {
 }
 
 describe("matching and knowledge assessment", () => {
+  test("retry pair uses the current revision and keeps prior matching errors", () => {
+    const state = matchingSession(3);
+    const [leftId, wrongId] = state.matching!.left;
+    const wrong = selectMatching(selectMatching(state, "left", leftId), "right", wrongId);
+    const view = onlineView("session", 2, "active", wrong);
+    expect(view.matchRetryPair).toBe(true);
+    const leftIndex = wrong.matching!.left.indexOf(leftId);
+    const rightIndex = wrong.matching!.right.indexOf(leftId);
+    const tokenPair = (revision: number) => {
+      const options = onlineView("session", revision, "active", wrong).choices!;
+      return {
+        kind: "match-pair" as const,
+        left: options.filter(({ side }) => side === "left")[leftIndex].token,
+        right: options.filter(({ side }) => side === "right")[rightIndex].token,
+      };
+    };
+    expect(() => takeOnlineAction("session", 2, wrong, tokenPair(1))).toThrow();
+    const retried = takeOnlineAction("session", 2, wrong, tokenPair(2));
+    expect(retried.matching!.feedback?.correct).toBe(true);
+    expect(retried.assessment[leftId].matchingErrors).toBe(1);
+    const legacy = takeOnlineAction("session", 2, wrong, { kind: "next" });
+    expect(legacy).toEqual(retryMatching(wrong));
+  });
+
   test("boards contain at most five unique pairs and cannot skip unfinished words", () => {
     let session = matchingSession();
     expect(session.matching!.left).toHaveLength(5);

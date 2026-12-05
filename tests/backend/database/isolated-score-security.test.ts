@@ -309,6 +309,7 @@ test.skipIf(!adminUrl || !writerUrl)(
         SUPABASE_SECRET_KEY: serviceKey,
         ATLAS_ATOMIC_DAY_REMOVAL_ENABLED: "true",
         ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
+        ATLAS_MATCH_TIMING: "true",
       }),
       { assessmentWriter },
     );
@@ -698,6 +699,20 @@ test.skipIf(!adminUrl || !writerUrl)(
             expect(grades.get(removed.word)).toBeNull();
             view = finished;
           }
+        } else if (action.kind === "match-pair") {
+          const [firstReply, replay] = await Promise.all(
+            [a.token, device].map((token) => api(route, json("POST", command, token))),
+          );
+          expect(firstReply.status).toBe(200);
+          expect(replay.status).toBe(200);
+          view = await firstReply.json();
+          expect(await replay.json()).toEqual(view);
+          expect(view.revision).toBe(command.revision + 1);
+          expect(firstReply.headers.get("server-timing")).toContain("assessment_read;dur=");
+          expect(
+            (await api(route, json("POST", { ...command, command: crypto.randomUUID() }, device)))
+              .status,
+          ).toBe(409);
         } else {
           const result = await api(route, json("POST", command, a.token));
           if (result.status !== 200)

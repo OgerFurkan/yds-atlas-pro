@@ -36,6 +36,7 @@ const schema = z
       .max(128)
       .regex(/^[a-zA-Z0-9+/]+={0,2}$/)
       .optional(),
+    ATLAS_MATCH_TIMING: z.enum(["true", "false"]).optional(),
     ATLAS_CONTROL_OWNER_ID: z.uuid().optional(),
     PORT: z.coerce.number().int().min(1).max(65535).default(3000),
     HOST: z.string().default("127.0.0.1"),

@@ -59,6 +59,7 @@ export type OnlineView = {
   finalMatching: boolean;
   moreMatches?: boolean;
   matchPair?: true;
+  matchRetryPair?: true;
   answerFeedback?: { selected: string; correct: string; confidence: -10 | 0 | 20 | null };
   matchedPair?: { word: string; meaning: string };
   resultTotals?: { correct: number; total: number };

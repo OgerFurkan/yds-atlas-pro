@@ -22,7 +22,7 @@ import type { MatchingTiming } from "../../shared/matching-timing";
 import type { RequestContext } from "../../shared/supabase";
 import { mapWord } from "../words/word-service";
 import { invalidAssessment } from "./assessment-scoring";
-import { onlineView, takeOnlineAction } from "./online-question";
+import { projectStudyView, runStudyCommand, type StudyProjectionMode } from "./online-study";
 
 function conflict() {
   return new HttpError(409, "Değerlendirme değişti. Güncel soruyu yükle.", "ASSESSMENT_CONFLICT");
@@ -43,13 +43,28 @@ async function recordedScores(
     (row.result.scores as Score[]).map(({ id, score }) => [id, score]),
   );
 }
-async function project(row: Row, db: Pick<SQL, "unsafe">, owner: string) {
+function replyMode(cmd: OnlineCommand | null): StudyProjectionMode {
+  return cmd?.training ? "training" : cmd ? "legacy" : "resume";
+}
+async function project(
+  row: Row,
+  db: Pick<SQL, "unsafe">,
+  owner: string,
+  mode: StudyProjectionMode = "resume",
+) {
   const accepted =
     row.status === "complete" ? await recordedScores(db, owner, row.id, 1) : undefined;
-  return onlineView(row.id, row.revision, row.status, gameSessionSchema.parse(row.state), accepted);
+  return projectStudyView(
+    row.id,
+    row.revision,
+    row.status,
+    gameSessionSchema.parse(row.state),
+    accepted,
+    mode,
+  );
 }
 
-async function saveMatchingPair(
+async function saveStudyProgress(
   db: SQL,
   owner: string,
   id: string,
@@ -63,18 +78,19 @@ async function saveMatchingPair(
   const [row] = await (timing ? timing.measure("assessment_read", read) : read());
   if (!row) throw new HttpError(404, "Değerlendirme bulunamadı.", "NOT_FOUND");
   if (row.status !== "active" || row.expired) return;
-  if (row.last_command === cmd.command && row.same) return project(row, db, owner);
+  if (row.last_command === cmd.command && row.same) return project(row, db, owner, replyMode(cmd));
   if (row.revision !== cmd.revision || row.last_command === cmd.command) throw conflict();
 
   const state = gameSessionSchema.parse(row.state);
-  const next = takeOnlineAction(id, row.revision, state, cmd.action);
+  const outcome = runStudyCommand(id, state, cmd);
+  const next = outcome.state;
   if (next === state) throw invalidAssessment();
   // Completion uses the existing transaction to write the score and history atomically.
   if (next.phase === "complete") return;
-  const view = onlineView(id, row.revision + 1, "active", next);
+  const view = projectStudyView(id, outcome.revision, "active", next, undefined, replyMode(cmd));
   const save = () =>
     db`update atlas_account.online_assessments
-        set state=${next}::jsonb,revision=revision+1,last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb
+        set state=${next}::jsonb,revision=${outcome.revision},last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb
         where user_id=${owner}::uuid and id=${id}::uuid and status='active'
           and revision=${cmd.revision} and expires_at>clock_timestamp() returning id`;
   const [updated] = await (timing ? timing.measure("assessment_write", save) : save());
@@ -111,19 +127,17 @@ export async function onlineAssessment(
         owner,
       );
     }
-    const { data, error } = await ctx.db
-      .from("words")
-      .select("*")
-      .eq("user_id", owner)
-      .in("id", start.words);
+    if (start.dayStudy && !start.day) throw invalidAssessment();
+    const [{ data, error }, plan] = await Promise.all([
+      ctx.db.from("words").select("*").eq("user_id", owner).in("id", start.words),
+      start.dayStudy ? ctx.db.rpc("atlas_read_plan") : undefined,
+    ]);
     databaseError(error);
     if (!Array.isArray(data) || data.length !== start.words.length)
       throw new HttpError(404, "Kelime listesi değişti.", "WORD_NOT_FOUND");
     const words = data.map(mapWord);
     const versions = Object.fromEntries(data.map((row) => [row.id, row.updated_at]));
-    if (start.dayStudy) {
-      if (!start.day) throw invalidAssessment();
-      const plan = await ctx.db.rpc("atlas_read_plan");
+    if (plan) {
       databaseError(plan.error);
       const state = accountPlanSchema.parse(plan.data);
       if (state.owner !== owner) throw invalidAssessment();
@@ -162,6 +176,7 @@ export async function onlineAssessment(
         crypto.randomUUID(),
       ),
       day: start.day,
+      trainingSeed: crypto.randomUUID(),
     };
     return db.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${owner}::text,901))`;
@@ -185,9 +200,9 @@ export async function onlineAssessment(
   const cmd =
     request.method === "POST" ? onlineCommandSchema.parse(await readJson(request, 2048)) : null;
   const timing = ctx.matchingTiming;
-  if (cmd?.action.kind === "match-pair") {
+  if (cmd && (cmd.action.kind === "match-pair" || cmd.study || cmd.pairs || cmd.training)) {
     if (timing) timing.matching = true;
-    const view = await saveMatchingPair(db, owner, id, cmd, timing);
+    const view = await saveStudyProgress(db, owner, id, cmd, timing);
     if (view) return view;
   }
   const run = () =>
@@ -200,7 +215,8 @@ export async function onlineAssessment(
         await tx`update atlas_account.online_assessments set status='expired', revision=revision+1 where id=${id}::uuid`;
         return project({ ...row, status: "expired", revision: row.revision + 1 }, tx, owner);
       }
-      if (!cmd || (row.last_command === cmd.command && row.same)) return project(row, tx, owner);
+      if (!cmd || (row.last_command === cmd.command && row.same))
+        return project(row, tx, owner, replyMode(cmd));
       if (
         row.status !== "active" ||
         row.revision !== cmd.revision ||
@@ -209,10 +225,14 @@ export async function onlineAssessment(
         throw conflict();
       const state = gameSessionSchema.parse(row.state);
       const cancel = cmd.action.kind === "cancel";
-      const next = cancel ? state : takeOnlineAction(id, row.revision, state, cmd.action);
+      if (cancel && (cmd.study || cmd.pairs || cmd.training)) throw invalidAssessment();
+      const outcome = cancel
+        ? { state, revision: row.revision + 1 }
+        : runStudyCommand(id, state, cmd);
+      const next = outcome.state;
       if (!cancel && next === state) throw invalidAssessment();
       const status = cancel ? "cancelled" : next.phase === "complete" ? "complete" : "active";
-      await tx`update atlas_account.online_assessments set state=${next}::jsonb,status=${status},revision=revision+1,last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb where id=${id}::uuid`;
+      await tx`update atlas_account.online_assessments set state=${next}::jsonb,status=${status},revision=${outcome.revision},last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb where id=${id}::uuid`;
       let accepted: Map<string, number> | undefined;
       if (status === "complete") {
         // Only a completed, server-generated transcript enters the legacy results/history transaction.
@@ -225,7 +245,7 @@ export async function onlineAssessment(
         await tx`select public.atlas_store_learning_session(${owner}::uuid,${id}::uuid,${completed}::jsonb,0,true)`;
         accepted = await recordedScores(tx, owner, id, 1);
       }
-      return onlineView(id, row.revision + 1, status, next, accepted);
+      return projectStudyView(id, outcome.revision, status, next, accepted, replyMode(cmd));
     });
   return timing?.matching ? timing.measure("transaction", run) : run();
 }

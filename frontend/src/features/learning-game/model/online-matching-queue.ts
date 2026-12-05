@@ -84,7 +84,9 @@ export function readMatchReceipt(owner: string): MatchReceipt | null {
     const command = onlineCommandSchema.safeParse(receipt.command);
     if (
       !command.success ||
-      (command.data.action.kind !== "match-pair" && command.data.action.kind !== "cancel") ||
+      (!command.data.study &&
+        command.data.action.kind !== "match-pair" &&
+        command.data.action.kind !== "cancel") ||
       typeof receipt.session !== "string" ||
       !/^[a-f0-9-]{36}$/i.test(receipt.session)
     )
@@ -125,11 +127,13 @@ export function buildMatchingRequest(
   board: OnlineView,
   action: OnlineAction,
   expected?: boolean,
+  extras?: Pick<OnlineCommand, "study" | "pairs">,
 ): OnlineRequest {
   const command: OnlineCommand = {
     command: crypto.randomUUID(),
     revision: board.revision,
     action,
+    ...extras,
   };
   return {
     path: `${root}/${board.id}`,
@@ -137,8 +141,68 @@ export function buildMatchingRequest(
     action,
     expected,
     match:
-      action.kind === "match-pair" || (action.kind === "cancel" && board.phase.endsWith("matching"))
+      extras?.study || action.kind === "match-pair" || action.kind === "cancel"
         ? { session: board.id, command }
         : undefined,
   };
+}
+
+export function commandSpan(command: OnlineCommand) {
+  return command.study?.length ?? (command.pairs?.length ?? 0) + 1;
+}
+
+export function matchingBatch(board: OnlineView, queue: MatchIntent[]) {
+  const batch: { intent: MatchIntent; left: string; right: string }[] = [];
+  for (const intent of queue.slice(0, board.study?.pairs ? 6 : 1)) {
+    const pair = pairTokens(board, intent);
+    if (!pair || (batch.at(-1)?.intent.expected === false && !intent.retried)) break;
+    batch.push({ intent, ...pair });
+  }
+  return batch;
+}
+
+export function recoverStudyCommand(root: string, owner: string, view: OnlineView | null) {
+  const receipt = readMatchReceipt(owner);
+  if (!receipt) return;
+  if (
+    view?.status !== "active" ||
+    view.id !== receipt.session ||
+    view.revision < receipt.command.revision ||
+    view.revision > receipt.command.revision + commandSpan(receipt.command)
+  ) {
+    writeMatchReceipt(owner, null);
+    return { needsReview: true };
+  }
+  return {
+    needsReview: receipt.waiting > 0,
+    cancel: receipt.cancel,
+    request: {
+      path: root + "/" + receipt.session,
+      body: JSON.stringify(receipt.command),
+      action: receipt.command.action,
+      match: { session: receipt.session, command: receipt.command },
+    } satisfies OnlineRequest,
+  };
+}
+
+export function buildStudyRequest(
+  root: string,
+  confirmed: OnlineView | null,
+  board: OnlineView,
+  study: NonNullable<OnlineCommand["study"]>,
+) {
+  const first = study[0];
+  if (!first || confirmed?.id !== board.id || confirmed.revision !== board.revision) return;
+  return buildMatchingRequest(root, board, first.action, undefined, { study });
+}
+
+export function trainingRequest(
+  root: string,
+  session: string,
+  command: OnlineCommand,
+  pending: OnlineRequest | null,
+) {
+  const path = `${root}/${session}`;
+  const body = JSON.stringify(command);
+  return pending?.path === path && pending.body === body ? pending : { path, body };
 }

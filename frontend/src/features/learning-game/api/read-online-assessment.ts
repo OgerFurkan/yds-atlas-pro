@@ -1,5 +1,16 @@
 import type { OnlineView } from "@yds-atlas/shared";
 import { ApiError, type accountRequest } from "@/shared/api/api-client";
+import { writeStorage } from "@/shared/lib/storage";
+
+export const assessmentReceiptKey = "atlas-online-assessment-receipt-v1";
+
+export function storeAssessment(id: string | null, owner: string | undefined) {
+  try {
+    writeStorage(assessmentReceiptKey, id, owner);
+  } catch {
+    // Resume stays available through the authoritative account.
+  }
+}
 
 function transientRead(error: unknown) {
   return (

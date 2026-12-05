@@ -13,6 +13,8 @@ export function MatchingPanel({
   onNext,
   practice = false,
   nextLabel,
+  busy,
+  onlineTraining = false,
 }: {
   session: GameSession;
   onSelect: (side: "left" | "right", id: string) => void;
@@ -20,6 +22,8 @@ export function MatchingPanel({
   onNext: () => void;
   practice?: boolean;
   nextLabel?: string;
+  busy?: boolean;
+  onlineTraining?: boolean;
 }) {
   const board = session.matching;
   if (!board) return null;
@@ -48,11 +52,12 @@ export function MatchingPanel({
       right={columns("right")}
       feedback={feedback?.correct}
       pair={leftWord ? { word: leftWord.word, meaning: leftWord.meanings[0] } : undefined}
-      pairWord={leftWord}
-      correction={leftWord && rightWord ? [leftWord, rightWord] : undefined}
+      pairWord={onlineTraining ? undefined : leftWord}
+      correction={!onlineTraining && leftWord && rightWord ? [leftWord, rightWord] : undefined}
       moreWords={session.queue.length > 0}
       practice={practice}
       nextLabel={nextLabel}
+      busy={busy}
       onSelect={onSelect}
       onRetry={onRetry}
       onNext={onNext}

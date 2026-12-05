@@ -1,5 +1,16 @@
 # Güncel çalışma durumu
 
+## 5 Aralık 2026 · Non-Blocking Learning Flow LOCAL
+
+- Exact başlangıç ağacı `59999453381c861667e7cbd1561f36d979211a39`. Yeni çevrimiçi görevlerde eğitim akışı ve grup geçişleri mevcut oyun motoruyla yerelde sürer. Sınırlı ve sıralı kayıt, hesap ve oturum kurallarını uygulayan mevcut sunucuya gider.
+- Gizli final içeriği, güven derecesi ve resmî sonuç sunucuya bağlı. Gerçek tarayıcı, PostgreSQL ve merkezi kalite kabulü ayrı kanıttır. Bu aday yalnız LOCAL kapsamındadır.
+
+## 5 Aralık 2026 · Responsive Learning Flow LOCAL adayı
+
+- Exact başlangıç 8ca61c4. STAGING ve PROD için ayrı kullanıcı kabul ve yayın onayı gerekir.
+- Keşfet ve eğitim soruları güvenli ön gösterim kullanır. Sınırlı eğitim komutları birlikte kaydolur. Puan, hesap ve oturum otoritesi sunucuda kalır. Sonraki gizli final soruları güncel doğrulamadan sonra gelir.
+- Ürün prensibi AGENTS.md'de. LOCAL kabul ve ölçüm kanıtları teslim paketinde.
+
 ## 5 Aralık 2026 · Eğitim eşleştirmesi LOCAL düzeltmesi
 
 - İlk manuel ortam yapay 1.000 ms gecikmeyle açılmıştı. Normal manuel ortamda gecikme kaldırıldı. Oturum okuması geçici bağlantı hatalarını sınırlı yeniden denemeyle ele alır.

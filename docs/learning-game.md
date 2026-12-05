@@ -25,6 +25,10 @@ Hazır setin 100 cümlesi ve çevirileri editoryal içeriktir; Cambridge alınt�
 
 Doğru geri bildirimi yeşil, yanlış geri bildirimi kırmızıdır. Yanlış cevapta seçilen ve doğru yanıt karşılaştırılır. Her ikisinde kullanım notu, tam örnek, Türkçe çeviri ve telaffuz kontrolleri gösterilir. Sıraya ekleme gibi oyun motoru ayrıntıları kullanıcıya yazılmaz.
 
+Yeni çevrimiçi oturumda sunucu, seçilen eğitim içeriğini ve eğitim sıralaması için bağımsız bir tohum gönderir. Aynı oyun motoru Keşfet, eşleştirme, anlam, bağlam ve grup geçişlerini tarayıcıda yürütür. Sunucu en fazla 16 eğitim adımını tek revizyon denetimi ve tek atomik yazımla yeniden doğrular. Önceki oturumlar mevcut opak komut biçimiyle devam edebilir.
+
+Geçici kayıt günlüğü hesap, oturum ve tarayıcı sekmesiyle sınırlıdır. Aynı sekmede yenilemede gönderilmiş komut aynı kimlikle denenir, kalan adımlar doğrulanmış revizyondan sürer. Revizyon çatışmasında taslak korunur ve kullanıcıya sunucudaki ilerlemeye dönme seçeneği verilir. Gizli değerlendirme soruları ve puanlama kuralları sunucuda kalır. Son eğitim grubundan finale geçiş, doğru yanıttan sonra açılan güven derecesi ve nihai sonuç doğrulanmış sunucu durumuna bağlıdır.
+
 ## Genel değerlendirme
 
 Puanlı değerlendirme hesapla çevrimiçi başlar. Sunucu güncel soruyu ve opak seçenekleri gönderir. Cevap ve puan sunucuda hesaplanır. Çevrimdışı görev, tekrar, rehber ve eski taslaklar puansız pratik olarak sürer.

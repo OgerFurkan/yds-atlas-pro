@@ -1,3 +1,4 @@
+import { usableExamples } from "@yds-atlas/shared/game-engine";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { Badge } from "@/shared/ui/badge";
@@ -19,6 +20,8 @@ export function GamePlay({
   onMatch,
   onMatchRetry,
   onMatchNext,
+  onlineTraining = false,
+  busy = false,
 }: {
   session: GameSession;
   onRemember: (remembered: boolean) => void;
@@ -30,6 +33,8 @@ export function GamePlay({
   onMatch: (side: "left" | "right", id: string) => void;
   onMatchRetry: () => void;
   onMatchNext: () => void;
+  onlineTraining?: boolean;
+  busy?: boolean;
 }) {
   const word = currentWord(session);
   if (!word && !session.phase.endsWith("matching")) return null;
@@ -42,10 +47,13 @@ export function GamePlay({
           onSelect={onMatch}
           onRetry={onMatchRetry}
           onNext={onMatchNext}
+          busy={busy}
+          onlineTraining={onlineTraining}
         />
       ) : session.phase === "flashcards" && word ? (
         <FlashcardPanel
-          word={word}
+          word={onlineTraining ? { ...word, examples: usableExamples(word).slice(0, 5) } : word}
+          busy={busy}
           onNext={() => onRemember(true)}
           onFlip={onFlip}
           onPronounce={onPronounce}
@@ -56,6 +64,8 @@ export function GamePlay({
           onAnswer={onAnswer}
           onConfidence={onConfidence}
           onNext={onNext}
+          busy={busy}
+          onlineTraining={onlineTraining}
         />
       )}
     </GameStage>

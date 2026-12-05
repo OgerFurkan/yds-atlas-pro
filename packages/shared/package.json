@@ -8,6 +8,7 @@
     "./environment-identity": "./src/environment-identity.ts",
     "./game-engine": "./src/game-engine.ts",
     "./matching-engine": "./src/matching-engine.ts",
+    "./training-engine": "./src/training-engine.ts",
     "./starter-vocabulary": "./src/starter-vocabulary.ts",
     "./starter-translations": "./src/starter-translations.ts",
     "./starter-translation-focus": "./src/starter-translation-focus.ts"

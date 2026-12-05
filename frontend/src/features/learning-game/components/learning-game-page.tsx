@@ -6,6 +6,8 @@ import { Button } from "@/shared/ui/button";
 import { useLearningSession } from "../hooks/use-learning-session";
 import { useLearningTutorial } from "../hooks/use-learning-tutorial";
 import type { useOnlineAssessment } from "../hooks/use-online-assessment";
+import type { useResponsiveStudy } from "../hooks/use-responsive-study";
+import type { useTrainingFlow } from "../hooks/use-training-flow";
 import { readSession } from "../model/game-storage";
 import { createTask, type LearningGamePageProps } from "../model/learning-task";
 import { DayTaskStart } from "./day-task-start";
@@ -35,7 +37,10 @@ export function LearningGamePage({
   onReloadLegacySession,
   onCompleteSession,
 }: LearningGamePageProps & {
-  online: ReturnType<typeof useOnlineAssessment>;
+  online: ReturnType<typeof useOnlineAssessment> & {
+    responsive?: ReturnType<typeof useResponsiveStudy>;
+    training?: ReturnType<typeof useTrainingFlow>;
+  };
   discardOnEntry: boolean;
   resumeOnEntry: boolean;
   onDiscardEntryHandled: () => void;

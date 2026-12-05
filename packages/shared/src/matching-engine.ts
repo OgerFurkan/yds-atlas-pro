@@ -30,11 +30,12 @@ export function startMatchingBoard(session: GameSession, maxPairs = 5): GameSess
     if (ids.length === maxPairs) break;
   }
   if (!ids.length) return session;
+  const seed = (session.phase === "matching" && session.trainingSeed) || session.id;
   return {
     ...session,
     matching: {
-      left: ordered(ids, `${session.id}:${session.stageCompleted}:left`),
-      right: ordered(ids, `${session.id}:${session.stageCompleted}:right`),
+      left: ordered(ids, `${seed}:${session.stageCompleted}:left`),
+      right: ordered(ids, `${seed}:${session.stageCompleted}:right`),
       matched: [],
       selectedLeft: null,
       selectedRight: null,
@@ -117,7 +118,7 @@ export function continueMatching(session: GameSession): GameSession {
           )
         : session.words
       ).map((word) => word.id),
-      `${session.id}:meaning`,
+      `${(session.phase === "matching" && session.trainingSeed) || session.id}:meaning`,
     ),
     stageCompleted: 0,
     matching: null,

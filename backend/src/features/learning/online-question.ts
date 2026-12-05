@@ -13,7 +13,7 @@ import { continueMatching, retryMatching, selectMatching } from "@yds-atlas/shar
 import { invalidAssessment } from "./assessment-scoring";
 
 type Status = OnlineView["status"];
-function opaque(state: GameSession, revision: number, side: string, index: number) {
+export function opaque(state: GameSession, revision: number, side: string, index: number) {
   // The engine seed is server-generated and never used as the public session ID.
   return createHmac("sha256", state.id)
     .update(`${revision}/${side}/${index}`)

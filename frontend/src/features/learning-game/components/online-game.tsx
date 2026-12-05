@@ -11,6 +11,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/shared/ui/dialog";
+import type { useTrainingFlow } from "../hooks/use-training-flow";
 import { gameProgress } from "../model/game-progress";
 import {
   boardKey,
@@ -27,7 +28,8 @@ import { GameStage } from "./game-play";
 import { GameProgressView } from "./game-progress";
 import { GameResultsView } from "./game-results";
 import { MatchingView } from "./matching-panel";
-import { QuizView } from "./quiz-panel";
+import { OnlineQuiz } from "./online-quiz";
+import { TrainingNotice, TrainingStage } from "./training-stage";
 
 type MatchDraft = { board: string; side: MatchSide; index: number };
 
@@ -41,6 +43,8 @@ export function OnlineGame({
   view,
   busy,
   pendingAction,
+  backgroundStudy,
+  studyReconciled,
   pendingMatchOutcome,
   ownedWords = [],
   waitingMatches = [],
@@ -51,12 +55,15 @@ export function OnlineGame({
   retryMatching,
   cancelOnEntry = false,
   onCancelEntryHandled,
+  training: localTraining,
   act,
   leave,
 }: {
   view: OnlineView;
   busy: boolean;
   pendingAction?: OnlineAction;
+  backgroundStudy?: boolean;
+  studyReconciled?: boolean;
   pendingMatchOutcome?: boolean;
   ownedWords?: WordEntry[];
   waitingMatches?: MatchIntent[];
@@ -67,6 +74,7 @@ export function OnlineGame({
   retryMatching?: () => boolean;
   cancelOnEntry?: boolean;
   onCancelEntryHandled?: () => void;
+  training?: ReturnType<typeof useTrainingFlow>;
   act: (action: OnlineAction) => void;
   leave: () => void;
 }) {
@@ -166,7 +174,6 @@ export function OnlineGame({
     retryMatching?.();
   }
   const lesson = view.lesson;
-  const context = view.phase.endsWith("context");
   const terminal = view.status !== "active";
   const stage = matching ? view.phase : [view.phase, view.done, view.prompt].join("/");
   const scrollTarget = JSON.stringify([view.id, view.group, stage, terminal]);
@@ -215,10 +222,15 @@ export function OnlineGame({
                 : t("taskIntro.title")}
             </h1>
             <span aria-hidden="true" className="text-xs text-muted-foreground empty:hidden">
-              {pendingAction && t("game.onlineSavingAction")}
+              {pendingAction && !backgroundStudy && !sendingPair && t("game.onlineSavingAction")}
             </span>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="outline" disabled={busy} onClick={leave}>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy && !backgroundStudy && !sendingPair}
+                onClick={leave}
+              >
                 <Pause size={16} /> {t("game.onlinePause")}
               </Button>
               <Dialog open={confirm || cancelOnEntry} onOpenChange={changeConfirm}>
@@ -226,7 +238,7 @@ export function OnlineGame({
                   <Button
                     size="sm"
                     variant="ghost"
-                    disabled={cancellingMatch || (busy && !sendingPair)}
+                    disabled={cancellingMatch || (busy && !sendingPair && !backgroundStudy)}
                   >
                     {t("game.onlineCancel")}
                   </Button>
@@ -242,7 +254,7 @@ export function OnlineGame({
                     </Button>
                     <Button
                       variant="destructive"
-                      disabled={cancellingMatch || (busy && !sendingPair)}
+                      disabled={cancellingMatch || (busy && !sendingPair && !backgroundStudy)}
                       onClick={() => {
                         changeConfirm(false);
                         act({ kind: "cancel" });
@@ -255,77 +267,57 @@ export function OnlineGame({
               </Dialog>
             </div>
           </div>
+          {studyReconciled && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {t("game.matchReview")}
+            </p>
+          )}
           <GameProgressView progress={view} />
-          <GameStage phase={view.phase} done={view.done} total={gameProgress(view).stageTotal}>
-            {matching ? (
-              <MatchingView
-                left={choices.filter(({ side }) => side === "left")}
-                right={choices.filter(({ side }) => side === "right")}
-                feedback={training?.latest?.result ?? (retrying ? undefined : view.feedback)}
-                pair={training?.latest?.result ? training.latest.pair : view.matchedPair}
-                moreWords={view.moreMatches === true}
-                busy={busy || cancellingMatch}
-                captureWhileBusy={captureWhileBusy}
-                pendingQueue={queuedTokens}
-                localMatches={localMatches}
-                localRetry={training?.latest?.result === false && !cancellingMatch}
-                queueStatus={
-                  cancellingMatch
-                    ? t("game.matchCancelling")
-                    : sendingPair
-                      ? t("game.matchPending")
+          {localTraining && <TrainingNotice flow={localTraining} />}
+          {localTraining?.session ? (
+            <TrainingStage flow={localTraining} />
+          ) : (
+            <GameStage phase={view.phase} done={view.done} total={gameProgress(view).stageTotal}>
+              {matching ? (
+                <MatchingView
+                  left={choices.filter(({ side }) => side === "left")}
+                  right={choices.filter(({ side }) => side === "right")}
+                  feedback={training?.latest?.result ?? (retrying ? undefined : view.feedback)}
+                  pair={training?.latest?.result ? training.latest.pair : view.matchedPair}
+                  moreWords={view.moreMatches === true}
+                  busy={busy || cancellingMatch}
+                  captureWhileBusy={captureWhileBusy}
+                  pendingQueue={queuedTokens}
+                  localMatches={localMatches}
+                  localRetry={training?.latest?.result === false && !cancellingMatch}
+                  queueStatus={
+                    cancellingMatch
+                      ? t("game.matchCancelling")
                       : matchingNotice
                         ? t("game.matchReview")
                         : undefined
-                }
-                queuedCount={waitingMatches.length}
-                pendingChoice={pendingChoice}
-                pendingPair={pendingPair}
-                draftChoice={selectedToken || undefined}
-                onSelect={selectMatch}
-                onRetry={retryMatch}
-                onNext={next}
-              />
-            ) : view.phase === "flashcards" ? (
-              lesson && (
-                <FlashcardPanel
-                  key={`${view.group}/${view.done}`}
-                  word={lesson}
-                  busy={busy}
+                  }
+                  pendingChoice={pendingChoice}
+                  pendingPair={pendingPair}
+                  draftChoice={selectedToken || undefined}
+                  onSelect={selectMatch}
+                  onRetry={retryMatch}
                   onNext={next}
                 />
-              )
-            ) : (
-              <QuizView
-                context={context}
-                prompt={view.prompt ?? ""}
-                options={choices}
-                feedback={
-                  view.answerFeedback && lesson && view.feedback !== undefined
-                    ? {
-                        word: lesson,
-                        choice: view.answerFeedback.selected,
-                        correct: view.feedback,
-                        solution: view.answerFeedback.correct,
-                        confidence: view.answerFeedback.confidence,
-                        example:
-                          lesson.examples.find(({ sentence }) => sentence === lesson.sentence) ??
-                          (lesson.sentence
-                            ? { sentence: lesson.sentence, translation: lesson.translation ?? "" }
-                            : lesson.examples[0]),
-                      }
-                    : undefined
-                }
-                confidenceEnabled={view.phase.startsWith("final-")}
-                canContinue={view.next === true}
-                busy={busy}
-                pendingChoice={pendingChoice}
-                onAnswer={choose}
-                onConfidence={(value) => act({ kind: "confidence", value })}
-                onNext={next}
-              />
-            )}
-          </GameStage>
+              ) : view.phase === "flashcards" ? (
+                lesson && (
+                  <FlashcardPanel
+                    key={`${view.group}/${view.done}`}
+                    word={lesson}
+                    busy={busy}
+                    onNext={next}
+                  />
+                )
+              ) : (
+                <OnlineQuiz view={view} busy={busy} pendingChoice={pendingChoice} act={act} />
+              )}
+            </GameStage>
+          )}
         </>
       )}
     </section>

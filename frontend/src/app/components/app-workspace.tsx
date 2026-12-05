@@ -3,6 +3,8 @@ import { lazy, type ReactNode, Suspense, useCallback, useState, useSyncExternalS
 import { useTranslation } from "react-i18next";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
 import { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
+import { useResponsiveStudy } from "@/features/learning-game/hooks/use-responsive-study";
+import { useTrainingFlow } from "@/features/learning-game/hooks/use-training-flow";
 import "react-toastify/dist/ReactToastify.css";
 
 import { AppFooter } from "@/app/components/app-footer";
@@ -92,7 +94,10 @@ export function AppWorkspace({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
-  const online = useOnlineAssessment(onlineOwner, true, screen === "game");
+  const assessment = useOnlineAssessment(onlineOwner, true, screen === "game");
+  const responsive = useResponsiveStudy(assessment, onlineOwner, library.words);
+  const training = useTrainingFlow(assessment, onlineOwner);
+  const online = { ...assessment, responsive, training };
   const coachSession = useSyncExternalStore(subscribeGameChanges, hasCoachLocalGame);
   const activeOnline = online.view?.status === "active";
   const assessmentPending = Boolean(onlineOwner && !online.checked && !online.error);

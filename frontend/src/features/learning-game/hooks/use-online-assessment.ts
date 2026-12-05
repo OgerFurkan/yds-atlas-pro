@@ -1,19 +1,34 @@
-import type { OnlineAction, OnlineStart, OnlineView, WordEntry } from "@yds-atlas/shared";
+import type {
+  OnlineAction,
+  OnlineCommand,
+  OnlineStart,
+  OnlineView,
+  WordEntry,
+} from "@yds-atlas/shared";
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { ApiError, accountRequest } from "@/shared/api/api-client";
-import { readStorage, writeStorage } from "@/shared/lib/storage";
+import { readStorage } from "@/shared/lib/storage";
 import { getStorageScope } from "@/shared/lib/storage-scope";
-import { readOnlineAssessment } from "../api/read-online-assessment";
+import { postOnlineCommand } from "../api/post-online-command";
+import {
+  assessmentReceiptKey,
+  readOnlineAssessment,
+  storeAssessment,
+} from "../api/read-online-assessment";
 import {
   boardKey,
   buildMatchingRequest,
+  buildStudyRequest,
   type MatchIntent,
   matchIntent,
+  matchingBatch,
   type OnlineRequest,
-  pairTokens,
-  readMatchReceipt,
+  recoverStudyCommand,
+  trainingRequest,
   writeMatchReceipt,
 } from "../model/online-matching-queue";
+
+const root = "/api/learning/online";
 
 export function useOnlineAssessment(
   owner: string | undefined,
@@ -21,8 +36,7 @@ export function useOnlineAssessment(
   refreshOnEntry = false,
 ) {
   const api = useMemo(() => (owner ? accountRequest(owner) : null), [owner]);
-  const root = "/api/learning/online";
-  const receiptKey = "atlas-online-assessment-receipt-v1";
+
   const [view, setView] = useState<OnlineView | null>(null);
   const lastConfirmed = useRef<OnlineView | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +64,7 @@ export function useOnlineAssessment(
     refreshing.current = controller;
     const canPublish = () => refreshing.current === controller && current();
     try {
-      const receipt: unknown = readStorage(receiptKey, null);
+      const receipt: unknown = readStorage(assessmentReceiptKey, null);
       const response = await readOnlineAssessment(api, root, receipt, controller.signal);
       if (canPublish()) {
         readFailed.current = false;
@@ -67,11 +81,7 @@ export function useOnlineAssessment(
         }
         lastConfirmed.current = response;
         setView(response);
-        try {
-          writeStorage(receiptKey, response?.id ?? null, owner);
-        } catch {
-          /* Resume remains available on the server. */
-        }
+        storeAssessment(response?.id ?? null, owner);
         setError("");
       }
     } catch (e) {
@@ -134,19 +144,29 @@ export function useOnlineAssessment(
   }
 
   function drainMatching(board: OnlineView, retry = false) {
-    const [intent, ...remaining] = matchingQueue.current;
+    const [intent] = matchingQueue.current;
     if (!intent || !current() || lock.current || pending.current) return;
     if (board.matchRetryPair && !retry && !intent.retried) return;
-    const tokens = pairTokens(board, intent);
-    if (board.status !== "active" || (!board.matchPair && !board.matchRetryPair) || !tokens) {
+    const [first, ...rest] = matchingBatch(board, matchingQueue.current);
+    if (board.status !== "active" || (!board.matchPair && !board.matchRetryPair) || !first) {
       stopQueuedMatches();
       return;
     }
-    updateQueue(remaining);
-    void sendAction(board, { kind: "match-pair", ...tokens }, intent.expected);
+    updateQueue(matchingQueue.current.slice(rest.length + 1));
+    const action = { kind: "match-pair", left: first.left, right: first.right } as const;
+    const pairs = rest.map(({ left, right }) => ({ left, right }));
+    void send(
+      buildMatchingRequest(
+        root,
+        board,
+        action,
+        (rest.at(-1) ?? first).intent.expected,
+        pairs.length ? { pairs } : undefined,
+      ),
+    );
   }
 
-  async function send(command: OnlineRequest): Promise<void> {
+  async function send(command: OnlineRequest, onRejected?: (error: unknown) => void) {
     if (!api || lock.current || (pending.current && pending.current !== command)) return;
     // A passive read cannot block an action or replace its newer authoritative response.
     refreshing.current?.abort();
@@ -160,23 +180,18 @@ export function useOnlineAssessment(
     let refreshAfterRejection = false;
     let confirmed: OnlineView | undefined;
     try {
-      const response = await api<OnlineView>(command.path, { method: "POST", body: command.body });
+      const response = await postOnlineCommand(api, command, current);
       if (current()) {
         lastConfirmed.current = response;
         setView(response);
-        try {
-          writeStorage(
-            receiptKey,
-            response.status === "cancelled" || response.status === "expired" ? null : response.id,
-            owner,
-          );
-        } catch {
-          /* Keep the current response available. */
-        }
+        storeAssessment(
+          response.status === "cancelled" || response.status === "expired" ? null : response.id,
+          owner,
+        );
         setError("");
         pending.current = null;
+        confirmed = response;
         if (command.match) {
-          confirmed = response;
           if (command.expected !== undefined && response.feedback !== command.expected) {
             setTrainingConflictBoard(boardKey(response));
             updateQueue([]);
@@ -186,6 +201,7 @@ export function useOnlineAssessment(
       }
     } catch (e) {
       if (current()) {
+        onRejected?.(e);
         if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408) {
           pending.current = null;
           if (command.match) {
@@ -202,7 +218,7 @@ export function useOnlineAssessment(
           // active board again and let it advertise the commands it supports.
           refreshAfterRejection = true;
           setChecked(false);
-        } else {
+        } else if (!onRejected) {
           setError(e instanceof Error ? e.message : "Değerlendirme kaydı doğrulanamadı.");
         }
       }
@@ -227,39 +243,31 @@ export function useOnlineAssessment(
         }
       }
     }
+    return confirmed;
   }
 
   const resumeMatchReceipt = useEffectEvent(() => {
     if (!owner || !checked || checkedReceipt.current || !current()) return;
     checkedReceipt.current = true;
-    const receipt = readMatchReceipt(owner);
-    if (!receipt) return;
-    if (receipt.waiting) setMatchingNotice(true);
-    if (
-      view?.status !== "active" ||
-      view.id !== receipt.session ||
-      view.revision < receipt.command.revision ||
-      view.revision > receipt.command.revision + 1
-    ) {
-      writeMatchReceipt(owner, null);
-      setMatchingNotice(true);
-      return;
-    }
-    // Reuse the exact command when an earlier response could have been lost.
-    cancelAfterMatch.current = receipt.cancel;
-    setCancellingMatch(receipt.cancel);
-    void send({
-      path: `${root}/${receipt.session}`,
-      body: JSON.stringify(receipt.command),
-      action: receipt.command.action,
-      match: { session: receipt.session, command: receipt.command },
-    });
+    const recovery = recoverStudyCommand(root, owner, view);
+    if (recovery?.needsReview) setMatchingNotice(true);
+    if (!recovery?.request) return;
+    cancelAfterMatch.current = recovery.cancel;
+    setCancellingMatch(recovery.cancel);
+    void send(recovery.request);
   });
   useEffect(() => {
     // The initial confirmed view gates one replay per account mount.
     if (view || checked) resumeMatchReceipt();
   }, [checked, view]);
   return {
+    sendTraining(session: string, command: OnlineCommand, onRejected: (error: unknown) => void) {
+      return send(trainingRequest(root, session, command, pending.current), onRejected);
+    },
+    sendStudy(board: OnlineView, study: NonNullable<OnlineCommand["study"]>) {
+      const request = buildStudyRequest(root, lastConfirmed.current, board, study);
+      if (request) return send(request);
+    },
     view,
     checked,
     busy: busy || Boolean(owner && enabled && !checked && !error),
@@ -277,7 +285,7 @@ export function useOnlineAssessment(
       const p = pending.current;
       return p ? send(p) : refresh();
     },
-    start(words: WordEntry[], batchSize: 5 | 10, day?: number, dayStudy?: true) {
+    async start(words: WordEntry[], batchSize: 5 | 10, day?: number, dayStudy?: true) {
       const payload: OnlineStart = {
         command: crypto.randomUUID(),
         words: words.map((w) => w.id),
@@ -285,7 +293,7 @@ export function useOnlineAssessment(
         day,
         dayStudy,
       };
-      return send({ path: root, body: JSON.stringify(payload) });
+      await send({ path: root, body: JSON.stringify(payload) });
     },
     act(action: OnlineAction) {
       if (!view) return;
@@ -332,11 +340,7 @@ export function useOnlineAssessment(
       stopQueuedMatches();
       lastConfirmed.current = null;
       setView(null);
-      try {
-        writeStorage(receiptKey, null, owner);
-      } catch {
-        /* The receipt contains only a session ID. */
-      }
+      storeAssessment(null, owner);
     },
   };
 }

@@ -28,6 +28,10 @@ function wordPattern(word: WordEntry) {
   return new RegExp(`(^|[^a-z])(${alternatives.join("|")})(?=$|[^a-z])`, "i");
 }
 
+export function studyCloze(word: WordEntry, sentence: string) {
+  return sentence.replace(wordPattern(word), "$1________");
+}
+
 export function usableExamples(word: WordEntry) {
   const pattern = wordPattern(word);
   return word.examples.filter((example) => pattern.test(example.sentence));
@@ -163,18 +167,19 @@ export function makeQuestion(session: GameSession) {
   const word = currentWord(session);
   if (!word || session.phase.endsWith("matching")) return null;
   const context = session.phase.endsWith("context");
+  const questionSeed = (!isFinal(session) && session.trainingSeed) || session.id;
   const attemptKey = `${session.phase}:${word.id}`;
   const attempt = session.attempts[attemptKey] ?? 0;
   const examples = usableExamples(word);
   const contextAttempts = isFinal(session) ? (session.attempts[`context:${word.id}`] ?? 0) : 0;
   const exampleOrder = orderChoices(
     examples.slice(1).map((_, index) => String(index + 1)),
-    `${session.id}:${word.id}:examples`,
+    `${questionSeed}:${word.id}:examples`,
   );
   const example = exampleOrder.length
     ? examples[Number(exampleOrder[(attempt + contextAttempts) % exampleOrder.length])]
     : examples[0];
-  const sentence = example?.sentence.replace(wordPattern(word), "$1________");
+  const sentence = example ? studyCloze(word, example.sentence) : undefined;
   const correct = context ? word.word : word.meanings[0];
   const knownMeanings = new Set(word.meanings.map(wordKey));
   const seed = getStarterWord(word.word);
@@ -216,7 +221,7 @@ export function makeQuestion(session: GameSession) {
     example,
     choices: orderChoices(
       [correct, ...(local ? distractors : orderChoices(distractors, word.id)).slice(0, 3)],
-      `${session.id}:${session.phase}:${word.id}:${attempt}`,
+      `${questionSeed}:${session.phase}:${word.id}:${attempt}`,
     ),
   };
 }

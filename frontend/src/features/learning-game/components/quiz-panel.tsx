@@ -13,11 +13,15 @@ export function QuizPanel({
   onAnswer,
   onConfidence,
   onNext,
+  busy,
+  onlineTraining = false,
 }: {
   session: GameSession;
   onAnswer: (choice: string) => void;
   onConfidence: (value: Confidence) => void;
   onNext: () => void;
+  busy?: boolean;
+  onlineTraining?: boolean;
 }) {
   const question = makeQuestion(session);
   if (!question) return null;
@@ -26,7 +30,7 @@ export function QuizPanel({
   return (
     <QuizView
       context={context}
-      prompt={context ? question.sentence : word.word}
+      prompt={context ? (question.sentence ?? "") : word.word}
       options={question.choices.map((text) => ({ id: text, text }))}
       feedback={
         session.answer
@@ -34,7 +38,7 @@ export function QuizPanel({
               ...session.answer,
               solution: correct,
               word,
-              example: context ? question.example : word.examples[0],
+              example: context || onlineTraining ? question.example : word.examples[0],
             }
           : undefined
       }
@@ -43,7 +47,8 @@ export function QuizPanel({
       canContinue={
         !isFinal(session) || !session.answer?.correct || session.answer.confidence !== null
       }
-      allowContextLookup
+      allowContextLookup={!onlineTraining}
+      busy={busy}
       onAnswer={onAnswer}
       onConfidence={onConfidence}
       onNext={onNext}

@@ -18,6 +18,8 @@ Türkçe YDS/YÖKDİL kelime öğrenme ürünü. Mevcut [marka varlıklarını](
 - Başlangıç verisini AI veya Cambridge içeriği gibi sunma. Oyun motoru saf fonksiyonlar kullanır. Yenileme kayıtlı yanıtları korur. Tekrarlanan sonuç yazımı çift puan üretmez.
 - Masaüstü, tablet, telefon ve uygulama istemcileri aynı API ve veri kurallarına uyar. Depolama ve kilitleme platform adaptöründe kalır. [Platform sözleşmesi](docs/architecture/overview.md#cross-platform-product-standard-ek-f).
 
+- **Öğrenme etkileşimi.** Kullanıcı öğrenmeye odaklanır. Güvenli olan doğrulama, kayıt, senkronizasyon, yeniden deneme ve içerik hazırlığı arka planda yürür. Öğrenme ve oyun sisteminde yerel eğitim geri bildirimi ile resmî sunucu puanlaması ayrı tutulur. Kalıcı sonuç, sunucu onayıyla tamamlanır. Diğer modüllerin dönüşümü Engineering Foundation kapsamındadır.
+
 - Yerleşim ve import sınırları için [workspace kararını](docs/adr/0002-workspaces-and-test-profiles.md) izle. İki uygulama ortak sözleşmeleri `@yds-atlas/shared` public exportlarından alır. Tarayıcı çıktılarını [test profillerinin](tests/README.md#tarayıcı-profilleri-ve-çıktılar) run dizininde tut.
 - Yeni dosya açmadan önce mevcut domain sahibini ve tekrar kullanılabilir kodu kontrol et. [Mimari kurallar](docs/architecture/overview.md#refactoring-policy) feature girişlerini, büyük dosya incelemesini ve görev sonu kontrolünü tanımlar.
 

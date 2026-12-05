@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { phases } from "./learning-game";
+import type { GameSession, phases } from "./learning-game";
 import type { WordEntry, WordExample } from "./word-schema";
 
 export const onlineStartSchema = z.strictObject({
@@ -25,10 +25,56 @@ export const onlineActionSchema = z.discriminatedUnion("kind", [
   }),
   z.strictObject({ kind: z.literal("cancel") }),
 ]);
+const studyToken = z.string().regex(/^[a-f0-9]{32}$/);
+const studyActionSchema = z.union([
+  z.strictObject({ kind: z.literal("next") }),
+  z.strictObject({ kind: z.literal("choose"), token: choiceToken }),
+]);
+export const trainingBatchSize = 16;
+export const trainingActionSchema = z.discriminatedUnion("kind", [
+  z.strictObject({ kind: z.literal("next") }),
+  z.strictObject({ kind: z.literal("retry") }),
+  z.strictObject({ kind: z.literal("answer"), index: z.number().int().min(0).max(3) }),
+  z.strictObject({
+    kind: z.literal("pair"),
+    left: z.number().int().min(0).max(4),
+    right: z.number().int().min(0).max(4),
+  }),
+]);
+export const trainingBatchSchema = z.array(trainingActionSchema).min(1).max(trainingBatchSize);
+export type TrainingAction = z.infer<typeof trainingActionSchema>;
+export type TrainingSnapshot = Pick<
+  GameSession,
+  | "version"
+  | "day"
+  | "groupMatching"
+  | "words"
+  | "batchSize"
+  | "groupIndex"
+  | "queue"
+  | "stageCompleted"
+  | "attempts"
+  | "matching"
+  | "answer"
+> & {
+  phase: "flashcards" | "matching" | "meaning" | "context";
+  trainingSeed: string;
+};
 export const onlineCommandSchema = z.strictObject({
   command: z.uuid(),
   revision: z.number().int().positive(),
   action: onlineActionSchema,
+  training: trainingBatchSchema.optional(),
+  study: z
+    .array(z.strictObject({ key: studyToken, action: studyActionSchema }))
+    .min(1)
+    .max(6)
+    .optional(),
+  pairs: z
+    .array(z.strictObject({ left: choiceToken, right: choiceToken }))
+    .min(1)
+    .max(5)
+    .optional(),
 });
 export type OnlineCommand = z.infer<typeof onlineCommandSchema>;
 export type OnlineStart = z.infer<typeof onlineStartSchema>;
@@ -76,4 +122,12 @@ export type OnlineView = {
   confidence?: boolean;
   next?: boolean;
   results?: { word: string; meaning: string; score: number | null }[];
+  training?: TrainingSnapshot;
+  studyKey?: string;
+  study?: {
+    cards?: OnlineView[];
+    quiz?: { continueKey: string; correct?: OnlineView; incorrect?: OnlineView; example?: string };
+    next?: OnlineView;
+    pairs?: true;
+  };
 };

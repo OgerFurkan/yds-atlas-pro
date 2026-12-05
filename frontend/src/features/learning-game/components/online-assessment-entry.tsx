@@ -6,6 +6,7 @@ import { OnlineGame } from "./online-game";
 
 export function OnlineAssessmentEntry({
   online,
+  ownedWords,
   cancelOnEntry,
   onCancelEntryHandled,
   onPresetHandled,
@@ -14,6 +15,7 @@ export function OnlineAssessmentEntry({
   onNotify,
 }: Pick<LearningGamePageProps, "onPresetHandled" | "onOnlineFinished" | "onBack" | "onNotify"> & {
   online: ReturnType<typeof useOnlineAssessment>;
+  ownedWords: LearningGamePageProps["words"];
   cancelOnEntry: boolean;
   onCancelEntryHandled: () => void;
 }) {
@@ -46,6 +48,14 @@ export function OnlineAssessmentEntry({
           view={online.view}
           busy={online.busy}
           pendingAction={online.pendingAction}
+          pendingMatchOutcome={online.pendingMatchOutcome}
+          ownedWords={ownedWords}
+          waitingMatches={online.waitingMatches}
+          matchingNotice={online.matchingNotice}
+          trainingConflictBoard={online.trainingConflictBoard}
+          cancellingMatch={online.cancellingMatch}
+          queueMatch={online.queueMatch}
+          retryMatching={online.retryMatching}
           cancelOnEntry={cancelOnEntry}
           onCancelEntryHandled={onCancelEntryHandled}
           act={(action) => void online.act(action)}

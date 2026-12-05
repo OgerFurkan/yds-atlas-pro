@@ -79,6 +79,12 @@ export function MatchingView({
   practice = false,
   nextLabel,
   busy = false,
+  captureWhileBusy = false,
+  pendingQueue = [],
+  localMatches = [],
+  localRetry = false,
+  queuedCount = 0,
+  queueStatus,
   pendingChoice,
   pendingPair,
   draftChoice,
@@ -96,6 +102,12 @@ export function MatchingView({
   practice?: boolean;
   nextLabel?: string;
   busy?: boolean;
+  captureWhileBusy?: boolean;
+  pendingQueue?: string[];
+  localMatches?: string[];
+  localRetry?: boolean;
+  queuedCount?: number;
+  queueStatus?: string;
   pendingChoice?: string;
   pendingPair?: { left: string; right: string };
   draftChoice?: string;
@@ -170,7 +182,9 @@ export function MatchingView({
               const item = side === "left" ? option : right[index];
               if (!item) return null;
               const { id, text, matched, selected } = item;
-              const pending = id === pendingChoice || id === pendingPair?.[side];
+              const locallyMatched = localMatches.includes(id);
+              const queued = pendingQueue.includes(id);
+              const pending = id === pendingChoice || id === pendingPair?.[side] || queued;
               const locallySelected = id === draftChoice;
               const wrong = item.wrong ?? (feedback === false && selected);
               return (
@@ -184,14 +198,22 @@ export function MatchingView({
                   type="button"
                   aria-pressed={locallySelected || pending || selected}
                   data-pending={pending || undefined}
+                  data-queued={queued || undefined}
                   aria-label={`${t(side === "left" ? "game.leftWord" : "game.rightWord")}: ${text}${matched ? `, ${t("game.paired")}` : ""}`}
-                  disabled={busy || matched || feedback === false}
+                  disabled={
+                    (busy && !captureWhileBusy) ||
+                    matched ||
+                    locallyMatched ||
+                    feedback === false ||
+                    queued ||
+                    id === pendingPair?.[side]
+                  }
                   onClick={() => onSelect(side, id)}
                   className={cn(
                     "flex min-h-17 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 py-4 text-center text-sm font-semibold shadow-[0_2px_0_var(--color-border)] transition-colors motion-safe:active:translate-y-0.5 disabled:cursor-default sm:min-h-19 sm:text-base",
                     practice &&
                       "min-h-11 rounded-lg px-2 py-2 text-xs shadow-none sm:min-h-11 sm:text-sm",
-                    matched
+                    matched || locallyMatched
                       ? "border-emerald-200 bg-emerald-50 text-emerald-700 shadow-none"
                       : wrong
                         ? "border-red-400 bg-red-50 text-red-800 shadow-[0_3px_0_#fecaca]"
@@ -201,7 +223,9 @@ export function MatchingView({
                     (locallySelected || pending) && "transition-none",
                   )}
                 >
-                  {matched && <Check size={17} aria-hidden="true" className="shrink-0" />}
+                  {(matched || locallyMatched) && (
+                    <Check size={17} aria-hidden="true" className="shrink-0" />
+                  )}
                   {wrong && <X size={17} aria-hidden="true" className="shrink-0" />}
                   <span className="min-w-0 break-words">{text}</span>
                 </button>
@@ -269,7 +293,7 @@ export function MatchingView({
               id="matching-retry"
               variant="outline"
               className="border-red-200 text-red-800 hover:bg-red-100"
-              disabled={busy}
+              disabled={busy && !localRetry}
               onClick={onRetry}
             >
               <RotateCcw size={15} /> {t("game.retry")}
@@ -282,6 +306,19 @@ export function MatchingView({
           </>
         )}
       </div>
+      {(queueStatus || queuedCount > 0) && (
+        <p
+          id="matching-queue-status"
+          role="status"
+          className="text-sm text-muted-foreground"
+          data-queued-count={queuedCount}
+        >
+          {queueStatus}
+          {queuedCount > 0 && (
+            <span className="ms-2">{t("game.matchQueued", { count: queuedCount })}</span>
+          )}
+        </p>
+      )}
       {complete && (
         <Button
           id="matching-next"

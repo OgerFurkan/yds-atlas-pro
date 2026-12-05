@@ -1,5 +1,17 @@
 # Güncel çalışma durumu
 
+## 5 Aralık 2026 · Eğitim eşleştirmesi LOCAL düzeltmesi
+
+- İlk manuel ortam yapay 1.000 ms gecikmeyle açılmıştı. Normal manuel ortamda gecikme kaldırıldı. Oturum okuması geçici bağlantı hatalarını sınırlı yeniden denemeyle ele alır.
+- Eğitim tahtasında yalnız hesaptaki doğrulanabilir mevcut anlamlar kullanılarak yeşil ve kırmızı geri bildirim yerelde gösterilir. Veri uyuşmazlığında tahta sunucu sonucuna döner. Final eşleştirme sunucu sonucuna bağlı kalır.
+- Kuyruktaki kullanıcı seçimleri mevcut otorite, revizyon ve kayıt kurallarıyla sırayla gönderilir. Yeni backend kontratı, migration ve yayın yok.
+
+## 5 Aralık 2026 · Eşleştirme etkileşimi önceki LOCAL prototipi
+
+- B.1.2 tabanında puanlı eşleştirme, sunucu yanıtını beklerken uygun diğer iki taşı kabul eder. Başarılı yazım sonrası sıradaki çift güncel revizyonun kapalı tokenlarıyla gönderilir. Yanlış yanıt kuyruğu duraklatır.
+- Onayı belirsiz komut aynı kimlikle tekrar doğrulanır. Yenilemede gönderilmemiş seçimler temizlenir ve kullanıcı bilgilendirilir. Revizyon çakışmasında sunucudaki tahta yeniden okunur.
+- Yerel geri bildirim seçimi ve doğrulama durumunu gösterir. Doğru/yanlış, puan ve tamamlanma sunucu sonucuna bağlıdır. LOCAL prototip için yayın kararı alınmadı.
+
 ## 4 Aralık 2026 · Release B.1 güvenli LOCAL hotfix
 
 - Release A `5fafb858` tabanında eşleştirmede ilk seçim, tek komutla çift doğrulaması, bekleyen öğrenme eylemlerinin görsel geri bildirimi ve Inspector hedef sözcük algılaması izole edildi. Önceki backend çift komutunu reddederse açık yeni sekme tahtayı yeniden okur. Kaydedilmiş soru biçimi ve eski istemci komutları korunur.

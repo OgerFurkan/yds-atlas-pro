@@ -170,6 +170,7 @@ export function LearningGamePage({
     return (
       <OnlineAssessmentEntry
         online={online}
+        ownedWords={words}
         cancelOnEntry={discardOnEntry && activeOnline}
         onCancelEntryHandled={onDiscardEntryHandled}
         onPresetHandled={onPresetHandled}

@@ -575,8 +575,21 @@ test.skipIf(!adminUrl || !writerUrl)(
       const device = (await a.secondSession()).access_token;
       const resume = await api(root, json("GET", undefined, device));
       expect(await resume.json()).toEqual({ current: view });
+      const receiptRoute = `${root}?receipt=${view.id}`;
+      expect(await (await api(receiptRoute, json("GET", undefined, b.token))).json()).toEqual({
+        current: null,
+        receiptChecked: true,
+      });
+      expect(
+        await (
+          await api(`${root}?receipt=${crypto.randomUUID()}`, json("GET", undefined, device))
+        ).json(),
+      ).toEqual({ current: view, receiptChecked: true });
       const replayStart = await api(root, json("POST", startBody, a.token));
       expect(await replayStart.json()).toEqual(view);
+      const [startedOnce] = await pg`select count(*)::int as count
+        from atlas_account.online_assessments where user_id=${a.id}::uuid and start_command=${startBody.command}::uuid`;
+      expect(startedOnce.count).toBe(1);
       expect(
         (await fetch(rest + "/rpc/atlas_online_assessment_active", json("POST", {}, a.token)))
           .status,
@@ -733,6 +746,14 @@ test.skipIf(!adminUrl || !writerUrl)(
 
       const replayed = await api(route, json("GET", undefined, device));
       expect(await replayed.json()).toEqual(view);
+      expect(await (await api(receiptRoute, json("GET", undefined, device))).json()).toEqual({
+        current: view,
+        receiptChecked: true,
+      });
+      expect(await (await api(receiptRoute, json("GET", undefined, b.token))).json()).toEqual({
+        current: null,
+        receiptChecked: true,
+      });
       const [wordAfter] =
         await pg`select score,content->>'usageNote' as note from public.words where id=${revised.id}::uuid`;
       expect(wordAfter).toEqual({ score: 0, note: "Edited from the other device" });

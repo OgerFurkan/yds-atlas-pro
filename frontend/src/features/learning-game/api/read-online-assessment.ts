@@ -1,6 +1,7 @@
 import type { OnlineView } from "@yds-atlas/shared";
 import { ApiError, type accountRequest } from "@/shared/api/api-client";
 import { writeStorage } from "@/shared/lib/storage";
+import { requestOnlineEntry } from "./online-entry-request";
 
 export const assessmentReceiptKey = "atlas-online-assessment-receipt-v1";
 
@@ -12,43 +13,28 @@ export function storeAssessment(id: string | null, owner: string | undefined) {
   }
 }
 
-function transientRead(error: unknown) {
-  return (
-    (error instanceof ApiError &&
-      (error.status === 0 || error.status === 408 || error.status >= 500)) ||
-    (error instanceof Error && error.name === "TimeoutError")
-  );
-}
-
 export async function readOnlineAssessment(
   api: ReturnType<typeof accountRequest>,
   root: string,
   receipt: unknown,
   signal: AbortSignal,
 ): Promise<OnlineView | null> {
-  const resume = async () => {
-    const options = {
-      signal: AbortSignal.any([signal, AbortSignal.timeout(1500)]),
-    };
-    const { current } = await api<{ current: OnlineView | null }>(root, options);
-    if (current) return current;
-    if (typeof receipt === "string" && /^[a-f0-9-]{36}$/i.test(receipt)) {
-      try {
-        const previous = await api<OnlineView>(`${root}/${receipt}`, options);
-        return previous.status === "cancelled" || previous.status === "expired" ? null : previous;
-      } catch (error) {
-        if (!(error instanceof ApiError) || error.status !== 404) throw error;
-      }
-    }
-    return null;
-  };
-  for (let attempt = 0; ; attempt++) {
-    signal.throwIfAborted();
-    try {
-      return await resume();
-    } catch (error) {
-      if (signal.aborted || !transientRead(error) || attempt >= 2) throw error;
-      await new Promise((resolve) => setTimeout(resolve, attempt === 0 ? 120 : 300));
-    }
+  const id =
+    typeof receipt === "string" && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(receipt)
+      ? receipt
+      : null;
+  const path = id ? `${root}?receipt=${id}` : root;
+  const { current, receiptChecked } = await requestOnlineEntry<{
+    current: OnlineView | null;
+    receiptChecked?: true;
+  }>(api, path, id ? "receipt" : "resume", signal);
+  if (current || !id || receiptChecked) return current;
+  // Older backends ignore the query parameter and need a separate result read.
+  try {
+    const previous = await requestOnlineEntry<OnlineView>(api, `${root}/${id}`, "receipt", signal);
+    return previous.status === "cancelled" || previous.status === "expired" ? null : previous;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return null;
+    throw error;
   }
 }

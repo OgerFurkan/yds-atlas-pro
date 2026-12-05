@@ -21,15 +21,46 @@ export class ApiError extends Error {
     this.wordFailures = wordFailures;
   }
 }
+type RequestBudget = { authMs: number; serverMs: number };
+const sessionFromAuth = () => supabase?.auth.getSession();
+type SessionResult = Awaited<ReturnType<typeof sessionFromAuth>>;
+
+async function waitForAuth(request: Promise<SessionResult> | undefined, signal: AbortSignal) {
+  signal.throwIfAborted();
+  return new Promise<SessionResult>((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    Promise.resolve(request)
+      .then(resolve, reject)
+      .finally(() => {
+        signal.removeEventListener("abort", abort);
+      });
+  });
+}
+
 export function accountRequest(owner: string) {
   const generation = storageGeneration();
-  return <T>(path: string, init?: RequestInit) => apiRequest<T>(path, init, owner, generation);
+  let pendingAuth: ReturnType<typeof sessionFromAuth>;
+  function sharedAuth() {
+    if (pendingAuth) return pendingAuth;
+    const request = sessionFromAuth();
+    pendingAuth = request;
+    const clear = () => {
+      if (pendingAuth === request) pendingAuth = undefined;
+    };
+    request?.then(clear, clear);
+    return request;
+  }
+  return <T>(path: string, init?: RequestInit, budget?: RequestBudget) =>
+    apiRequest<T>(path, init, owner, generation, budget, sharedAuth);
 }
 export async function apiRequest<T>(
   path: string,
   init?: RequestInit,
   expectedUserId: string | null = getStorageScope(),
   generation = storageGeneration(),
+  budget?: RequestBudget,
+  readAuth = sessionFromAuth,
 ): Promise<T> {
   init?.signal?.throwIfAborted();
   function verifyOwner() {
@@ -40,7 +71,23 @@ export async function apiRequest<T>(
       throw new ApiError("Oturum değişti. İşlemi yeniden başlat.", 409, "SESSION_CHANGED");
   }
   verifyOwner();
-  const session = await supabase?.auth.getSession();
+  let session: SessionResult;
+  if (budget) {
+    const authTimeout = AbortSignal.timeout(budget.authMs);
+    try {
+      session = await waitForAuth(
+        readAuth(),
+        init?.signal ? AbortSignal.any([init.signal, authTimeout]) : authTimeout,
+      );
+    } catch (error) {
+      init?.signal?.throwIfAborted();
+      if (authTimeout.aborted)
+        throw new ApiError("Oturum doğrulaması zaman aşımına uğradı.", 408, "AUTH_READ_TIMEOUT");
+      throw error;
+    }
+  } else {
+    session = await sessionFromAuth();
+  }
   init?.signal?.throwIfAborted();
   verifyOwner();
   if (!session?.data.session || !expectedUserId)
@@ -51,23 +98,30 @@ export async function apiRequest<T>(
   headers.set("Content-Type", "application/json");
   headers.set("Authorization", "Bearer " + session.data.session.access_token);
   const base = import.meta.env.VITE_API_URL?.replace(/\/$/, "") ?? "";
-  const timeoutMs = path.startsWith("/api/ai/") ? 65_000 : 40_000;
+  const timeoutMs = budget?.serverMs ?? (path.startsWith("/api/ai/") ? 65_000 : 40_000);
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout;
   let response: Response;
+  let payload: Awaited<ReturnType<Response["json"]>>;
   try {
     response = await fetch(base + path, {
       ...init,
       headers,
-      signal: init?.signal
-        ? AbortSignal.any([init.signal, AbortSignal.timeout(timeoutMs)])
-        : AbortSignal.timeout(timeoutMs),
+      signal,
     });
+    payload = await response.json().catch(() => null);
+    if (budget) signal.throwIfAborted();
   } catch (error) {
     init?.signal?.throwIfAborted();
     if (
       error instanceof Error &&
       (error.name === "TimeoutError" || (error.name === "AbortError" && !init?.signal?.aborted))
     ) {
-      throw new ApiError("İstek zaman aşımına uğradı.", 408, "AI_TIMEOUT");
+      throw new ApiError(
+        "İstek zaman aşımına uğradı.",
+        408,
+        budget ? "SERVER_READ_TIMEOUT" : "AI_TIMEOUT",
+      );
     }
     throw new ApiError(
       "Sunucuya ulaşılamadı. Bağlantını kontrol edip yeniden dene.",
@@ -75,7 +129,6 @@ export async function apiRequest<T>(
       "NETWORK_ERROR",
     );
   }
-  const payload = await response.json().catch(() => null);
   init?.signal?.throwIfAborted();
   verifyOwner();
   const headerRetry = response.headers.get("Retry-After");

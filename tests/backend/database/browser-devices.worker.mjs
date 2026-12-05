@@ -246,7 +246,23 @@ async function playAssessment(page, second) {
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByText("Hazır: 20 / 20", { exact: true }).waitFor();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
-  const opening = response(page, "POST");
+  const startBodies = [];
+  const startRoute = `**${root}`;
+  await page.route(startRoute, async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    startBodies.push(route.request().postData());
+    if (startBodies.length === 1)
+      return route.fulfill({ status: 503, json: { error: "Synthetic cold start" } });
+    if (startBodies.length === 2) {
+      const committed = await route.fetch();
+      assert.ok(committed.ok());
+      return route.abort("failed");
+    }
+    return route.continue();
+  });
+  const opening = page.waitForResponse(
+    (r) => r.ok() && new URL(r.url()).pathname === root && r.request().method() === "POST",
+  );
   const assignment = page.waitForResponse(
     (r) => r.url().endsWith("/api/account/plan") && r.request().method() === "PUT",
   );
@@ -260,6 +276,9 @@ async function playAssessment(page, second) {
   assert.equal(saved.plan.groups.find(({ day }) => day === 1)?.words.length, 20);
   const started = await opening;
   assert.equal(started.status(), 200);
+  await page.unroute(startRoute);
+  assert.equal(startBodies.length, 3);
+  assert.equal(new Set(startBodies).size, 1);
   const start = started.request().postDataJSON();
   assert.equal(start.dayStudy, true);
   assert.equal(start.day, 1);
@@ -277,10 +296,28 @@ async function playAssessment(page, second) {
   await page.getByRole("button", { name: "Ara ver", exact: true }).click();
   await page.waitForURL("**/#home");
   await page.locator(".focused-home-shell").waitFor();
+  let resumeMs;
+  await page.route(
+    `**${root}**`,
+    async (route) => {
+      const url = new URL(route.request().url());
+      if (route.request().method() !== "GET" || url.pathname !== root) return route.continue();
+      const startedAt = performance.now();
+      const reply = await route.fetch();
+      await new Promise((resolve) => setTimeout(resolve, 1700));
+      resumeMs = performance.now() - startedAt;
+      await route.fulfill({ response: reply });
+    },
+    { times: 1 },
+  );
   const resumed = response(page, "GET");
   await page.goto(new URL("?assessment-resume=local#game", origin).href);
   const reloaded = await (await resumed).json();
   assert.deepEqual(reloaded.current ?? reloaded, view);
+  assert.ok(resumeMs >= 1500);
+  console.log(
+    `PASS online start 503/lost response retained one command; delayed active read ${Math.round(resumeMs)} ms`,
+  );
   evidence.pauseResume = true;
   const phases = new Set();
   const board = () => page.locator("[data-phase]");
@@ -470,7 +507,25 @@ async function playAssessment(page, second) {
   await page.unroute(finalRoute);
   holdCompletion?.();
   await page.emulateMedia({ reducedMotion: "no-preference" });
+  const receiptMatches = (url) =>
+    url.pathname === root && url.searchParams.get("receipt") === view.id;
+  let receiptMs;
+  await page.route(
+    receiptMatches,
+    async (route) => {
+      const start = performance.now();
+      const reply = await route.fetch();
+      await new Promise((resolve) => setTimeout(resolve, 1700));
+      receiptMs = performance.now() - start;
+      await route.fulfill({ response: reply });
+    },
+    { times: 1 },
+  );
+  const resultRead = page.waitForResponse((r) => r.ok() && receiptMatches(new URL(r.url())));
   await page.reload();
+  assert.deepEqual(await (await resultRead).json(), { current: stored, receiptChecked: true });
+  assert.ok(receiptMs >= 1500);
+  console.log(`PASS daily result recovered with one receipt read in ${Math.round(receiptMs)} ms`);
   await page.getByRole("heading", { name: "Değerlendirme tamamlandı" }).waitFor();
   assert.equal(stored.results.length, 20);
   assert.ok(stored.results.every(({ score }) => score === 100));

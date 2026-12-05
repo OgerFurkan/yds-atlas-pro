@@ -1,5 +1,10 @@
 # Güncel çalışma durumu
 
+## 5 Aralık 2026 · STAGING görev açılışı ve LOCAL düzeltme
+
+- STAGING `c29430c` manuel kabulü görev açılışında zaman aşımıyla başarısız oldu. Eski 1.500 ms okuma süresi Auth, aktif oturum ve eski sonuç sorgusunu birlikte kapsıyordu. Kullanıcının ilk hatalı isteğinin izi bulunmadı, üç okuma senaryosu LOCAL'de ayrı ayrı yeniden üretildi.
+- LOCAL aday aktif oturumu ve son sonucu tek istekte denetler. Yeni görev bağlantı sorunu sonrası aynı komut kimliğiyle doğrulanır. Eğitim ve günlük final motoru önceki adayla aynı. STAGING ve PROD için işlem yapılmadı.
+
 ## 5 Aralık 2026 · Günlük finalde yerel değerlendirme
 
 - Önceki aday manuel kabulden çekildi. Yeni günlük plan oturumları eğitim ve finalde aynı ders paketini ve sıralı kayıt kuyruğunu kullanır. İçerik, hesaba atanmış mevcut kelimelerle sınırlıdır.

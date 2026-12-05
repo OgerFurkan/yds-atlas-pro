@@ -1,6 +1,7 @@
 import type { OnlineView } from "@yds-atlas/shared";
 import { ApiError, type accountRequest } from "@/shared/api/api-client";
 import type { OnlineRequest } from "../model/online-matching-queue";
+import { onlineAssessmentRoot, requestOnlineEntry } from "./online-entry-request";
 
 export async function postOnlineCommand(
   api: ReturnType<typeof accountRequest>,
@@ -8,6 +9,15 @@ export async function postOnlineCommand(
   current: () => boolean,
 ) {
   const options = { method: "POST", body: request.body };
+  if (request.path === onlineAssessmentRoot)
+    return requestOnlineEntry<OnlineView>(
+      api,
+      request.path,
+      "start",
+      new AbortController().signal,
+      options,
+      current,
+    );
   // Every assessment write carries an immutable command ID, including the final
   // answer and the final score transaction. Retrying reuses the same payload.
   for (let attempt = 0; ; attempt++) {

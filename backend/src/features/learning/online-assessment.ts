@@ -100,6 +100,7 @@ async function saveStudyProgress(
 }
 
 const root = "/api/learning/online";
+const learningReceipt = z.string().regex(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i);
 export async function onlineAssessment(
   request: Request,
   path: string,
@@ -108,6 +109,15 @@ export async function onlineAssessment(
 ) {
   const owner = ctx.userId;
   if (path === root && request.method === "GET") {
+    const receipt = learningReceipt.safeParse(new URL(request.url).searchParams.get("receipt"));
+    if (receipt.success) {
+      const [row] = await db`select id,revision,state,status from atlas_account.online_assessments
+        where user_id=${owner}::uuid and (
+          (status='active' and expires_at>statement_timestamp()) or
+          (id=${receipt.data}::uuid and status='complete')
+        ) order by (status='active') desc limit 1`;
+      return { current: row ? await project(row, db, owner) : null, receiptChecked: true };
+    }
     const [row] =
       await db`select id,revision,state,status from atlas_account.online_assessments where user_id=${owner}::uuid and status='active' and expires_at>statement_timestamp()`;
     return { current: row ? await project(row, db, owner) : null };

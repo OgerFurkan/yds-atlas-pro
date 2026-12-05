@@ -9,6 +9,12 @@ import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } fro
 import { ApiError, accountRequest } from "@/shared/api/api-client";
 import { readStorage } from "@/shared/lib/storage";
 import { getStorageScope } from "@/shared/lib/storage-scope";
+import {
+  abandonsOnlineCommand,
+  isOnlineEntryRetryable,
+  needsAuthoritativeAssessment,
+  onlineAssessmentRoot as root,
+} from "../api/online-entry-request";
 import { postOnlineCommand } from "../api/post-online-command";
 import {
   assessmentReceiptKey,
@@ -27,8 +33,6 @@ import {
   trainingRequest,
   writeMatchReceipt,
 } from "../model/online-matching-queue";
-
-const root = "/api/learning/online";
 
 export function useOnlineAssessment(
   owner: string | undefined,
@@ -54,7 +58,7 @@ export function useOnlineAssessment(
   const cancelAfterMatch = useRef(false);
   const checkedReceipt = useRef(false);
   const refreshing = useRef<AbortController | null>(null);
-  const readFailed = useRef(false);
+  const readFailure = useRef<"retryable" | "permanent">(undefined);
   const lock = useRef(false);
   const alive = useRef(true);
   const current = useCallback(() => alive.current && owner === getStorageScope(), [owner]);
@@ -67,7 +71,7 @@ export function useOnlineAssessment(
       const receipt: unknown = readStorage(assessmentReceiptKey, null);
       const response = await readOnlineAssessment(api, root, receipt, controller.signal);
       if (canPublish()) {
-        readFailed.current = false;
+        readFailure.current = undefined;
         setChecked(true);
         const last = lastConfirmed.current;
         if (
@@ -86,7 +90,7 @@ export function useOnlineAssessment(
       }
     } catch (e) {
       if (canPublish()) {
-        readFailed.current = true;
+        readFailure.current = isOnlineEntryRetryable(e) ? "retryable" : "permanent";
         setChecked(false);
         setError(e instanceof Error ? e.message : "Oturum okunamadı.");
       }
@@ -94,26 +98,34 @@ export function useOnlineAssessment(
       if (refreshing.current === controller) refreshing.current = null;
     }
   }, [api, current, owner]);
+  const recoverEntry = useEffectEvent(() => {
+    const command = pending.current;
+    if (command?.path === root) void send(command);
+    else if (readFailure.current === "retryable") void refresh();
+  });
   useEffect(() => {
     alive.current = true;
     const onFocus = () => {
-      if (!readFailed.current) void refresh();
+      if (!readFailure.current) void refresh();
     };
+    const onOnline = () => recoverEntry();
     if (enabled && api) {
       void Promise.resolve().then(() => {
-        if (alive.current && !readFailed.current) return refresh();
+        if (alive.current && !readFailure.current) return refresh();
       });
       window.addEventListener("focus", onFocus);
+      window.addEventListener("online", onOnline);
     }
     return () => {
       alive.current = false;
       refreshing.current?.abort();
       refreshing.current = null;
       window.removeEventListener("focus", onFocus);
+      window.removeEventListener("online", onOnline);
     };
   }, [api, enabled, refresh]);
   useEffect(() => {
-    if (enabled && refreshOnEntry && !readFailed.current) void refresh();
+    if (enabled && refreshOnEntry && !readFailure.current) void refresh();
   }, [enabled, refreshOnEntry, refresh]);
   function storeMatch(paused?: OnlineRequest["match"]) {
     if (!owner) return;
@@ -132,8 +144,8 @@ export function useOnlineAssessment(
     storeMatch();
   }
 
-  function stopQueuedMatches() {
-    if (matchingQueue.current.length) setMatchingNotice(true);
+  function stopQueuedMatches(notify = false) {
+    if (notify || matchingQueue.current.length) setMatchingNotice(true);
     updateQueue([]);
     cancelAfterMatch.current = false;
     setCancellingMatch(false);
@@ -202,20 +214,11 @@ export function useOnlineAssessment(
     } catch (e) {
       if (current()) {
         onRejected?.(e);
-        if (e instanceof ApiError && e.status >= 400 && e.status < 500 && e.status !== 408) {
+        if (abandonsOnlineCommand(e, command.path)) {
           pending.current = null;
-          if (command.match) {
-            if (e.status === 409) setMatchingNotice(true);
-            stopQueuedMatches();
-          }
+          if (command.match) stopQueuedMatches(e instanceof ApiError && e.status === 409);
         }
-        if (
-          command.match &&
-          e instanceof ApiError &&
-          (e.status === 409 || (e.status === 400 && e.code === "VALIDATION_ERROR"))
-        ) {
-          // The previous backend rejects this command before writing. Read the
-          // active board again and let it advertise the commands it supports.
+        if (needsAuthoritativeAssessment(e, command.path, Boolean(command.match))) {
           refreshAfterRejection = true;
           setChecked(false);
         } else if (!onRejected) {

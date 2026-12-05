@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
 import {
@@ -18,11 +18,21 @@ export function useStudyNavigation(
   online: ReturnType<typeof useOnlineAssessment>,
   navigate: (screen: "game") => void,
   notify: Notify,
+  refreshProgress: () => Promise<void>,
 ) {
   const { t } = useTranslation();
   const [taskEntry, setTaskEntry] = useState<"cancel" | "resume" | null>(null);
   const [gamePreset, setGamePreset] = useState<DailyGroupPreset | null>(null);
   const clearGamePreset = useCallback(() => setGamePreset(null), []);
+  const completedAssessment = online.view?.status === "complete" ? online.view.id : null;
+  const lastRefreshedAssessment = useRef<string | null>(null);
+  useEffect(() => {
+    if (!completedAssessment || lastRefreshedAssessment.current === completedAssessment) return;
+    lastRefreshedAssessment.current = completedAssessment;
+    void refreshProgress().catch(() =>
+      notify.error("Sonuç kaydedildi. Hesap verilerini yeniden yükle."),
+    );
+  }, [completedAssessment, notify, refreshProgress]);
 
   function openAssessment(discard: boolean, resume = false) {
     setTaskEntry(discard ? "cancel" : resume ? "resume" : null);

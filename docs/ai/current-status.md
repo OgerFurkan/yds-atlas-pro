@@ -1,5 +1,10 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Puan kaydından sonra yeni görev
+
+- `c84bce9` üzerinde geçmiş gün sonucu kaydedildikten sonra kütüphane yenilenmeden başlatılan puanlı görev, öğrenilmiş kelimeleri göndererek `INVALID_ASSESSMENT` alabiliyordu.
+- İstemci sonuç doğrulanınca kütüphaneyi arka planda yeniler. Yeni kişisel puanlı görev, güncel okuma bitince uygun kelimeleri seçer. Tarayıcı regresyonu gecikmeli yanıtı masaüstü ve telefon profillerinde sınar.
+
 ## 6 Aralık 2026 · Kişisel öğrenme paketi
 
 - Yeni günlük, geçmiş gün, kütüphane ve özel liste görevleri aynı yerel ders ve final motorunu kullanır. Özel listede kütüphanede hazır olan kelimeler yeniden içe aktarılmaz. Yenileme sonrasında sunucunun işlediği komutun makbuzu tekrar alınırken, yeni yerel adımlar aynı kayıt kuyruğuna eklenebilir.

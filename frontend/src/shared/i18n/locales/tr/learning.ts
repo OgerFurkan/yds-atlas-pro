@@ -39,6 +39,7 @@ export const trLearning = {
     generate: "5 kelime oluştur",
     incomplete:
       "Bazı kelimelerin bilgileri eksik. Kütüphaneden anlamlarını ve en az beş örnek cümlesini tamamla.",
+    noReadyWords: "Güncel listede göreve uygun kelime kalmadı.",
     startFailed: "Görev başlatılamadı.",
     question: "Bir seferde kaç kelime?",
     target: "Bu görevdeki kelime sayısı",

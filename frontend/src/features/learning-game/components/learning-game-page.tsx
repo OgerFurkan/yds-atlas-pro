@@ -23,7 +23,6 @@ export function LearningGamePage({
   discardOnEntry,
   resumeOnEntry,
   onDiscardEntryHandled,
-  onOnlineFinished,
   words,
   onBack,
   onNotify,
@@ -179,9 +178,7 @@ export function LearningGamePage({
         cancelOnEntry={discardOnEntry && activeOnline}
         onCancelEntryHandled={onDiscardEntryHandled}
         onPresetHandled={onPresetHandled}
-        onOnlineFinished={onOnlineFinished}
         onBack={onBack}
-        onNotify={onNotify}
       />
     );
   if (!session && preset)

@@ -7,7 +7,6 @@ import type { GameSession } from "./game-session";
 
 export interface LearningGamePageProps {
   onlineOwner?: string;
-  onOnlineFinished?: () => Promise<void>;
   words: WordEntry[];
   onBack: () => void;
   onNotify: Notify;
@@ -17,7 +16,7 @@ export interface LearningGamePageProps {
     onProgress?: (progress: WordFillProgress) => void,
   ) => Promise<{ added: number; duplicates: number }>;
   onApplyScores: (session: GameSession) => Promise<void>;
-  listWords: () => WordEntry[];
+  listWords: () => WordEntry[] | Promise<WordEntry[]>;
   preset?: DailyGroupPreset | null;
   onPresetHandled?: () => void;
   onReloadLegacySession?: () => Promise<void>;

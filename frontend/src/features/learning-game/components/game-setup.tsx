@@ -44,7 +44,7 @@ export function GameSetup({
   saved: GameSession | null;
   modeSwitch?: ReactNode;
   pauseMessage: "setup.localPauseNotice" | "setup.accountPauseNotice";
-  listWords: () => WordEntry[];
+  listWords: () => WordEntry[] | Promise<WordEntry[]>;
   onStart: (words: WordEntry[], batch: 5 | 10) => void | Promise<void>;
   onResume: () => void;
   discarding: boolean;
@@ -115,9 +115,7 @@ export function GameSetup({
     try {
       const keys = names.map(wordKey);
       const readyKeys = new Set(
-        listWords()
-          .filter(isGameReady)
-          .map((word) => wordKey(word.word)),
+        (await listWords()).filter(isGameReady).map((word) => wordKey(word.word)),
       );
       const needsPreparation = names.filter((name) => !readyKeys.has(wordKey(name)));
       if (needsPreparation.length)
@@ -164,10 +162,21 @@ export function GameSetup({
     setProgress(null);
     setError("");
     try {
-      const selected = selectTaskWords(candidates, target, short, source === "starter");
-      if (!selected.length) return;
-      if (source === "ai") await onAddMany(selected, setProgress);
-      const chosen = alignChosenWords(selected, listWords());
+      let currentWords = await listWords();
+      const currentCandidates =
+        source === "ai" ? aiWords : setupCandidates(currentWords, source, ownKeys);
+      const selected = selectTaskWords(
+        currentCandidates,
+        target,
+        short && currentCandidates.length < target,
+        source === "starter",
+      );
+      if (!selected.length) throw new Error(t("setup.noReadyWords"));
+      if (source === "ai") {
+        await onAddMany(selected, setProgress);
+        currentWords = await listWords();
+      }
+      const chosen = alignChosenWords(selected, currentWords);
       if (chosen.length !== selected.length) throw new Error(t("setup.incomplete"));
       await onStart(chosen, batch);
     } catch (error) {

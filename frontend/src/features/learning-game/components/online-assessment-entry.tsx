@@ -12,10 +12,8 @@ export function OnlineAssessmentEntry({
   cancelOnEntry,
   onCancelEntryHandled,
   onPresetHandled,
-  onOnlineFinished,
   onBack,
-  onNotify,
-}: Pick<LearningGamePageProps, "onPresetHandled" | "onOnlineFinished" | "onBack" | "onNotify"> & {
+}: Pick<LearningGamePageProps, "onPresetHandled" | "onBack"> & {
   online: ReturnType<typeof useOnlineAssessment> & {
     responsive?: ReturnType<typeof useResponsiveStudy>;
     training?: ReturnType<typeof useTrainingFlow>;
@@ -112,12 +110,7 @@ export function OnlineAssessmentEntry({
             void study?.flush();
             onPresetHandled?.();
             if (online.view && online.view.status !== "active") online.forget();
-            if (online.view?.status === "complete" && onOnlineFinished) {
-              onBack();
-              void onOnlineFinished().catch(() =>
-                onNotify.error("Sonuç kaydedildi. Hesap verilerini yeniden yükle."),
-              );
-            } else onBack();
+            onBack();
           }}
         />
       </>

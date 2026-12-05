@@ -1,5 +1,14 @@
 import type { WordGroup } from "@yds-atlas/shared";
-import { lazy, type ReactNode, Suspense, useCallback, useState, useSyncExternalStore } from "react";
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
 import { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
@@ -95,6 +104,15 @@ export function AppWorkspace({
   const { screen, navigate } = useHashScreen();
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
   const assessment = useOnlineAssessment(onlineOwner, true, screen === "game");
+  const completedAssessment = assessment.view?.status === "complete" ? assessment.view.id : null;
+  const lastRefreshedAssessment = useRef<string | null>(null);
+  useEffect(() => {
+    if (!completedAssessment || lastRefreshedAssessment.current === completedAssessment) return;
+    lastRefreshedAssessment.current = completedAssessment;
+    void refreshProgress().catch(() =>
+      notify.error("Sonuç kaydedildi. Hesap verilerini yeniden yükle."),
+    );
+  }, [completedAssessment, notify, refreshProgress]);
   const responsive = useResponsiveStudy(assessment, onlineOwner, library.words);
   const training = useTrainingFlow(assessment, onlineOwner);
   const online = { ...assessment, responsive, training };
@@ -260,9 +278,8 @@ export function AppWorkspace({
                 discardOnEntry={discardOnEntry}
                 resumeOnEntry={resumeOnEntry}
                 onDiscardEntryHandled={clearTaskEntry}
-                onOnlineFinished={refreshProgress}
                 words={library.words}
-                listWords={library.list}
+                listWords={onlineOwner && !online.practice ? library.listForStudy : library.list}
                 preset={gamePreset}
                 onPresetHandled={clearGamePreset}
                 onBack={() => {

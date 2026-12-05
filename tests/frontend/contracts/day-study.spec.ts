@@ -12,6 +12,88 @@ async function openPlan(page: Page) {
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
 }
 
+test("a new ranked task waits for the scores recorded by the previous day", async ({ page }) => {
+  const [first, second, remaining] = readyDayWords;
+  const fixture = await installDayStudyMock(page, {
+    words: [first, second, remaining],
+    online: true,
+  });
+  const completed: OnlineView = {
+    id: "f17e0000-0000-4000-8000-000000000998",
+    revision: 9,
+    status: "complete",
+    phase: "complete",
+    day: 1,
+    total: 2,
+    done: 2,
+    group: 1,
+    batchSize: 5,
+    groupMatching: true,
+    finalMatching: true,
+    results: [first, second].map(({ word, meanings }) => ({
+      word,
+      meaning: meanings[0],
+      score: 100,
+    })),
+  };
+  let finished = false;
+  const refresh = Promise.withResolvers<void>();
+  const refreshRequested = Promise.withResolvers<void>();
+  const starts: string[][] = [];
+  await page.route("**/api/words", async (route) => {
+    if (!finished) return route.fallback();
+    refreshRequested.resolve();
+    await refresh.promise;
+    return route.fulfill({ json: fixture.words });
+  });
+  await page.route("**/api/learning/online**", async (route) => {
+    if (route.request().method() === "GET")
+      return route.fulfill({
+        json: { current: finished ? completed : null, receiptChecked: true },
+      });
+    const { words } = route.request().postDataJSON();
+    starts.push(words);
+    if (words.some((id: string) => id !== remaining.id))
+      return route.fulfill({
+        status: 400,
+        json: { code: "INVALID_ASSESSMENT", error: "Geçersiz" },
+      });
+    return route.fulfill({
+      json: {
+        ...completed,
+        id: "f17e0000-0000-4000-8000-000000000997",
+        status: "active",
+        phase: "flashcards",
+        lesson: remaining,
+      },
+    });
+  });
+  try {
+    await page.goto("/#game");
+    const start = page.locator("#task-start");
+    await expect(start).toHaveText(/Mevcut 3 kelime/);
+    fixture.words[0].score = 100;
+    fixture.words[1].score = 100;
+    finished = true;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await expect(page.getByRole("heading", { name: "Değerlendirme tamamlandı" })).toBeVisible();
+    await page.getByRole("main").getByRole("button", { name: "Ana Sayfa", exact: true }).click();
+    await refreshRequested.promise;
+    finished = false;
+    await page.evaluate(() => {
+      window.location.hash = "game";
+    });
+    await start.click();
+    await expect(start).toHaveText(/Hazırlanıyor/);
+    expect(starts).toEqual([]);
+    refresh.resolve();
+    await expect.poll(() => starts).toEqual([[remaining.id]]);
+    await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
+  } finally {
+    refresh.resolve();
+  }
+});
+
 test("projected words are saved before a selected rated day and known conflicts do not replay", async ({
   page,
 }) => {

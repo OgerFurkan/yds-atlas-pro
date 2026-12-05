@@ -19,31 +19,47 @@ export function useWordLibrary(repository: WordRepository = localWordRepository)
   const [loadError, setLoadError] = useState("");
   const [canRecoverEmpty, setCanRecoverEmpty] = useState(false);
   const generation = useRef(0);
+  const pendingRead = useRef<Promise<void> | null>(null);
   const alive = useRef(true);
-  const sync = useCallback(async () => {
+  const sync = useCallback(() => {
     const current = ++generation.current;
     verified.current = null;
-    try {
-      if (hasPendingLocalChanges()) await withLocalWordWrite(() => {});
-      const entries = await repository.list();
-      if (!alive.current || current !== generation.current || owner.current !== getStorageScope())
-        return;
-      verified.current = entries;
-      cache.current = entries;
-      setWords(entries);
-      setLoadError("");
-      setCanRecoverEmpty(false);
-      setLoading(false);
-    } catch (error) {
-      if (alive.current && current === generation.current) {
-        setLoadError(error instanceof Error ? error.message : "Kelimeler yüklenemedi.");
-        setCanRecoverEmpty(
-          repository === localWordRepository && error instanceof MissingLocalWordsWithPlanSettings,
-        );
+    const read = async () => {
+      try {
+        if (hasPendingLocalChanges()) await withLocalWordWrite(() => {});
+        const entries = await repository.list();
+        if (!alive.current || current !== generation.current || owner.current !== getStorageScope())
+          return;
+        verified.current = entries;
+        cache.current = entries;
+        setWords(entries);
+        setLoadError("");
+        setCanRecoverEmpty(false);
         setLoading(false);
+      } catch (error) {
+        if (alive.current && current === generation.current) {
+          setLoadError(error instanceof Error ? error.message : "Kelimeler yüklenemedi.");
+          setCanRecoverEmpty(
+            repository === localWordRepository &&
+              error instanceof MissingLocalWordsWithPlanSettings,
+          );
+          setLoading(false);
+        }
       }
-    }
+    };
+    const pending = read().finally(() => {
+      if (current === generation.current) pendingRead.current = null;
+    });
+    pendingRead.current = pending;
+    return pending;
   }, [repository]);
+  async function listForStudy() {
+    if (!pendingRead.current && !verified.current) void sync();
+    while (pendingRead.current) await pendingRead.current;
+    if (!alive.current || owner.current !== getStorageScope() || !verified.current)
+      throw new Error("Kelime listesi doğrulanamadı. Kütüphaneyi yeniden yükle.");
+    return verified.current;
+  }
   async function recoverEmpty() {
     if (!canRecoverEmpty || !alive.current || owner.current !== null || getStorageScope() !== null)
       return;
@@ -166,6 +182,7 @@ export function useWordLibrary(repository: WordRepository = localWordRepository)
     reload: sync,
     recoverEmpty: canRecoverEmpty ? recoverEmpty : undefined,
     list: () => cache.current,
+    listForStudy,
     save,
     edit,
     addMany,

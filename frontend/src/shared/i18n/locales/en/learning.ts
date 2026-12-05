@@ -39,6 +39,7 @@ export const enLearning = {
     generate: "Generate 5 words",
     incomplete:
       "Some word details are missing. Add meanings and at least five example sentences in your library.",
+    noReadyWords: "There are no eligible words left in the updated list.",
     startFailed: "Could not start the task.",
     question: "How many words per group?",
     target: "Words in this task",

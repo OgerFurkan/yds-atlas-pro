@@ -1,0 +1,392 @@
+[
+  {
+    "id": "academic-01",
+    "term": "give rise to",
+    "tr": "yol açmak",
+    "kind": "verbPhrase",
+    "sentence": "Repeated exposure to noise can give rise to chronic sleep problems.",
+    "translation": "Tekrarlanan gürültüye maruz kalmak kronik uyku sorunlarına yol açabilir.",
+    "tip": {
+      "tr": "Arkasından bir sonuç veya etki getirin. Neden ile sonuç arasındaki bağı anlatır.",
+      "en": "Follow it with a result or effect. It links a cause to an outcome."
+    },
+    "related": ["lead to", "bring about"]
+  },
+  {
+    "id": "academic-02",
+    "term": "account for",
+    "tr": "açıklamak, nedenini ortaya koymak",
+    "kind": "phrasalVerb",
+    "sentence": "Differences in sample size may account for the conflicting results.",
+    "translation": "Örneklem büyüklüğündeki farklar çelişkili sonuçları açıklayabilir.",
+    "tip": {
+      "tr": "Bir farkın veya gözlemin nedenini açıklarken kullanılır. Yüzde ile kullanıldığında “oluşturmak” anlamına gelebilir.",
+      "en": "Use it to explain a difference or an observation. With percentages it can mean “constitute”."
+    },
+    "related": ["explain", "be responsible for"]
+  },
+  {
+    "id": "academic-03",
+    "term": "in light of",
+    "tr": "ışığında, göz önüne alındığında",
+    "kind": "prepositionalPhrase",
+    "sentence": "The committee revised its timetable in light of the new evidence.",
+    "translation": "Komite yeni kanıtlar ışığında takvimini gözden geçirdi.",
+    "tip": {
+      "tr": "Güncel bir kanıtın önceki kararı nasıl etkilediğini vurgular.",
+      "en": "Use it when new evidence affects a judgment or decision."
+    },
+    "related": ["considering", "given"]
+  },
+  {
+    "id": "academic-04",
+    "term": "a growing body of evidence",
+    "tr": "giderek artan kanıt birikimi",
+    "kind": "nounPhrase",
+    "sentence": "A growing body of evidence suggests that early support improves attendance.",
+    "translation": "Giderek artan kanıt birikimi, erken desteğin devam oranını artırdığını gösteriyor.",
+    "tip": {
+      "tr": "Body burada birikim veya bütün demektir. Evidence sayılmayan isimdir.",
+      "en": "Body here means a collection. Evidence is uncountable."
+    },
+    "related": ["accumulating evidence", "an expanding evidence base"]
+  },
+  {
+    "id": "academic-05",
+    "term": "draw a distinction",
+    "tr": "ayrım yapmak",
+    "kind": "verbPhrase",
+    "sentence": "It is important to draw a distinction between risk and uncertainty.",
+    "translation": "Risk ile belirsizlik arasında ayrım yapmak önemlidir.",
+    "tip": {
+      "tr": "İki kavramı ayırırken between X and Y kalıbıyla kullanılır.",
+      "en": "Pair it with between X and Y to distinguish two concepts."
+    },
+    "related": ["differentiate", "distinguish between"]
+  },
+  {
+    "id": "academic-06",
+    "term": "take into account",
+    "tr": "hesaba katmak",
+    "kind": "verbPhrase",
+    "sentence": "The estimate should take into account the maintenance costs of solar panels.",
+    "translation": "Tahmin, güneş panellerinin bakım maliyetlerini hesaba katmalıdır.",
+    "tip": {
+      "tr": "Bir değerlendirmeyi etkileyen değişkenleri belirtmek için kullanılır.",
+      "en": "Use it for factors that should influence an assessment."
+    },
+    "related": ["allow for", "consider"]
+  },
+  {
+    "id": "academic-07",
+    "term": "be consistent with",
+    "tr": "ile tutarlı olmak",
+    "kind": "verbPhrase",
+    "sentence": "The observed decline is consistent with earlier population estimates.",
+    "translation": "Gözlenen düşüş, önceki nüfus tahminleriyle tutarlıdır.",
+    "tip": {
+      "tr": "Bir bulgunun bir açıklamayla uyumlu olduğunu söyler. Tek başına nedenselliği kanıtlamaz.",
+      "en": "It states compatibility with a finding or explanation without establishing causation."
+    },
+    "related": ["be in agreement with", "align with"]
+  },
+  {
+    "id": "academic-08",
+    "term": "in contrast to",
+    "tr": "aksine, tersine",
+    "kind": "prepositionalPhrase",
+    "sentence": "In contrast to coastal towns, inland villages recorded little rainfall.",
+    "translation": "Kıyı kasabalarının aksine iç kesimdeki köylerde az yağış kaydedildi.",
+    "tip": {
+      "tr": "To sonrasında karşılaştırılan isim veya isim grubu gelir.",
+      "en": "Follow to with the noun or noun phrase being contrasted."
+    },
+    "related": ["unlike", "as opposed to"]
+  },
+  {
+    "id": "academic-09",
+    "term": "place emphasis on",
+    "tr": "vurgu yapmak, önem vermek",
+    "kind": "verbPhrase",
+    "sentence": "The new curriculum places emphasis on reading primary sources.",
+    "translation": "Yeni müfredat birincil kaynakları okumaya önem veriyor.",
+    "tip": {
+      "tr": "On sonrasında bir isim veya -ing biçimi kullanılır.",
+      "en": "Follow on with a noun or an -ing form."
+    },
+    "related": ["stress", "prioritize"]
+  },
+  {
+    "id": "academic-10",
+    "term": "to a large extent",
+    "tr": "büyük ölçüde",
+    "kind": "adverbial",
+    "sentence": "The decline was to a large extent due to changes in fuel prices.",
+    "translation": "Düşüş büyük ölçüde yakıt fiyatlarındaki değişimlerden kaynaklandı.",
+    "tip": {
+      "tr": "Bir etkinin önemli ama tam olmayan derecesini belirtir.",
+      "en": "It signals a substantial degree rather than a total effect."
+    },
+    "related": ["largely", "for the most part"]
+  },
+  {
+    "id": "academic-11",
+    "term": "shed light on",
+    "tr": "aydınlatmak, açıklık getirmek",
+    "kind": "verbPhrase",
+    "sentence": "The letters shed light on how the organization made decisions.",
+    "translation": "Mektuplar, kuruluşun kararları nasıl aldığını aydınlatıyor.",
+    "tip": {
+      "tr": "On ardından araştırılan soru, süreç veya bilinmeyen olgu gelir.",
+      "en": "Follow on with the question, process, or issue made clearer."
+    },
+    "related": ["illuminate", "clarify"]
+  },
+  {
+    "id": "academic-12",
+    "term": "pose a challenge",
+    "tr": "güçlük oluşturmak",
+    "kind": "verbPhrase",
+    "sentence": "Incomplete records pose a challenge to long-term comparisons.",
+    "translation": "Eksik kayıtlar uzun vadeli karşılaştırmaları güçleştirir.",
+    "tip": {
+      "tr": "Güçlüğün kime veya neye yönelik olduğunu to ile belirtebilirsiniz.",
+      "en": "Use to to specify who or what faces the challenge."
+    },
+    "related": ["present a difficulty", "create an obstacle"]
+  },
+  {
+    "id": "academic-13",
+    "term": "play a role in",
+    "tr": "rol oynamak",
+    "kind": "verbPhrase",
+    "sentence": "Local temperatures play a role in determining when plants flower.",
+    "translation": "Yerel sıcaklıklar bitkilerin ne zaman çiçek açacağını belirlemede rol oynar.",
+    "tip": {
+      "tr": "Etkili olan birkaç faktörden birini belirtmek için uygundur.",
+      "en": "Use it to identify one contributing factor among several."
+    },
+    "related": ["contribute to", "help shape"]
+  },
+  {
+    "id": "academic-14",
+    "term": "be conducive to",
+    "tr": "elverişli olmak",
+    "kind": "verbPhrase",
+    "sentence": "Quiet reading spaces are conducive to concentration.",
+    "translation": "Sessiz okuma alanları odaklanmaya elverişlidir.",
+    "tip": {
+      "tr": "To burada edattır. Arkasından isim veya -ing biçimi gelir.",
+      "en": "To is a preposition here, so follow it with a noun or an -ing form."
+    },
+    "related": ["promote", "be favourable to"]
+  },
+  {
+    "id": "academic-15",
+    "term": "by means of",
+    "tr": "aracılığıyla",
+    "kind": "prepositionalPhrase",
+    "sentence": "Water levels were measured by means of a portable sensor.",
+    "translation": "Su seviyeleri taşınabilir bir sensör aracılığıyla ölçüldü.",
+    "tip": {
+      "tr": "Bir işlemin hangi araçla yapıldığını belirtir.",
+      "en": "Use it to specify the instrument or method used."
+    },
+    "related": ["using", "through"]
+  },
+  {
+    "id": "academic-16",
+    "term": "in the absence of",
+    "tr": "yokluğunda, bulunmadığında",
+    "kind": "prepositionalPhrase",
+    "sentence": "In the absence of systematic records, the authors relied on interviews.",
+    "translation": "Düzenli kayıtlar bulunmadığında yazarlar görüşmelere dayandı.",
+    "tip": {
+      "tr": "Mevcut olmayan koşulun sonuçlarını anlatmak için kullanılır.",
+      "en": "It sets out the consequences of a missing condition or resource."
+    },
+    "related": ["without", "lacking"]
+  },
+  {
+    "id": "academic-17",
+    "term": "seek to",
+    "tr": "amaçlamak, çabalamak",
+    "kind": "verbPhrase",
+    "sentence": "The study seeks to explain differences in migration patterns.",
+    "translation": "Çalışma, göç düzenlerindeki farkları açıklamayı amaçlıyor.",
+    "tip": {
+      "tr": "To ardından fiilin yalın biçimi gelir. Resmî amaç ifadelerinde kullanılır.",
+      "en": "Follow to with a base verb. It is useful for stating a formal aim."
+    },
+    "related": ["aim to", "attempt to"]
+  },
+  {
+    "id": "academic-18",
+    "term": "on the grounds that",
+    "tr": "gerekçesiyle",
+    "kind": "connector",
+    "sentence": "The proposal was rejected on the grounds that its costs were underestimated.",
+    "translation": "Teklif maliyetleri düşük tahmin edildiği gerekçesiyle reddedildi.",
+    "tip": {
+      "tr": "That ardından özne ve yüklem içeren tam bir yan cümle gerekir.",
+      "en": "That introduces a full clause explaining the grounds for a decision."
+    },
+    "related": ["because", "on the basis that"]
+  },
+  {
+    "id": "academic-19",
+    "term": "regardless of",
+    "tr": "bakılmaksızın",
+    "kind": "prepositionalPhrase",
+    "sentence": "The same assessment criteria apply regardless of the language chosen.",
+    "translation": "Seçilen dile bakılmaksızın aynı değerlendirme ölçütleri uygulanır.",
+    "tip": {
+      "tr": "Bir değişkenin sonucu veya kuralı değiştirmediğini gösterir.",
+      "en": "Use it to indicate that a variable does not alter a rule or outcome."
+    },
+    "related": ["irrespective of", "no matter the"]
+  },
+  {
+    "id": "academic-20",
+    "term": "call into question",
+    "tr": "şüpheli hâle getirmek, sorgulatmak",
+    "kind": "verbPhrase",
+    "sentence": "The missing records call into question the reliability of the estimate.",
+    "translation": "Eksik kayıtlar tahminin güvenilirliğini sorgulatıyor.",
+    "tip": {
+      "tr": "Bir iddianın güvenilirliğini zayıflatan kanıtlarla kullanılır.",
+      "en": "Use it when new information undermines confidence in a claim."
+    },
+    "related": ["raise doubts about", "challenge"]
+  },
+  {
+    "id": "academic-21",
+    "term": "with respect to",
+    "tr": "bakımından, konusunda",
+    "kind": "prepositionalPhrase",
+    "sentence": "The two methods differ with respect to cost and accuracy.",
+    "translation": "İki yöntem maliyet ve doğruluk bakımından birbirinden ayrılır.",
+    "tip": {
+      "tr": "Karşılaştırmanın boyutunu veya tartışmanın konusunu sınırlar.",
+      "en": "Use it to specify the dimension or topic under discussion."
+    },
+    "related": ["regarding", "with regard to"]
+  },
+  {
+    "id": "academic-22",
+    "term": "as a consequence",
+    "tr": "sonuç olarak",
+    "kind": "adverbial",
+    "sentence": "The road was closed; as a consequence, delivery times increased.",
+    "translation": "Yol kapatıldı; sonuç olarak teslimat süreleri uzadı.",
+    "tip": {
+      "tr": "Bağımsız cümleler arasında önceki olayın sonucunu tanıtır.",
+      "en": "It introduces the consequence of the preceding event in a separate clause."
+    },
+    "related": ["therefore", "consequently"]
+  },
+  {
+    "id": "academic-23",
+    "term": "be subject to",
+    "tr": "tabi olmak, ile değişebilmek",
+    "kind": "verbPhrase",
+    "sentence": "The results are subject to revision when further data become available.",
+    "translation": "Yeni veriler mevcut olduğunda sonuçlar gözden geçirilebilir.",
+    "tip": {
+      "tr": "Bir kuralın, incelemenin veya olası değişimin geçerli olduğunu anlatır.",
+      "en": "Use it for a governing rule, a review, or a possible change."
+    },
+    "related": ["be governed by", "be liable to"]
+  },
+  {
+    "id": "academic-24",
+    "term": "provide insight into",
+    "tr": "iç yüzünü anlamaya yardımcı olmak",
+    "kind": "verbPhrase",
+    "sentence": "Participant interviews provide insight into how feedback is received.",
+    "translation": "Katılımcı görüşmeleri, geri bildirimin nasıl karşılandığını anlamaya yardımcı olur.",
+    "tip": {
+      "tr": "Into sonrasında anlaşılmak istenen süreç veya olgu gelir.",
+      "en": "Follow into with the process or issue to be understood."
+    },
+    "related": ["offer a view of", "help clarify"]
+  },
+  {
+    "id": "academic-25",
+    "term": "rule out",
+    "tr": "olasılık dışı bırakmak",
+    "kind": "phrasalVerb",
+    "sentence": "A second test was used to rule out a measurement error.",
+    "translation": "Ölçüm hatası olasılığını elemek için ikinci bir test yapıldı.",
+    "tip": {
+      "tr": "İncelenen bir alternatifin geçerli olamayacağını belirtir.",
+      "en": "Use it to exclude a possible explanation or alternative."
+    },
+    "related": ["exclude", "eliminate"]
+  },
+  {
+    "id": "academic-26",
+    "term": "to some degree",
+    "tr": "bir ölçüde",
+    "kind": "adverbial",
+    "sentence": "The program reduced inequality to some degree, but differences remained.",
+    "translation": "Program eşitsizliği bir ölçüde azalttı fakat farklar devam etti.",
+    "tip": {
+      "tr": "Kısmi etkiyi veya kesin olmayan derecelendirmeyi belirtir.",
+      "en": "It describes a partial effect or qualified extent."
+    },
+    "related": ["to some extent", "partly"]
+  },
+  {
+    "id": "academic-27",
+    "term": "be associated with",
+    "tr": "ile ilişkili olmak",
+    "kind": "verbPhrase",
+    "sentence": "Shorter travel times were associated with higher attendance.",
+    "translation": "Daha kısa yolculuk süreleri, daha yüksek devam oranıyla ilişkiliydi.",
+    "tip": {
+      "tr": "İlişki bildirir fakat tek başına nedensellik iddia etmez.",
+      "en": "It reports an association without claiming causation by itself."
+    },
+    "related": ["correlate with", "be linked to"]
+  },
+  {
+    "id": "academic-28",
+    "term": "hold true",
+    "tr": "geçerli olmak",
+    "kind": "verbPhrase",
+    "sentence": "The same pattern may not hold true in a different climate.",
+    "translation": "Aynı örüntü farklı bir iklimde geçerli olmayabilir.",
+    "tip": {
+      "tr": "Bir gözlem veya kuralın başka bir koşulda da işler olup olmadığını anlatır.",
+      "en": "Use it to ask whether an observation remains valid under other conditions."
+    },
+    "related": ["remain valid", "apply"]
+  },
+  {
+    "id": "academic-29",
+    "term": "in principle",
+    "tr": "ilke olarak",
+    "kind": "adverbial",
+    "sentence": "In principle, the method can be used in any region with reliable records.",
+    "translation": "İlke olarak yöntem, güvenilir kayıtların bulunduğu her bölgede kullanılabilir.",
+    "tip": {
+      "tr": "Kuramsal uygulanabilirliği pratik kısıtlardan ayırır.",
+      "en": "It distinguishes theoretical feasibility from practical constraints."
+    },
+    "related": ["in theory", "as a general matter"]
+  },
+  {
+    "id": "academic-30",
+    "term": "gain a better understanding of",
+    "tr": "daha iyi anlamak",
+    "kind": "verbPhrase",
+    "sentence": "The researchers interviewed teachers to gain a better understanding of classroom practices.",
+    "translation": "Araştırmacılar sınıf uygulamalarını daha iyi anlamak için öğretmenlerle görüştü.",
+    "tip": {
+      "tr": "Resmî metinde araştırmanın amacını belirtmek için uygun bir kalıptır.",
+      "en": "This is a useful formal phrase for stating a research objective."
+    },
+    "related": ["learn more about", "understand more fully"]
+  }
+]

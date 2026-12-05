@@ -1,11 +1,12 @@
+import type { OnlineLesson, WordExample } from "@yds-atlas/shared";
 import { ArrowRight, Brain, Check, CheckCircle2, XCircle, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { isFinal, makeQuestion } from "../model/game-engine";
 import type { Confidence, GameSession } from "../model/game-session";
 import { AnswerFeedback } from "./answer-feedback";
-import { SentenceWordTooltips } from "@/features/word-library/components/sentence-word-tooltips";
 
 export function QuizPanel({
   session,
@@ -18,62 +19,127 @@ export function QuizPanel({
   onConfidence: (value: Confidence) => void;
   onNext: () => void;
 }) {
-  const { t } = useTranslation();
   const question = makeQuestion(session);
   if (!question) return null;
-  const feedback = session.answer;
-  const wrongChoice = question.choices.find((choice) => choice !== question.correct);
+  const { word, context, correct } = question;
+  const incorrect = question.choices.find((choice) => choice !== correct);
+  return (
+    <QuizView
+      context={context}
+      prompt={context ? question.sentence : word.word}
+      options={question.choices.map((text) => ({ id: text, text }))}
+      feedback={
+        session.answer
+          ? {
+              ...session.answer,
+              solution: correct,
+              word,
+              example: context ? question.example : word.examples[0],
+            }
+          : undefined
+      }
+      tutorial={session.tutorial ? { correct, incorrect } : undefined}
+      confidenceEnabled={isFinal(session)}
+      canContinue={
+        !isFinal(session) || !session.answer?.correct || session.answer.confidence !== null
+      }
+      allowContextLookup
+      onAnswer={onAnswer}
+      onConfidence={onConfidence}
+      onNext={onNext}
+    />
+  );
+}
+
+export function QuizView({
+  context,
+  prompt,
+  options,
+  feedback,
+  tutorial,
+  confidenceEnabled,
+  canContinue,
+  allowContextLookup = false,
+  busy = false,
+  pendingChoice,
+  onAnswer,
+  onConfidence,
+  onNext,
+}: {
+  context: boolean;
+  prompt: string;
+  options: { id: string; text: string }[];
+  feedback?: {
+    word: OnlineLesson;
+    example?: WordExample;
+    choice: string;
+    correct: boolean;
+    solution: string;
+    confidence: Confidence | null;
+  };
+  tutorial?: { correct: string; incorrect?: string };
+  confidenceEnabled: boolean;
+  canContinue: boolean;
+  allowContextLookup?: boolean;
+  busy?: boolean;
+  pendingChoice?: string;
+  onAnswer: (id: string) => void;
+  onConfidence: (value: Confidence) => void;
+  onNext: () => void;
+}) {
+  const { t } = useTranslation();
   return (
     <div className="space-y-5">
       <div id="question-sentence" className="py-4 text-center sm:py-6">
         <p className="mb-4 text-sm text-slate-500">
-          {question.context ? t("game.contextQuestion") : t("game.meaningQuestion")}
+          {context ? t("game.contextQuestion") : t("game.meaningQuestion")}
         </p>
         <h2
           className={cn(
             "mx-auto max-w-2xl break-words text-atlas-navy",
-            question.context
+            context
               ? "text-xl leading-9 sm:text-2xl sm:leading-10"
               : "font-display text-4xl sm:text-5xl",
           )}
         >
-          {feedback
-            ? <SentenceWordTooltips text={question.context ? question.sentence : question.word.word}
-                focusWord={question.word} allowDuringGame />
-            : question.context
-              // The cloze itself is already blanked by game-engine; let learners
-              // inspect surrounding English without exposing the answer word.
-              ? <SentenceWordTooltips text={question.sentence} allowDuringGame />
-              : question.word.word}
+          {feedback || (context && allowContextLookup) ? (
+            <SentenceWordTooltips text={prompt} focusWord={feedback?.word} allowDuringGame />
+          ) : (
+            <span lang="en">{prompt}</span>
+          )}
         </h2>
       </div>
       <div id="question-choices" className="grid gap-3 sm:grid-cols-2">
-        {question.choices.map((choice, index) => {
-          const correct = !!feedback && choice === question.correct;
+        {options.map(({ id, text: choice }, index) => {
+          const pending = id === pendingChoice && !feedback;
+          const correct = !!feedback && choice === feedback.solution;
           const wrong = feedback?.choice === choice && !feedback.correct;
           return (
             <button
               id={
-                choice === question.correct
+                tutorial && choice === tutorial.correct
                   ? "choice-correct"
-                  : choice === wrongChoice
+                  : tutorial && choice === tutorial.incorrect
                     ? "choice-wrong"
                     : undefined
               }
-              key={choice}
+              key={id}
               type="button"
-              disabled={!!feedback}
-              aria-pressed={feedback?.choice === choice}
-              onClick={() => onAnswer(choice)}
+              disabled={busy || !!feedback}
+              aria-pressed={pending || feedback?.choice === choice}
+              data-pending={pending || undefined}
+              onClick={() => onAnswer(id)}
               className={cn(
-                "group flex min-h-16 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition active:scale-[0.98] disabled:cursor-default sm:text-base",
+                "group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition active:scale-[0.98] disabled:cursor-default sm:text-base",
                 correct
                   ? "border-emerald-400 bg-emerald-50 text-emerald-900"
                   : wrong
                     ? "border-red-400 bg-red-50 text-red-900"
-                    : "border-slate-200 bg-white text-slate-700",
-                !feedback && "hover:border-atlas-blue hover:bg-blue-50",
-                !!feedback && !correct && !wrong && "bg-slate-50 text-slate-500",
+                    : "border-border bg-card text-card-foreground",
+                pending &&
+                  "border-atlas-blue bg-atlas-blue-pale ring-2 ring-atlas-blue/30 transition-none",
+                !pending && !feedback && "hover:border-atlas-blue hover:bg-atlas-blue-pale",
+                !!feedback && !correct && !wrong && "bg-muted text-muted-foreground",
               )}
             >
               <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-current/15 text-xs transition group-hover:scale-105">
@@ -88,9 +154,11 @@ export function QuizPanel({
       </div>
       {feedback && (
         <>
-          {feedback.correct && isFinal(session) && (
-            <fieldset id="answer-confidence"
-              className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 rounded-xl border bg-slate-50 p-3 shadow-lg sm:p-4">
+          {feedback.correct && confidenceEnabled && (
+            <fieldset
+              id="answer-confidence"
+              className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 rounded-xl border bg-slate-50 p-3 shadow-lg sm:p-4"
+            >
               <legend className="px-2 text-sm font-semibold text-slate-700">
                 Bu kelimeyi nasıl hatırladın?
               </legend>
@@ -104,6 +172,7 @@ export function QuizPanel({
                 ).map(([value, _label, Icon], index) => (
                   <Button
                     key={value}
+                    disabled={busy}
                     aria-pressed={feedback.confidence === value}
                     variant="outline"
                     className={cn(
@@ -132,13 +201,16 @@ export function QuizPanel({
               </div>
             </fieldset>
           )}
-          <AnswerFeedback session={session} />
+          <AnswerFeedback
+            word={feedback.word}
+            context={context}
+            correct={feedback.correct}
+            example={feedback.example}
+            selected={feedback.choice}
+            solution={feedback.solution}
+          />
           <div className="flex justify-end">
-            <Button
-              id="question-next"
-              disabled={isFinal(session) && feedback.correct && feedback.confidence === null}
-              onClick={onNext}
-            >
+            <Button id="question-next" disabled={busy || !canContinue} onClick={onNext}>
               {t("game.continue")} <ArrowRight size={18} />
             </Button>
           </div>

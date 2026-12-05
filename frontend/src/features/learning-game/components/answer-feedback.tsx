@@ -1,22 +1,31 @@
-﻿import { CheckCircle2, XCircle } from "lucide-react";
+import type { WordExample as Example, OnlineLesson } from "@yds-atlas/shared";
+import { CheckCircle2, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { PronunciationButtons } from "@/features/word-library/components/pronunciation-buttons";
-import { WordExample } from "@/features/word-library/components/word-example";
-import { SentenceWordTooltips } from "@/features/word-library/components/sentence-word-tooltips";
-
-import { hasAtlasTiers, ATLAS_TIER_ORDER } from "@/features/word-library/model/tiered-examples";
+import { ATLAS_TIER_ORDER, hasAtlasTiers } from "@/features/word-library/model/tiered-examples";
 import { formatWordType } from "@/features/word-library/model/word-normalization";
+import { withOccurrenceKeys } from "@/shared/lib/occurrence-keys";
 import { cn } from "@/shared/lib/utils";
-import { makeQuestion } from "../model/game-engine";
-import type { GameSession } from "../model/game-session";
+import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
+import { WordCredit } from "@/shared/ui/word-credit";
+import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
+import { WordExample } from "@/shared/vocabulary/word-example";
 
-export function AnswerFeedback({ session }: { session: GameSession }) {
+export function AnswerFeedback({
+  word,
+  context,
+  correct,
+  example,
+  selected,
+  solution,
+}: {
+  word: OnlineLesson;
+  context: boolean;
+  correct: boolean;
+  example?: Example;
+  selected: string;
+  solution: string;
+}) {
   const { t } = useTranslation();
-  const question = makeQuestion(session);
-  if (!question || !session.answer) return null;
-  const { word } = question;
-  const correct = session.answer.correct;
-  const example = question.context ? question.example : word.examples[0];
   return (
     <section
       id="answer-feedback"
@@ -41,7 +50,7 @@ export function AnswerFeedback({ session }: { session: GameSession }) {
           <h3 className="font-semibold">{correct ? t("game.correct") : t("game.incorrect")}</h3>
           <p className="mt-1 text-sm">
             {correct
-              ? question.context
+              ? context
                 ? t("game.correctContext")
                 : t("game.correctMeaning")
               : t("game.feedbackHint")}
@@ -53,11 +62,10 @@ export function AnswerFeedback({ session }: { session: GameSession }) {
           <div className="flex flex-wrap gap-x-6 gap-y-2 rounded-lg bg-white/80 p-3 text-sm">
             <span className="text-slate-500">
               {t("game.yourAnswer")}{" "}
-              <span className="font-medium text-red-700 line-through">{session.answer.choice}</span>
+              <span className="font-medium text-red-700 line-through">{selected}</span>
             </span>
             <span className="text-slate-600">
-              {t("game.correctAnswer")}{" "}
-              <strong className="text-atlas-navy">{question.correct}</strong>
+              {t("game.correctAnswer")} <strong className="text-atlas-navy">{solution}</strong>
             </span>
           </div>
         )}
@@ -73,24 +81,33 @@ export function AnswerFeedback({ session }: { session: GameSession }) {
             <p className="mt-2 text-sm leading-7 text-slate-600">{word.usageNote}</p>
           )}
         </div>
+        {word.attribution && <WordCredit credit={word.attribution} />}
         {example && <WordExample word={word} example={example} compact allowDuringGame />}
         {hasAtlasTiers(word.examples) ? (
           <details className="rounded-xl border border-slate-200 bg-white p-3 text-slate-800">
-            <summary className="cursor-pointer font-semibold">5 seviyeli örneği gör · 2 kolay / 1 orta / 2 YDS</summary>
+            <summary className="cursor-pointer font-semibold">
+              5 seviyeli örneği gör · 2 kolay / 1 orta / 2 YDS
+            </summary>
             <ol className="mt-3 space-y-4">
-              {word.examples.slice(0, 5).map((item, index) => (
-                <li key={index} className="border-t border-slate-100 pt-3">
-                  <span className="mb-2 block text-xs font-bold uppercase text-atlas-blue">{index + 1}. {ATLAS_TIER_ORDER[index]}</span>
-                  <WordExample word={word} example={item} compact allowDuringGame />
-                </li>
-              ))}
+              {withOccurrenceKeys(word.examples.slice(0, 5), (example) => example.sentence).map(
+                ({ item, key }, index) => (
+                  <li key={key} className="border-t border-slate-100 pt-3">
+                    <span className="mb-2 block text-xs font-bold uppercase text-atlas-blue">
+                      {index + 1}. {ATLAS_TIER_ORDER[index]}
+                    </span>
+                    <WordExample word={word} example={item} compact allowDuringGame />
+                  </li>
+                ),
+              )}
             </ol>
           </details>
-        ) : <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
-          Bu kelime eski cümle düzeninde. Oyun sırasında AI ile cümle oluşturulmaz.
-          2 kolay · 1 orta · 2 YDS örneklerini görev sonrası Kütüphane bölümünden
-          “Eksik cümleleri 2/1/2 tamamla” seçeneğiyle, eski örneklerini silmeden ekleyebilirsin.
-        </div>}
+        ) : (
+          <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
+            Bu kelime eski cümle düzeninde. Oyun sırasında AI ile cümle oluşturulmaz. 2 kolay · 1
+            orta · 2 YDS örneklerini görev sonrası Kütüphane bölümünden “Eksik cümleleri 2/1/2
+            tamamla” seçeneğiyle, eski örneklerini silmeden ekleyebilirsin.
+          </div>
+        )}
         <PronunciationButtons
           word={word.word}
           uk={word.pronunciationUk}

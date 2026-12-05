@@ -1,0 +1,41 @@
+.atlas-result-gauge {
+  display: grid;
+  place-items: center;
+  inline-size: clamp(7rem, 16vw, 8.5rem);
+  aspect-ratio: 1;
+  font-size: clamp(1.65rem, 3vw, 2.1rem);
+  color: var(--atlas-ui-fg);
+}
+
+.atlas-result-gauge > * {
+  grid-area: 1 / 1;
+}
+
+.atlas-result-gauge svg {
+  display: block;
+  width: 100%;
+  stroke-width: 7px;
+}
+
+.atlas-result-gauge__track {
+  stroke: var(--atlas-ui-track);
+}
+
+.atlas-result-gauge__fill {
+  stroke: var(--atlas-ui-progress);
+  stroke-linecap: round;
+  transform-origin: center;
+  transform: rotate(-90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atlas-result-gauge__fill {
+    animation: atlas-result-accuracy var(--atlas-motion-result) var(--atlas-motion-ease);
+  }
+}
+
+@keyframes atlas-result-accuracy {
+  from {
+    stroke-dasharray: 0 var(--atlas-gauge-circumference);
+  }
+}

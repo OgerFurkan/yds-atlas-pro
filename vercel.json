@@ -3,5 +3,12 @@
   "framework": "vite",
   "installCommand": "bun install --frozen-lockfile",
   "buildCommand": "bun run --cwd=frontend build",
-  "outputDirectory": "frontend/dist"
+  "outputDirectory": "frontend/dist",
+  "git": {
+    "deploymentEnabled": {
+      "release/atlas-staging-rc-20261124": false,
+      "atlas-staging": false,
+      "hotfix/release-b1-stability": false
+    }
+  }
 }

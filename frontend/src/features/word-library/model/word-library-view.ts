@@ -1,6 +1,8 @@
-import { type CefrLevel, getWordGroup, type WordEntry, type WordGroup } from "@yds-atlas/shared";
+import { type CefrLevel, getWordGroup, type WordEntry } from "@yds-atlas/shared";
 
-export type GroupFilter = WordGroup | "all";
+import type { GroupFilter } from "@/shared/vocabulary/word-groups";
+
+export { type GroupFilter, type WordCounts, wordCounts } from "@/shared/vocabulary/word-groups";
 export type SortMode = "recent" | "alphabetical" | "score";
 
 export interface WordFilters {
@@ -8,14 +10,6 @@ export interface WordFilters {
   level: CefrLevel | "all";
   search: string;
   sort: SortMode;
-}
-
-export type WordCounts = Record<GroupFilter, number>;
-
-export function wordCounts(words: WordEntry[]): WordCounts {
-  const counts: WordCounts = { all: words.length, hard: 0, review: 0, learned: 0 };
-  for (const word of words) counts[getWordGroup(word.score)] += 1;
-  return counts;
 }
 
 export function searchableText(word: WordEntry) {

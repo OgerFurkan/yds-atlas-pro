@@ -3,11 +3,11 @@ import { Pencil, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WordDetails } from "@/features/word-library/components/word-details";
-import { SentenceWordTooltips } from "@/features/word-library/components/sentence-word-tooltips";
 import { WordStatus } from "@/features/word-library/components/word-status";
 import { Button } from "@/shared/ui/button";
 import { Checkbox } from "@/shared/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/shared/ui/tabs";
+import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { formatWordType } from "../model/word-normalization";
 
 export interface WordListActions {
@@ -78,7 +78,9 @@ function WordTableRow({
       </td>
       <td className="px-2.5 py-3 align-middle">
         <div className="flex min-w-[120px] flex-col gap-0.5">
-          <strong className="text-base font-semibold text-atlas-ink"><SentenceWordTooltips text={word.word} focusWord={word}/></strong>
+          <strong className="text-base font-semibold tracking-tight text-foreground">
+            <SentenceWordTooltips text={word.word} focusWord={word} preferPersonal />
+          </strong>
           {word.alternatives.length > 0 && (
             <small className="text-sm text-atlas-muted">{word.alternatives.join(", ")}</small>
           )}
@@ -86,14 +88,18 @@ function WordTableRow({
         </div>
       </td>
       <td className="px-2.5 py-3 align-middle">
-        <div className="max-w-[225px] text-sm leading-6 text-atlas-ink">
+        <div className="max-w-[225px] wrap-break-word text-sm leading-6 text-atlas-ink">
           {word.meanings.length ? (
             word.meanings.join(" · ")
           ) : (
-            <span className="text-sm italic text-slate-400">{t("library.meaningMissing")}</span>
+            <span className="text-sm italic text-muted-foreground">
+              {t("library.meaningMissing")}
+            </span>
           )}
           {word.usageNote && (
-            <small className="mt-0.5 block text-xs leading-5 text-atlas-muted">{word.usageNote}</small>
+            <small className="mt-0.5 block text-xs leading-5 text-atlas-muted">
+              {word.usageNote}
+            </small>
           )}
         </div>
       </td>
@@ -149,7 +155,9 @@ function WordCard({
             aria-label={t("library.selectWord", { word: word.word })}
           />
         </label>
-        <strong className="min-w-0 flex-1 break-words text-base text-slate-800">{word.word}</strong>
+        <strong className="min-w-0 flex-1 break-words text-base text-slate-800">
+          <SentenceWordTooltips text={word.word} focusWord={word} preferPersonal />
+        </strong>
         <span
           className={`inline-grid h-[21px] min-w-[29px] place-items-center rounded border px-1 text-sm font-bold ${word.cefr === "Belirtilmedi" ? "border-slate-200 bg-slate-50 text-slate-400" : "border-sky-100 bg-sky-50 text-sky-800"}`}
         >

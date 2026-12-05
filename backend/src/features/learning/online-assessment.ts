@@ -187,7 +187,9 @@ export async function onlineAssessment(
       ),
       day: start.day,
       trainingSeed: crypto.randomUUID(),
-      dailyFinal: start.dayStudy,
+      // The persisted dailyFinal flag is also the existing wire capability for personal lessons.
+      // An older or private assessment keeps its original projection and scoring path.
+      dailyFinal: start.dayStudy || start.personalStudy,
     };
     return db.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${owner}::text,901))`;

@@ -113,11 +113,19 @@ export function GameSetup({
     }
     setBusy(true);
     try {
-      await onAddMany(
-        names.map((word) => ({ word })),
-        onProgress,
+      const keys = names.map(wordKey);
+      const readyKeys = new Set(
+        listWords()
+          .filter(isGameReady)
+          .map((word) => wordKey(word.word)),
       );
-      setOwnKeys(names.map(wordKey));
+      const needsPreparation = names.filter((name) => !readyKeys.has(wordKey(name)));
+      if (needsPreparation.length)
+        await onAddMany(
+          needsPreparation.map((word) => ({ word })),
+          onProgress,
+        );
+      setOwnKeys(keys);
     } finally {
       setBusy(false);
     }

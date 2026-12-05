@@ -247,7 +247,6 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       (rendered !== undefined && shown !== rendered) ||
       blocked.current ||
       value.journal.cancel ||
-      value.recovering ||
       finalReached.current
     )
       return;
@@ -255,6 +254,8 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       setProblem("network");
       return;
     }
+    // On resume, the projected revision already includes the sent prefix. Keep accepting
+    // local steps while its receipt is recovered. Flush still holds a single command in flight.
     const next = applyTrainingSteps(shown, [step]);
     if (!next || !persist(value, { ...value.journal, steps: [...value.journal.steps, step] }))
       return;

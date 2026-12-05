@@ -1,5 +1,17 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Kişisel öğrenme paketi
+
+- Yeni günlük, geçmiş gün, kütüphane ve özel liste görevleri aynı yerel ders ve final motorunu kullanır. Özel listede kütüphanede hazır olan kelimeler yeniden içe aktarılmaz. Yenileme sonrasında sunucunun işlediği komutun makbuzu tekrar alınırken, yeni yerel adımlar aynı kayıt kuyruğuna eklenebilir.
+- Resmî sonuç sunucuda hesaplanır ve işlem bir kez kaydedilir. Açık kişisel görev parametresini göndermeyen istemcilerin değerlendirmesi ve önceki oturumlar mevcut sözleşmeyle çalışır.
+- Kesin LOCAL kaynak ve kabul ölçümleri güncel LATEST paketinde tutulur. Bu aday için STAGING kabulü henüz yapılmadı.
+
+## 6 Aralık 2026 · Günlük plan üzerinden görev açılışı
+
+- STAGING `12fd175` manuel kabulü ikinci günde 2 hazır, 3 eksik kelimeyle başlatırken plan eşitlemesinde takıldı. Önceki sürüm, seçilen kelimeler sunucuda atanmış olsa da her başlangıçta planı yeniden okuyordu. Plan yazımı iptal sinyali almıyordu.
+- LOCAL aday, doğrulanmış planı kullanarak gereksiz okumayı kaldırır. Görev başlatma isteği güncel üyeliği sunucuda denetler. Gerekli plan kaydı süreli ve iptal edilebilir. Belirsiz yazımın komut kaydı korunur, çakışan planın üzerine yazılmaz.
+- Oyun motoru, backend ve canonical migration dosyaları değişmedi. LOCAL kanıtları ve kesin aday LATEST paketindedir.
+
 ## 5 Aralık 2026 · STAGING görev açılışı ve LOCAL düzeltme
 
 - STAGING `c29430c` manuel kabulü görev açılışında zaman aşımıyla başarısız oldu. Eski 1.500 ms okuma süresi Auth, aktif oturum ve eski sonuç sorgusunu birlikte kapsıyordu. Kullanıcının ilk hatalı isteğinin izi bulunmadı, üç okuma senaryosu LOCAL'de ayrı ayrı yeniden üretildi.

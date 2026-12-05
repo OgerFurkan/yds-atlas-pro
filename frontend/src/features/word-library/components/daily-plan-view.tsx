@@ -31,6 +31,7 @@ export function DailyPlanView({
   onGroupSizeChange,
   onStudyGroup,
   startingStudy,
+  onCancelStudyStart,
   canRestudy,
   openStudy: currentStudy,
   studyDraftConflict,
@@ -60,6 +61,7 @@ export function DailyPlanView({
   onGroupSizeChange: (size: number) => void;
   onStudyGroup: (group: DailyGroup, dayStudy?: boolean) => Promise<boolean>;
   startingStudy: boolean;
+  onCancelStudyStart: () => void;
   canRestudy: boolean;
   openStudy?: OpenStudyTask;
   studyDraftConflict?: boolean;
@@ -264,7 +266,7 @@ export function DailyPlanView({
           starting={startingStudy}
           blocked={studyBlocked}
           onClose={() => {
-            if (startingStudy) return;
+            onCancelStudyStart();
             study.cancelStudy();
             setStudyDay(null);
           }}

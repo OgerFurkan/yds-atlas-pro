@@ -12,6 +12,42 @@ export async function verifyDevices(
   owner: string,
   practice: { word: string; meaning: string }[],
 ) {
+  const result = await runBrowser<{ sessionId: string }>(
+    directory,
+    gateway,
+    app,
+    "./browser-devices.worker.mjs",
+    {
+      credentials,
+      owner,
+      practice,
+    },
+  );
+  return result.sessionId;
+}
+
+export function verifyStudyEntry(
+  directory: string,
+  gateway: string,
+  app: (req: Request) => Promise<Response>,
+  fixture: { credentials: { email: string; password: string }; token: string; dayTwo: string[] },
+) {
+  return runBrowser<{ finalRevision: number }>(
+    directory,
+    gateway,
+    app,
+    "./study-entry.worker.mjs",
+    fixture,
+  );
+}
+
+export async function runBrowser<T>(
+  directory: string,
+  gateway: string,
+  app: (req: Request) => Promise<Response>,
+  workerName: string,
+  fixture: object,
+) {
   const published = resolve(directory);
   const web = Bun.serve({
     hostname: "127.0.0.1",
@@ -35,18 +71,13 @@ export async function verifyDevices(
   });
   const report = join(tmpdir(), "atlas-device-" + crypto.randomUUID() + ".json");
   try {
-    const worker = Bun.spawn(
-      ["node", fileURLToPath(new URL("./browser-devices.worker.mjs", import.meta.url))],
-      {
-        stdin: new Blob([
-          JSON.stringify({ origin: web.url.href, credentials, owner, practice, report }),
-        ]),
-        stdout: "inherit",
-        stderr: "inherit",
-      },
-    );
-    if ((await worker.exited) !== 0) throw new Error("Two-device browser acceptance failed.");
-    return JSON.parse(await readFile(report, "utf8")).sessionId as string;
+    const worker = Bun.spawn(["node", fileURLToPath(new URL(workerName, import.meta.url))], {
+      stdin: new Blob([JSON.stringify({ origin: web.url.href, ...fixture, report })]),
+      stdout: "inherit",
+      stderr: "inherit",
+    });
+    if ((await worker.exited) !== 0) throw new Error(`Browser acceptance failed: ${workerName}`);
+    return JSON.parse(await readFile(report, "utf8")) as T;
   } finally {
     web.stop(true);
     await unlink(report).catch(() => {});

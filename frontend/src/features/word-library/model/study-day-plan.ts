@@ -6,6 +6,11 @@ import {
   projectDevicePlan,
 } from "./account-plan-projection";
 
+export function isStudyDayAssigned(plan: PrivatePlan | null, day: number, ids: readonly string[]) {
+  const assigned = plan?.groups.find((group) => group.day === day)?.words;
+  return ids.length > 0 && ids.every((id) => assigned?.includes(id));
+}
+
 export function studyDayPlan({
   server,
   device,
@@ -21,11 +26,7 @@ export function studyDayPlan({
   day: number;
   ids: readonly string[];
 }) {
-  function assigned(plan: PrivatePlan | null) {
-    const idsOnDay = new Set(plan?.groups.find((group) => group.day === day)?.words);
-    return ids.length > 0 && ids.every((id) => idsOnDay.has(id));
-  }
-  if (assigned(server)) return { status: "ready" } as const;
+  if (isStudyDayAssigned(server, day, ids)) return { status: "ready" } as const;
   const { orphanIds, deviceProjection } = projectDevicePlan(device, words);
   if (
     (!server && orphanIds.length) ||
@@ -37,7 +38,7 @@ export function studyDayPlan({
     server ?? deviceProjection ?? { size: 20, groups: [], exclusions: [] },
     words,
   );
-  if (!assigned(projection)) return { status: "changed" } as const;
+  if (!isStudyDayAssigned(projection, day, ids)) return { status: "changed" } as const;
   return {
     status: "save",
     plan: server ? persistedStudyDay(server, projection, day) : projection,

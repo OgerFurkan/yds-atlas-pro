@@ -3,7 +3,6 @@ import {
   accountPlanSchema,
   type DayRemovalCommand,
   type PrivatePlan,
-  privatePlanSchema,
   type WordEntry,
   type WordInput,
 } from "@yds-atlas/shared";
@@ -15,7 +14,12 @@ import { getStorageScope } from "@/shared/lib/storage-scope";
 import type { DailyWordGroupsRepository } from "../api/daily-word-groups-repository";
 import { previewDayRemoval, submitDayRemoval } from "../api/day-removal-api";
 import { updatePlanCommand } from "../api/plan-command-storage";
-import { syncStudyDay } from "../api/study-day-plan-api";
+import {
+  requestStudyPlan,
+  saveAccountPlan,
+  studyPlanTimeoutMs,
+  syncStudyDay,
+} from "../api/study-day-plan-api";
 import {
   accountPlanDayRemoval,
   devicePlan,
@@ -65,17 +69,16 @@ export function useAccountPlan(
     inFlightRead.current?.abort();
     if (!api || !enabled || !verify(words)) return;
     const abort = new AbortController();
+    const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(studyPlanTimeoutMs)]);
     inFlightRead.current = abort;
     void (async () => {
-      const remote = accountPlanSchema.parse(
-        await api("/api/account/plan", { signal: abort.signal }),
-      );
+      const remote = accountPlanSchema.parse(await requestStudyPlan(api, { signal }));
       if (abort.signal.aborted || remote.owner !== owner || !verify(words)) return;
       const doc = devicePlan();
       const acceptedHash = doc ? await fingerprint(doc) : null;
       if (abort.signal.aborted || getStorageScope() !== remote.owner || !verify(words)) return;
       setAccepted(!!acceptedHash && readStoredText(acceptanceKey, remote.owner) === acceptedHash);
-      const receipt = await updatePlanCommand(remote.owner);
+      const receipt = await updatePlanCommand(remote.owner, undefined, signal);
       if (abort.signal.aborted || getStorageScope() !== remote.owner || !verify(words)) return;
       setPending(receipt);
       setLegacy(doc);
@@ -108,7 +111,14 @@ export function useAccountPlan(
     return !orphanIds.length && JSON.stringify(devicePlan()) === JSON.stringify(legacy);
   }
   function guard() {
-    if (!api || !owner || !state || !enabled || getStorageScope() !== owner || !verify(words))
+    if (
+      !api ||
+      !owner ||
+      state?.owner !== owner ||
+      !enabled ||
+      getStorageScope() !== owner ||
+      !verify(words)
+    )
       throw new Error("Kütüphane veya hesap değişti. Yeniden yükle.");
     return { api, state };
   }
@@ -121,15 +131,22 @@ export function useAccountPlan(
     }
     setAccepted(true);
   }
-  async function send(cmd: PlanCommand | DayRemovalCommand, replay = false, automatic = false) {
+  async function send(
+    cmd: PlanCommand | DayRemovalCommand,
+    replay = false,
+    studySignal?: AbortSignal,
+  ) {
     const { api, state } = guard();
     if (cmd.owner !== state.owner) throw new Error("Planın sahibi değişti.");
+    const replayingPlan = replay && !("kind" in cmd) && cmd.day === undefined;
+    const signal =
+      studySignal ?? (replayingPlan ? AbortSignal.timeout(studyPlanTimeoutMs) : undefined);
     const raw = JSON.stringify(cmd);
     if (sending.current) throw new Error("Plan isteği sürüyor.");
     sending.current = true;
     setBusy(true);
     try {
-      await updatePlanCommand(cmd.owner, { expected: replay ? raw : null, next: raw });
+      await updatePlanCommand(cmd.owner, { expected: replay ? raw : null, next: raw }, signal);
       guard();
       setPending(raw);
       if ("kind" in cmd) {
@@ -140,41 +157,29 @@ export function useAccountPlan(
         setFault("");
         return { added: 0, duplicates: 0, accountPlan: null };
       }
-      const importing = cmd.day !== undefined;
-      const data = await api<{ added: number; duplicates: number }>(
-        importing ? "/api/account/plan/import" : "/api/account/plan",
-        { method: importing ? "POST" : "PUT", body: raw },
-      );
-      const next = accountPlanSchema.parse(data);
-      if (
-        next.owner !== cmd.owner ||
-        next.revision !== cmd.revision + 1 ||
-        !next.plan ||
-        (!importing &&
-          JSON.stringify(next.plan) !== JSON.stringify(privatePlanSchema.parse(cmd.plan))) ||
-        (importing &&
-          (!Number.isInteger(data.added) ||
-            !Number.isInteger(data.duplicates) ||
-            data.added + data.duplicates !== cmd.words?.length))
-      )
-        throw new Error("Sunucu planı doğrulanamadı.");
-      await updatePlanCommand(cmd.owner, { expected: raw, next: null });
+      const saved = await saveAccountPlan(api, cmd, raw, signal);
+      await updatePlanCommand(cmd.owner, { expected: raw, next: null }, signal);
       setPending(null);
-      observe(next);
-      if (!importing && legacy && JSON.stringify(cmd.plan) === JSON.stringify(deviceProjection))
+      observe(saved.accountPlan);
+      if (
+        !studySignal &&
+        cmd.day === undefined &&
+        legacy &&
+        JSON.stringify(cmd.plan) === JSON.stringify(deviceProjection)
+      )
         await acknowledge(legacy);
       setFault("");
-      return { added: data.added, duplicates: data.duplicates, accountPlan: next };
+      return saved;
     } catch (error) {
       if (
         error instanceof ApiError &&
-        ((automatic && error.code === "PLAN_CONFLICT") ||
+        ((studySignal && error.code === "PLAN_CONFLICT") ||
           ("kind" in cmd &&
             (error.code === "DAY_REMOVAL_CONFLICT" ||
               error.code === "DAY_REMOVAL_ACTIVE" ||
               error.code === "INVALID_DAY_REMOVAL")))
       ) {
-        await updatePlanCommand(cmd.owner, { expected: raw, next: null });
+        await updatePlanCommand(cmd.owner, { expected: raw, next: null }, studySignal);
         setPending(null);
         if (error.code === "DAY_REMOVAL_CONFLICT" || error.code === "PLAN_CONFLICT") load();
       }
@@ -184,14 +189,14 @@ export function useAccountPlan(
       setBusy(false);
     }
   }
-  async function submit(doc: PrivatePlan, expected = guard().state, automatic = false) {
+  async function submit(doc: PrivatePlan, expected = guard().state, signal?: AbortSignal) {
     const command = {
       owner: expected.owner,
       revision: expected.revision,
       command: crypto.randomUUID(),
       plan: doc,
     };
-    const result = await send(command, false, automatic);
+    const result = await send(command, false, signal);
     return result.accountPlan;
   }
   async function change<T>(fn: (repo: DailyWordGroupsRepository) => T, size?: number) {
@@ -293,7 +298,7 @@ export function useAccountPlan(
       syncStudyDay({
         guard,
         observe,
-        submit: (doc, expected) => submit(doc, expected, true),
+        submit,
         load,
         legacy,
         accepted,

@@ -294,7 +294,7 @@ export function useOnlineAssessment(
         words: words.map((w) => w.id),
         batchSize,
         day,
-        dayStudy,
+        ...(dayStudy ? { dayStudy } : { personalStudy: true }),
       };
       await send({ path: root, body: JSON.stringify(payload) });
     },

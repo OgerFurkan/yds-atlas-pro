@@ -31,7 +31,7 @@ Tarayıcı kilidi olan ortamlarda eğitim günlüğü hesap ve oturuma bağlı o
 
 Puanlı final eşleştirmesinde kütüphane bilgisiyle tek anlamlı olarak doğrulanabilen çiftler yerel geri bildirim alabilir. Resmî eşleştirme ve yanlış deneme sayısı sunucuda hesaplanır. Gizli final soruları mevcut sunucu onayıyla açılır. Doğru yanıttan sonra güven derecesi seçimi hızlıdır ve Devam ile tek komutta kaydedilir. Sonuç ancak sunucu kaydı tamamlandığında kesinleşir. Önceki istemci ve oturumlar eski komutlarını kullanabilir.
 
-Yeni günlük plan oturumlarında final kişisel öğrenme değerlendirmesidir. Aynı ders paketi final eşleştirmesini, anlamı, bağlamı, hatırlama derecesini ve Devam adımlarını yerelde yürütür. Sunucu yalnız seçimleri ve adımları alır. Kayıtlı ders anlık görüntüsü üzerinden eşleşmeleri, doğru yanıtları ve katsayıları yeniden hesaplar. Son adımda puan doğrulanırken sonuç ekranı bekleme durumunu gösterir. Gizli değerlendirmeler ve önceki oturumlar kendi sözleşmelerini korur.
+Yeni günlük plan, geçmiş gün, kütüphane ve özel liste oturumlarında final kişisel öğrenme değerlendirmesidir. Aynı ders paketi final eşleştirmesini, anlamı, bağlamı, hatırlama derecesini ve Devam adımlarını yerelde yürütür. Sunucu yalnız seçimleri ve adımları alır. Kayıtlı ders anlık görüntüsü üzerinden eşleşmeleri, doğru yanıtları ve katsayıları yeniden hesaplar. Son adımda puan doğrulanırken sonuç ekranı bekleme durumunu gösterir. Günlük plan dışındaki istemciler kişisel öğrenmeyi `personalStudy: true` ile açıkça seçer. Bu alanı göndermeyen istemciler ve önceki oturumlar mevcut değerlendirme sözleşmesini kullanır. Kişisel görevler yalnız hesaba ait uygun kelimelerle açılır.
 
 ## Genel değerlendirme
 

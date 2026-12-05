@@ -12,6 +12,7 @@ export const onlineStartSchema = z.strictObject({
   batchSize: z.union([z.literal(5), z.literal(10)]),
   day: z.number().int().min(1).max(60).optional(),
   dayStudy: z.literal(true).optional(),
+  personalStudy: z.literal(true).optional(),
 });
 const choiceToken = z.string().regex(/^[a-f0-9]{32}$/);
 

@@ -71,7 +71,7 @@ export function projectStudyView(
       answer: state.answer,
     };
     // Keep the legacy training field limited to its original phases.
-    // Daily lessons use owned words and a presentation seed. Official scoring state stays private.
+    // Personal lessons use owned words and a presentation seed. Official scoring state stays private.
     if (isTrainingPhase(state.phase)) view.training = training;
     else view.dailyFinalSnapshot = training;
   }

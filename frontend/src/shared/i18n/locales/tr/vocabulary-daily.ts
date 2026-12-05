@@ -4,6 +4,7 @@ export const trVocabularyDaily = {
     savingPlan: "Günün kelimeleri hesap planınla eşitleniyor…",
     planChanged: "Hesap planı değişti. Güncel kelimeleri kontrol edip çalışmayı yeniden başlat.",
     planSaveFailed: "Günün kelimeleri doğrulanamadı. Bağlantını kontrol edip yeniden dene.",
+    planTimedOut: "Hesap planının yanıtı gecikti. Bağlantını kontrol edip yeniden dene.",
     eyebrow: "{{day}}. gün · Puanlı öğrenme",
     title: "Nasıl çalışmak istersin?",
     description: "Bu güne uygun çalışma kapsamını seç.",

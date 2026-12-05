@@ -113,11 +113,8 @@ export function WordLibraryPage({
   const selection = useWordSelection();
   const maintenance = useLibraryMaintenance({ words, automaticLegacyRepair, accountId, onNotify });
   const libraryGuide = useLibraryGuide({ activeView });
-  const { planReviewOpen, setPlanReviewOpen, startingStudy, startStudy } = useLibraryStudyStart(
-    cloudPlanEnabled ? cloud : null,
-    onStudyGroup,
-    onNotify,
-  );
+  const { planReviewOpen, setPlanReviewOpen, startingStudy, startStudy, cancelStudyStart } =
+    useLibraryStudyStart(cloudPlanEnabled ? cloud : null, onStudyGroup, onNotify);
   const {
     formOpen,
     bulkOpen,
@@ -250,6 +247,7 @@ export function WordLibraryPage({
           onGroupSizeChange={daily.setGroupSize}
           onStudyGroup={startStudy}
           startingStudy={startingStudy}
+          onCancelStudyStart={cancelStudyStart}
           canRestudy={canRestudy}
           openStudy={openStudy}
           studyDraftConflict={studyDraftConflict}

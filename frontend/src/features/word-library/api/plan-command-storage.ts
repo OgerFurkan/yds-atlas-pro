@@ -8,6 +8,7 @@ const key = "atlas-plan-command-v1";
 export async function updatePlanCommand(
   owner: string,
   change?: { expected: string | null; next: string | null },
+  signal?: AbortSignal,
 ) {
   const legacyKey = scopedStorageKey(key, owner);
   const legacyReceipt = sessionStorage.getItem(legacyKey);
@@ -21,7 +22,7 @@ export async function updatePlanCommand(
           "Bu sekmenin işlemi diğer sekmedeki işlemle çakışıyor. İki kayıt da korundu.",
         );
       if (legacy !== null && durable === null) writeRawStorage(key, legacy, owner);
-    });
+    }, signal);
   return withLocalWordWrite(() => {
     if (getStorageScope() !== owner) throw new Error("Planın sahibi değişti.");
     const current = readStoredText(key, owner);
@@ -36,5 +37,5 @@ export async function updatePlanCommand(
     if (change.next === null) removeStorage(key, owner);
     else writeRawStorage(key, change.next, owner);
     return change.next;
-  });
+  }, signal);
 }

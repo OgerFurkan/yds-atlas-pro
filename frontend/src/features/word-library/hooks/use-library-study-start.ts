@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiError } from "@/shared/api/api-client";
 import type { Notify } from "@/shared/lib/notify";
+import { studyPlanTimeoutMs } from "../api/study-day-plan-api";
 import type { DailyGroup } from "../model/daily-groups";
 import type { useAccountPlan } from "./use-account-plan";
 
@@ -15,6 +16,12 @@ export function useLibraryStudyStart(
   const [startingStudy, setStartingStudy] = useState(false);
   const studyStart = useRef<AbortController | null>(null);
   useEffect(() => () => studyStart.current?.abort(), []);
+  function cancelStudyStart() {
+    studyStart.current?.abort();
+    studyStart.current = null;
+    setStartingStudy(false);
+  }
+
   async function startStudy(group: DailyGroup, dayStudy?: boolean) {
     if (!cloud || !dayStudy) {
       onStudyGroup(group, dayStudy);
@@ -22,15 +29,16 @@ export function useLibraryStudyStart(
     }
     if (studyStart.current || cloud.busy) return false;
     const operation = new AbortController();
+    const signal = AbortSignal.any([operation.signal, AbortSignal.timeout(studyPlanTimeoutMs)]);
     studyStart.current = operation;
     setStartingStudy(true);
     try {
       const result = await cloud.ensureStudyDay(
         group.day,
         group.playableWords.map(({ id }) => id),
-        operation.signal,
+        signal,
       );
-      if (operation.signal.aborted) return false;
+      signal.throwIfAborted();
       if (result === "review") {
         setPlanReviewOpen(true);
         return true;
@@ -47,14 +55,18 @@ export function useLibraryStudyStart(
           t(
             error instanceof ApiError && error.code === "PLAN_CONFLICT"
               ? "library.daily.studyPicker.planChanged"
-              : "library.daily.studyPicker.planSaveFailed",
+              : signal.aborted || (error instanceof ApiError && error.status === 408)
+                ? "library.daily.studyPicker.planTimedOut"
+                : "library.daily.studyPicker.planSaveFailed",
           ),
         );
       return false;
     } finally {
-      studyStart.current = null;
-      if (!operation.signal.aborted) setStartingStudy(false);
+      if (studyStart.current === operation) {
+        studyStart.current = null;
+        if (!operation.signal.aborted) setStartingStudy(false);
+      }
     }
   }
-  return { planReviewOpen, setPlanReviewOpen, startingStudy, startStudy };
+  return { planReviewOpen, setPlanReviewOpen, startingStudy, startStudy, cancelStudyStart };
 }

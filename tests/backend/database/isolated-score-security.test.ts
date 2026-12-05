@@ -20,6 +20,8 @@ import {
 import { loopbackPort } from "../../../scripts/quality/browser-config";
 import { verifyDevices } from "./browser-devices";
 import { verifyControlCenter } from "./control-center-acceptance";
+import { verifyLearningMvp } from "./learning-mvp-fixture";
+import { verifyStudyDayEntry } from "./study-entry-fixture";
 
 const host = "127.0.0.1";
 const rest = `http://127.0.0.1:${loopbackPort("ATLAS_ISOLATED_REST_PORT", 55421)}`;
@@ -322,6 +324,29 @@ test.skipIf(!adminUrl || !writerUrl)(
       expect(await (await api("/api/ready", {})).json()).toEqual({ status: "ready" });
       const [a, b] = await Promise.all([localAccount(), localAccount()]);
       if (!serviceKey) throw new Error("Synthetic service key required");
+      if (process.env.ATLAS_ISOLATED_WEB_BUILD && !removalOnly) {
+        if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY !== "1") {
+          const [learner, outsider] = await Promise.all([localAccount(), localAccount()]);
+          await verifyLearningMvp(
+            pg,
+            gateway.url.href,
+            app,
+            process.env.ATLAS_ISOLATED_WEB_BUILD,
+            learner,
+            outsider,
+          );
+          if (process.env.ATLAS_ISOLATED_LEARNING_MVP_ONLY === "1") return;
+        }
+        const entryAccount = await localAccount();
+        await verifyStudyDayEntry(
+          pg,
+          gateway.url.href,
+          app,
+          entryAccount,
+          process.env.ATLAS_ISOLATED_WEB_BUILD,
+        );
+        if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY === "1") return;
+      }
       await verifyControlCenter(gateway.url.href, a, b, serviceKey);
       if (process.env.ATLAS_ISOLATED_WEB_BUILD) {
         const learner = await localAccount();

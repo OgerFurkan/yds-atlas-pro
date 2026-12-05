@@ -170,6 +170,10 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
             test=["bun","--no-install","--no-env-file","test","tests/backend/database/isolated-score-security.test.ts"]
             if plan_conflicts_only:
                 test+=["--test-name-pattern","isolated plan conflict"]
+            elif any(env.get(name) == "1" for name in ("ATLAS_ISOLATED_STUDY_ENTRY_ONLY", "ATLAS_ISOLATED_LEARNING_MVP_ONLY")):
+                if not env.get("ATLAS_ISOLATED_WEB_BUILD"):
+                    raise RuntimeError("Targeted study entry requires an isolated browser build")
+                test+=["--test-name-pattern","isolated Supabase Auth"]
             sp.run(test,env=env,cwd=ROOT,timeout=265,check=True)
         if include_restore:
             runpy.run_path(str(Path(__file__).with_name("restored-access.py")))["rehearsal"](ROOT,tag,docker,sql,ports)

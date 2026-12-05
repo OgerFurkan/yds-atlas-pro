@@ -316,7 +316,7 @@ export function DayStudyDialog({
             {text(status)}
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button variant="outline" type="button" disabled={starting} onClick={onClose}>
+            <Button variant="outline" type="button" onClick={onClose}>
               {t("library.daily.manage.confirmCancel")}
             </Button>
             {!openStudy && (

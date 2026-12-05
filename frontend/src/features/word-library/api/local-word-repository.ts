@@ -23,17 +23,19 @@ import { WordEditConflict, WordEditLockUnavailable, type WordRepository } from "
 const storageKey = storageKeys.words;
 
 /** Serialize the guest library's read/modify/write operations across tabs. */
-export async function withLocalWordWrite<T>(write: () => T): Promise<T> {
+export async function withLocalWordWrite<T>(write: () => T, signal?: AbortSignal): Promise<T> {
   const generation = storageGeneration();
   const locks = globalThis.navigator?.locks;
   if (typeof locks?.request !== "function") {
     throw new WordEditLockUnavailable();
   }
-  return locks.request(scopedStorageKey(storageKey), () => {
+  const commit = () => {
     if (storageGeneration() !== generation)
       throw new Error("Hesap değişti. İşlemi yeniden başlat.");
     return commitLocalChanges(write);
-  });
+  };
+  const key = scopedStorageKey(storageKey);
+  return signal ? locks.request(key, { signal }, commit) : locks.request(key, commit);
 }
 
 function nextRevision(previous: string) {

@@ -544,5 +544,5 @@ test("backend dictionary and generator route both enforce authenticated active-a
     /path === "\/api\/lexicon\/examples\/draft"[\s\S]*?await assertNoActiveAssessment\(ctx\)/,
   );
   assert.match(ai, /await assertNoActiveAssessment\(ctx\)/);
-  assert.match(app, /authenticate\(request, config\)/);
+  assert.match(app, /authenticate\(request, config(?:, timing)?\)/);
 });

@@ -1,11 +1,10 @@
 # Güncel çalışma durumu
 
-## 5 Aral?k 2026 ? Release B.1.1 e?le?tirme etkile?imi
+## 5 Aralık 2026 · Release B.1.1 eşleştirme etkileşimi
 
-- LOCAL hotfix, PROD `8c11c71` kaynak taban?ndan ayr?ld?. Onay bekleyen e?le?tirme ?ifti korunurken sonraki uygun ta? yerelde se?ilebilir. Yeni revizyonda se?im g?ncel tahtaya g?re do?rulan?r. Bir seferde tek sunucu komutu g?nderilir.
-- Yanl?? e?le?meden sonra g?r?n?m yerelde a??l?r. Sunucu, yeni ?ifti do?rularken yanl?? ?iftin s?f?rlamas?n? ayn? i?lemde uygular. Eski istemcinin `next` komutu ve eski sunucuya geri d?n?? davran??? korunur.
-- LOCAL/PRE faz telemetrisi iste?e ba?l?d?r. Sat?r kilidi dahil SQL s?releri ile taray?c? ACK s?releri ayr? ?l??l?r. Hosted kaynak, normal a? gecikmesi ve yay?n kabul? ayr? kap?lard?r. PROD de?i?ikli?i yok.
-
+- LOCAL hotfix, PROD `8c11c71` kaynak tabanından ayrıldı. Onay bekleyen eşleştirme çifti korunurken sonraki uygun taş yerelde seçilebilir. Yeni revizyonda seçim güncel tahtaya göre doğrulanır. Bir seferde tek sunucu komutu gönderilir.
+- Yanlış eşleşmeden sonra görünüm yerelde açılır. Sunucu, yeni çifti doğrularken yanlış çiftin sıfırlamasını aynı işlemde uygular. Eski istemcinin `next` komutu ve eski sunucuya geri dönüş davranışı korunur.
+- LOCAL/PRE faz telemetrisi isteğe bağlıdır. Satır kilidi dahil SQL süreleri ile tarayıcı ACK süreleri ayrı ölçülür. Hosted kaynak, normal ağ gecikmesi ve yayın kabulü ayrı kapılardır. PROD değişikliği yok.
 
 ## 4 Aralık 2026 · Release B.1 güvenli LOCAL hotfix
 

@@ -4,10 +4,6 @@ import {
   takeOnlineAction,
 } from "../../../backend/src/features/learning/online-question";
 import {
-  matchDraft,
-  visibleMatchDraft,
-} from "../../../frontend/src/features/learning-game/model/online-match-draft";
-import {
   assessmentScore,
   emptyAssessment,
 } from "../../../frontend/src/features/learning-game/model/assessment";
@@ -25,6 +21,10 @@ import {
   selectMatching,
   startMatchingBoard,
 } from "../../../frontend/src/features/learning-game/model/matching-engine";
+import {
+  matchDraft,
+  visibleMatchDraft,
+} from "../../../frontend/src/features/learning-game/model/online-match-draft";
 import { starterVocabulary } from "../../../packages/shared/src/starter-vocabulary";
 
 function matchingSession(count = 7): GameSession {

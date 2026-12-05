@@ -26,6 +26,7 @@ export function OnlineAssessmentEntry({
 }) {
   const { t } = useTranslation();
   const training = online.training;
+  const error = online.error && !training?.session;
   const local = training?.session;
   const study = !local && training?.problem === "storage" ? undefined : online.responsive;
   const authoritative = study?.view ?? online.view;
@@ -38,7 +39,7 @@ export function OnlineAssessmentEntry({
           done: local.stageCompleted,
         }
       : authoritative;
-  if (online.error)
+  if (error)
     return (
       <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7">
         <h1 className="text-xl font-semibold">Çevrimiçi görev açılamadı</h1>
@@ -55,7 +56,25 @@ export function OnlineAssessmentEntry({
         </div>
       </section>
     );
-  if (display)
+  if (display?.status === "active" && training?.lease.status === "other-tab")
+    return (
+      <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-5">
+        <p role="status">{t("game.trainingSync.otherTab")}</p>
+        <Button onClick={() => void online.refresh().then(training.lease.retry)}>
+          {t("game.trainingSync.retry")}
+        </Button>
+        <Button variant="outline" onClick={onBack}>
+          {t("nav.home")}
+        </Button>
+      </section>
+    );
+  if (
+    display?.status === "active" &&
+    (training?.lease.status === "storage" || (!local && training?.problem === "storage"))
+  )
+    return <p role="alert">{t("game.trainingSync.storage")}</p>;
+  const hasLesson = display?.training || display?.dailyFinalSnapshot;
+  if (display && !(hasLesson && training && !local && !training.problem))
     return (
       <>
         <span role="status" className="sr-only">
@@ -103,7 +122,7 @@ export function OnlineAssessmentEntry({
         />
       </>
     );
-  if (online.busy)
+  if (online.busy || (hasLesson && training))
     return (
       <p
         role="status"

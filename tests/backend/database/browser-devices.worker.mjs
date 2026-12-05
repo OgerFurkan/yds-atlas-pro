@@ -291,6 +291,8 @@ async function playAssessment(page, second) {
   let examplesChecked = false;
   let groupExamplesChecked = false;
   let finalExamplesChecked = false;
+  let finalContexts = 0;
+  let finalOffline = false;
 
   async function fiveExamples() {
     const details = board()
@@ -300,189 +302,230 @@ async function playAssessment(page, second) {
     assert.equal(await board().locator("details[open] li").count(), 5);
   }
 
-  for (let step = 0; view.status === "active" && step < 400; step++) {
-    phases.add(view.group + "/" + view.phase);
-    assert.equal(view.state, undefined);
-    assert.equal(view.words, undefined);
-    if (!shown.has(view.phase)) {
-      shown.add(view.phase);
-      await captureParity(page, view.phase);
+  const section = page.locator("section[data-phase][data-group]");
+  const firstPick = (side) =>
+    board().locator(`button[data-matching-side=${side}]:not(.bg-emerald-50)`);
+  assert.equal(view.training.dailyFinal, true);
+  let stored;
+  let holdCompletion;
+  const finalRoute = `**${root}/${view.id}`;
+  let captureFinal = false;
+  let terminalCommand;
+  await page.route(finalRoute, async (route) => {
+    const req = route.request();
+    if (!captureFinal || req.method() !== "POST") return route.continue();
+    const command = req.postDataJSON().command;
+    if (terminalCommand === command) return route.abort("failed");
+    const reply = await route.fetch();
+    const receipt = await reply.json();
+    if (receipt.status !== "complete") return route.fulfill({ response: reply });
+    terminalCommand = command;
+    stored = receipt;
+    // PostgreSQL committed. The browser must keep its provisional screen until it can verify.
+    await new Promise((resolve) => {
+      holdCompletion = resolve;
+    });
+    return route.abort("failed").catch(() => {});
+  });
+  for (let step = 0; step < 400; step++) {
+    const phase = await section.getAttribute("data-phase");
+    const group = Number(await section.getAttribute("data-group"));
+    if (phase === "complete") break;
+    phases.add(group + "/" + phase);
+    if (!shown.has(phase)) {
+      shown.add(phase);
+      await captureParity(page, phase);
     }
-    let action;
-    if (view.phase === "flashcards") {
+    if (phase === "final-matching" && !finalOffline) {
+      await page.context().setOffline(true);
+      finalOffline = true;
+    }
+    if (phase === "flashcards") {
       await byText("Kartı çevir ve anlamı göster").click();
       if (!examplesChecked) {
         const lesson = board().locator("#word-example");
         const own = lesson.locator("[data-headword=true]").first();
         await own.focus();
         const definition = page.getByRole("dialog", { name: "Kelime bilgisi" });
-        assert.match(await definition.innerText(), /Sentetik anlam/);
+        assert.match(await definition.textContent(), /Sentetik anlam/);
         await own.press("Escape");
         await definition.waitFor({ state: "hidden" });
         await fiveExamples();
         examplesChecked = true;
       }
-      action = board().locator("#flashcard-next");
-    } else if (view.phase.endsWith("matching")) {
-      assert.equal(view.lesson, undefined);
-      assert.equal(view.answerFeedback, undefined);
-      if (view.next)
-        action = board().locator(view.feedback === false ? "#matching-retry" : "#matching-next");
-      else {
-        let chosen = view.choices.find((entry) => entry.side === "left" && entry.selected);
-        if (view.matchPair) {
-          chosen = view.choices.find((entry) => entry.side === "left" && !entry.matched);
-          assert.ok(chosen);
-          const first = board()
-            .locator("[data-matching-side=left]")
-            .filter({ has: page.getByText(chosen.text, { exact: true }) });
-          const posts = [];
-          const record = (req) => {
-            if (req.method() === "POST" && new URL(req.url()).pathname.startsWith(root))
-              posts.push(req.postDataJSON().action.kind);
-          };
-          page.on("request", record);
-          try {
-            await first.click();
-            assert.equal(await first.getAttribute("aria-pressed"), "true");
-            assert.equal(
-              (await board().locator("[data-matching-side=right]:enabled").count()) > 0,
-              true,
-            );
-            assert.deepEqual(posts, []);
-          } finally {
-            page.off("request", record);
-          }
-        }
-        const choice = chosen
-          ? view.choices.find(
-              (entry) => entry.side === "right" && entry.text === pairs.get(chosen.text),
-            )
-          : view.choices.find((entry) => entry.side === "left" && !entry.matched);
-        action = board()
-          .locator("[data-matching-side=" + choice.side + "]")
-          .filter({ has: page.getByText(choice.text, { exact: true }) });
-      }
-    } else if (view.feedback === undefined) {
-      assert.equal(view.lesson, undefined);
-      assert.equal(view.answerFeedback, undefined);
-      assert.equal(
-        await board().locator("#question-sentence [data-testid=sentence-word]").count(),
-        0,
-      );
-      const text = view.phase.endsWith("context")
-        ? practice[Number(view.prompt.match(/^Marker (\d+)/)?.[1])].word
-        : pairs.get(view.prompt);
-      action = board()
-        .locator("#question-choices button")
-        .filter({ has: page.getByText(text, { exact: true }) });
-    } else {
-      if (!groupExamplesChecked && view.phase === "context") {
-        assert.ok(view.answerFeedback?.correct);
-        await fiveExamples();
-        groupExamplesChecked = true;
-      }
-      if (!finalExamplesChecked && view.phase === "final-context") {
-        await fiveExamples();
-        finalExamplesChecked = true;
-      }
-      action = view.confidence ? byText("Kolay hatırladım") : next();
-    }
-
-    if (!interruption && view.phase === "matching") {
-      interruption = true;
-      await page.context().setOffline(true);
-      await action.click();
-      await page.getByRole("button", { name: "Yeniden doğrula" }).waitFor();
-      await page.context().setOffline(false);
-      const retry = response(page, "POST");
-      await page.getByRole("button", { name: "Yeniden doğrula" }).click();
-      view = await (await retry).json();
-      const sync = response(second, "GET");
-      await second.goto(origin + "#game");
-      assert.deepEqual((await (await sync).json()).current, view);
+      await board().locator("#flashcard-next").click();
       continue;
     }
-
-    const final = view.phase === "final-context" && view.done === 19 && view.next;
-    if (final) {
-      const route = "**/api/learning/online/" + view.id;
-      let stored;
-      await page.route(
-        route,
-        async (r) => {
-          const completed = await r.fetch();
-          stored = await completed.json();
-          await r.abort("failed");
-        },
-        { times: 1 },
-      );
-      await action.click();
-      await page.getByRole("button", { name: "Yeniden doğrula" }).waitFor();
-      assert.equal(stored.status, "complete");
-      await page.emulateMedia({ reducedMotion: "no-preference" });
-      await page.reload();
-      await page.getByRole("heading", { name: "Değerlendirme tamamlandı" }).waitFor();
-      assert.equal(stored.results.length, 20);
-      assert.ok(stored.results.every(({ score }) => score === 100));
-      const gauge = board().getByRole("progressbar", {
-        name: "İlk denemede doğruluk",
-        exact: true,
-      });
-      await gauge.waitFor();
-      assert.equal(
-        await gauge.getAttribute("aria-valuenow"),
-        String(Math.round((stored.resultTotals.correct * 100) / stored.resultTotals.total)),
-      );
-      if (visuals) {
-        await gauge.screenshot({
-          path: join(visuals, "ranked-01-during.png"),
-          animations: "allow",
-        });
-        const trace = await gauge.locator(".atlas-result-gauge__fill").evaluate(async (fill) => {
-          const animation = fill.getAnimations()[0];
-          if (!animation) return null;
-          const start = getComputedStyle(fill).strokeDasharray;
-          await animation.finished;
-          return {
-            start,
-            end: getComputedStyle(fill).strokeDasharray,
-            duration: animation.effect.getTiming().duration,
-          };
-        });
-        assert.ok(trace);
-        assert.equal(trace.duration, 600);
-        assert.notEqual(trace.start, trace.end);
-        await gauge.screenshot({
-          path: join(visuals, "ranked-02-settled.png"),
-          animations: "allow",
-        });
-        await writeFile(join(visuals, "ranked-ring.json"), JSON.stringify(trace, null, 2));
+    if (phase.endsWith("matching")) {
+      const proceed = board().locator("#matching-next");
+      if (await proceed.isVisible()) {
+        await proceed.click();
+        continue;
       }
-      const resultGroup = board()
-        .getByRole("article")
-        .filter({ has: page.getByRole("heading", { name: "Öğrenilen kelimeler", exact: true }) });
-      assert.equal(await resultGroup.locator("li").count(), 20);
-      await captureParity(page, "result");
-      await page.evaluate(() => localStorage.setItem("yds-atlas-language", "en"));
-      await page.reload();
-      await page.getByRole("heading", { name: "Assessment complete", exact: true }).waitFor();
-      if (visuals)
-        await page.screenshot({
-          path: join(visuals, "result-desktop-en.png"),
-          animations: "disabled",
-        });
-      evidence.englishResult = true;
-      await page.evaluate(() => localStorage.setItem("yds-atlas-language", "tr"));
-      await page.reload();
-      await page.getByRole("heading", { name: "Değerlendirme tamamlandı", exact: true }).waitFor();
-      view = stored;
-    } else {
-      const [reply] = await Promise.all([response(page, "POST"), action.click()]);
-      assert.equal(reply.status(), 200);
-      view = await reply.json();
+      const left = firstPick("left").first();
+      const rightFor = (text) =>
+        board()
+          .locator("button[data-matching-side=right]")
+          .filter({ has: page.getByText(text, { exact: true }) });
+      const pair = async () => {
+        const word = (await left.textContent()).trim();
+        const right = rightFor(pairs.get(word));
+        await left.click();
+        assert.equal(await left.getAttribute("aria-pressed"), "true");
+        assert.ok(await right.isEnabled());
+        await right.click();
+        await right.and(board().locator(".bg-emerald-50")).waitFor();
+      };
+      if (!interruption) {
+        interruption = true;
+        await page.context().setOffline(true);
+        try {
+          const position = (await left.textContent()).trim();
+          await pair();
+          assert.notEqual((await left.textContent()).trim(), position);
+          await pair();
+          assert.equal(
+            await page.getByRole("heading", { name: "Çevrimiçi görev açılamadı" }).count(),
+            0,
+          );
+          const initial = response(second, "GET");
+          await second.goto(origin + "#game");
+          const whileOffline = (await (await initial).json()).current;
+          assert.equal(whileOffline.id, view.id);
+          // The other device did not receive either offline pair.
+          assert.ok(
+            whileOffline.phase === "flashcards" ||
+              (whileOffline.phase === "matching" && whileOffline.done === 0),
+          );
+          const replay = page.waitForResponse(async (reply) => {
+            if (
+              !reply.ok() ||
+              reply.request().method() !== "POST" ||
+              new URL(reply.url()).pathname !== `${root}/${view.id}`
+            )
+              return false;
+            const confirmed = await reply.json();
+            return confirmed.phase === "matching" && confirmed.done === 2;
+          });
+          await page.context().setOffline(false);
+          const confirmed = await (await replay).json();
+          assert.ok(confirmed.revision > whileOffline.revision);
+          assert.equal(confirmed.done, 2);
+          const reread = response(second, "GET");
+          await second.reload();
+          const latest = (await (await reread).json()).current;
+          assert.equal(latest.revision, confirmed.revision);
+          assert.equal(latest.done, 2);
+        } finally {
+          await page.context().setOffline(false);
+        }
+      } else {
+        await pair();
+      }
+      continue;
     }
+    const options = board().locator("#question-choices button");
+    const prompt = (await board().locator("#question-sentence h2").textContent()).trim();
+    assert.equal(
+      await board().locator("#question-sentence [data-testid=sentence-word]").count(),
+      0,
+    );
+    const text = phase.endsWith("context")
+      ? practice[Number(prompt.match(/^Marker (\d+)/)?.[1])].word
+      : pairs.get(prompt);
+    await options.filter({ has: page.getByText(text, { exact: true }) }).click();
+    await options
+      .filter({ has: page.getByText(text, { exact: true }) })
+      .and(board().locator(".bg-emerald-50"))
+      .waitFor();
+    if (!groupExamplesChecked && phase === "context") {
+      await fiveExamples();
+      groupExamplesChecked = true;
+    }
+    if (!finalExamplesChecked && phase === "final-context") {
+      await fiveExamples();
+      finalExamplesChecked = true;
+    }
+    if (phase.startsWith("final-")) await byText("Kolay hatırladım").click();
+    if (phase === "final-context") finalContexts++;
+    await next().click();
   }
+  await board().locator("[data-result-pending]").waitFor();
+  assert.equal(
+    await board().getByRole("progressbar", { name: "İlk denemede doğruluk" }).count(),
+    0,
+  );
+  const beforeFinalSave = response(second, "GET");
+  await second.reload();
+  const deviceWhileOffline = (await (await beforeFinalSave).json()).current;
+  assert.equal(deviceWhileOffline?.id, view.id);
+  assert.equal(deviceWhileOffline.status, "active");
+  assert.equal(deviceWhileOffline.results, undefined);
+  assert.equal(finalContexts, 20);
+  captureFinal = true;
+  await page.context().setOffline(false);
+  for (let poll = 0; !stored && poll < 150; poll++)
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  assert.equal(stored?.status, "complete");
+  await page.unroute(finalRoute);
+  holdCompletion?.();
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.reload();
+  await page.getByRole("heading", { name: "Değerlendirme tamamlandı" }).waitFor();
+  assert.equal(stored.results.length, 20);
+  assert.ok(stored.results.every(({ score }) => score === 100));
+  const gauge = board().getByRole("progressbar", {
+    name: "İlk denemede doğruluk",
+    exact: true,
+  });
+  await gauge.waitFor();
+  assert.equal(
+    await gauge.getAttribute("aria-valuenow"),
+    String(Math.round((stored.resultTotals.correct * 100) / stored.resultTotals.total)),
+  );
+  if (visuals) {
+    await gauge.screenshot({
+      path: join(visuals, "ranked-01-during.png"),
+      animations: "allow",
+    });
+    const trace = await gauge.locator(".atlas-result-gauge__fill").evaluate(async (fill) => {
+      const animation = fill.getAnimations()[0];
+      if (!animation) return null;
+      const start = getComputedStyle(fill).strokeDasharray;
+      await animation.finished;
+      return {
+        start,
+        end: getComputedStyle(fill).strokeDasharray,
+        duration: animation.effect.getTiming().duration,
+      };
+    });
+    assert.ok(trace);
+    assert.equal(trace.duration, 600);
+    assert.notEqual(trace.start, trace.end);
+    await gauge.screenshot({
+      path: join(visuals, "ranked-02-settled.png"),
+      animations: "allow",
+    });
+    await writeFile(join(visuals, "ranked-ring.json"), JSON.stringify(trace, null, 2));
+  }
+  const resultGroup = board()
+    .getByRole("article")
+    .filter({ has: page.getByRole("heading", { name: "Öğrenilen kelimeler", exact: true }) });
+  assert.equal(await resultGroup.locator("li").count(), 20);
+  await captureParity(page, "result");
+  await page.evaluate(() => localStorage.setItem("yds-atlas-language", "en"));
+  await page.reload();
+  await page.getByRole("heading", { name: "Assessment complete", exact: true }).waitFor();
+  if (visuals)
+    await page.screenshot({
+      path: join(visuals, "result-desktop-en.png"),
+      animations: "disabled",
+    });
+  evidence.englishResult = true;
+  await page.evaluate(() => localStorage.setItem("yds-atlas-language", "tr"));
+  await page.reload();
+  await page.getByRole("heading", { name: "Değerlendirme tamamlandı", exact: true }).waitFor();
+  view = stored;
   for (const phase of ["flashcards", "matching", "meaning", "context"])
     for (let group = 1; group <= 4; group++) assert.ok(phases.has(group + "/" + phase));
   for (const phase of ["final-matching", "final-meaning", "final-context"])
@@ -490,7 +533,9 @@ async function playAssessment(page, second) {
   assert.equal(view.status, "complete");
   assert.equal(view.results.length, 20);
   assert.ok(view.results.every(({ score }) => score === 100));
-  assert.ok(interruption && examplesChecked && finalExamplesChecked && groupExamplesChecked);
+  assert.ok(
+    interruption && finalOffline && examplesChecked && finalExamplesChecked && groupExamplesChecked,
+  );
   const accountResponse = page.waitForResponse(
     (r) => new URL(r.url()).pathname === "/api/account" && r.request().method() === "GET",
   );

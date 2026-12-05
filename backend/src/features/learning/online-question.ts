@@ -78,6 +78,8 @@ export function onlineView(
   if (status !== "active") return view;
   const board = state.matching;
   if (board && state.phase.endsWith("matching")) {
+    if (state.phase === "final-matching" && state.trainingSeed)
+      view.educationalFinalMatching = true;
     view.choices = (["left", "right"] as const).flatMap((side) =>
       board[side].map((wordId, i) => {
         const word = state.words.find((item) => item.id === wordId);
@@ -128,6 +130,7 @@ export function onlineView(
     view.lesson = lesson(word, q.example);
     view.confidence = isFinal(state) && state.answer.correct && state.answer.confidence === null;
     view.next = !view.confidence;
+    if (view.confidence && state.trainingSeed) view.confidenceAdvance = true;
   }
   return view;
 }
@@ -169,6 +172,8 @@ export function takeOnlineAction(
     }
     return recordAnswer(state, selected.text);
   }
+  if (action.kind === "confidence-next" && view.confidenceAdvance)
+    return advance(setConfidence(state, action.value));
   if (action.kind === "confidence" && view.confidence) return setConfidence(state, action.value);
   if (action.kind === "next" && view.next) {
     if (state.matching && state.phase.endsWith("matching"))

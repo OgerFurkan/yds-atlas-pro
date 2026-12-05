@@ -272,7 +272,7 @@ export function OnlineGame({
               {t("game.matchReview")}
             </p>
           )}
-          <GameProgressView progress={view} />
+          {view.phase !== "complete" && <GameProgressView progress={view} />}
           {localTraining && <TrainingNotice flow={localTraining} />}
           {localTraining?.session ? (
             <TrainingStage flow={localTraining} />
@@ -314,7 +314,13 @@ export function OnlineGame({
                   />
                 )
               ) : (
-                <OnlineQuiz view={view} busy={busy} pendingChoice={pendingChoice} act={act} />
+                <OnlineQuiz
+                  key={view.revision}
+                  view={view}
+                  busy={busy}
+                  pendingChoice={pendingChoice}
+                  act={act}
+                />
               )}
             </GameStage>
           )}

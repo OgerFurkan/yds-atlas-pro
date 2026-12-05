@@ -4,7 +4,7 @@ import {
   type TrainingAction,
   trainingBatchSize,
 } from "@yds-atlas/shared";
-import { isTrainingPhase, openTraining } from "@yds-atlas/shared/training-engine";
+import { isLessonPhase, openTraining } from "@yds-atlas/shared/training-engine";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { ApiError } from "@/shared/api/api-client";
 import { getStorageScope } from "@/shared/lib/storage-scope";
@@ -18,16 +18,20 @@ import {
   writeTrainingJournal,
 } from "../model/training-journal";
 import type { useOnlineAssessment } from "./use-online-assessment";
+import { useTrainingLease } from "./use-training-lease";
 
 type Flow = {
   id: string;
   base?: GameSession;
+  dailyFinal?: true;
   journal: TrainingJournal;
   recovering?: true;
 };
 type Problem = "network" | "conflict" | "storage";
+const batchDelayMs = 420;
 
 export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, owner?: string) {
+  const lease = useTrainingLease(owner, online.view?.id);
   const flow = useRef<Flow | undefined>(undefined);
   const [session, setSession] = useState<GameSession>();
   const [problem, setProblem] = useState<Problem>();
@@ -42,7 +46,11 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
   const display = useRef<GameSession | undefined>(undefined);
   const firstPick = useRef<{ side: "left" | "right"; id: string } | undefined>(undefined);
 
-  const current = () => active.current && owner !== undefined && owner === getStorageScope();
+  const current = () =>
+    active.current &&
+    lease.status === "ready" &&
+    owner !== undefined &&
+    owner === getStorageScope();
   function present(next?: GameSession) {
     display.current = next;
     setSession(next);
@@ -109,12 +117,12 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       cancel &&
       command.training &&
       confirmed.status === "active" &&
-      !isTrainingPhase(confirmed.phase)
+      !isLessonPhase(confirmed.phase, value.dailyFinal)
     ) {
       if (persist(value, { revision: confirmed.revision, steps: [], cancel })) void flush();
       return;
     }
-    if (confirmed.status !== "active" || !isTrainingPhase(confirmed.phase)) {
+    if (confirmed.status !== "active" || !isLessonPhase(confirmed.phase, value.dailyFinal)) {
       if (!persist(value, { revision: confirmed.revision, steps: [] })) return;
       flow.current = undefined;
       finalReached.current = false;
@@ -142,11 +150,24 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     if (!persist(value, { revision: confirmed.revision, steps: rest, cancel })) return;
     value.base = base;
     value.recovering = undefined;
-    if (rest.length || cancel) void flush();
+    scheduleFlush(value);
+  }
+
+  function scheduleFlush(value: Flow) {
+    if (inFlight.current || (!value.journal.steps.length && !value.journal.cancel)) return;
+    if (
+      finalReached.current ||
+      value.journal.cancel ||
+      value.journal.steps.length >= trainingBatchSize
+    ) {
+      void flush();
+    } else if (!timer.current) {
+      timer.current = setTimeout(() => void flush(), batchDelayMs);
+    }
   }
 
   function adopt(view: OnlineView | null) {
-    if (!owner || !view || inFlight.current || blocked.current) return;
+    if (!current() || !owner || !view || inFlight.current || blocked.current) return;
     const previous = flow.current;
     if (
       previous?.id === view.id &&
@@ -160,7 +181,8 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       const journal = readTrainingJournal(owner, view.id) ?? { revision: view.revision, steps: [] };
       const replay = journal.sent?.training?.length ?? (journal.sent ? 1 : 0);
       const recovering = journal.sent && view.revision === journal.revision + replay;
-      if (!view.training) {
+      const snapshot = view.dailyFinalSnapshot ?? view.training;
+      if (!snapshot) {
         if (recovering) {
           flow.current = { id: view.id, journal, recovering: true };
           finalReached.current = true;
@@ -169,7 +191,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
         }
         return;
       }
-      const base = openTraining(view.training);
+      const base = openTraining(snapshot);
       const seed = applyTrainingSteps(
         base,
         recovering ? journal.steps.slice(replay) : journal.steps,
@@ -177,6 +199,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       flow.current = {
         id: view.id,
         base,
+        dailyFinal: snapshot.dailyFinal,
         journal,
         ...(recovering && { recovering: true as const }),
       };
@@ -188,7 +211,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       }
       firstPick.current = undefined;
       present(seed.visible);
-      finalReached.current = !isTrainingPhase(seed.state.phase);
+      finalReached.current = !isLessonPhase(seed.state.phase, seed.state.dailyFinal);
       setAwaitingFinal(finalReached.current);
       setCancelling(Boolean(journal.cancel));
       void flush();
@@ -202,8 +225,8 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     void flush();
   });
   useEffect(() => {
-    onView(online.view);
-  }, [online.view]);
+    if (lease.status === "ready") onView(online.view);
+  }, [online.view, lease.status]);
   useEffect(() => {
     active.current = true;
     window.addEventListener("online", retryOnline);
@@ -214,13 +237,14 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     };
   }, []);
 
-  function act(step: TrainingAction) {
+  function act(step: TrainingAction, rendered?: GameSession) {
     const value = flow.current;
     const shown = display.current;
     if (
       !current() ||
       !value ||
       !shown ||
+      (rendered !== undefined && shown !== rendered) ||
       blocked.current ||
       value.journal.cancel ||
       value.recovering ||
@@ -236,12 +260,10 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
       return;
     firstPick.current = undefined;
     present(next.visible);
-    const final = !isTrainingPhase(next.state.phase);
+    const final = !isLessonPhase(next.state.phase, next.state.dailyFinal);
     finalReached.current = final;
     setAwaitingFinal(final);
-    if (final || value.journal.steps.length >= trainingBatchSize) void flush();
-    else if (!timer.current && !inFlight.current)
-      timer.current = setTimeout(() => void flush(), 220);
+    scheduleFlush(value);
   }
 
   function match(side: "left" | "right", id: string) {
@@ -300,5 +322,5 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     }
   }
 
-  return { session, problem, awaitingFinal, cancelling, act, match, flush, cancel, retry };
+  return { session, problem, awaitingFinal, cancelling, act, match, flush, cancel, retry, lease };
 }

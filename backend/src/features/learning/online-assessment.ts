@@ -177,6 +177,7 @@ export async function onlineAssessment(
       ),
       day: start.day,
       trainingSeed: crypto.randomUUID(),
+      dailyFinal: start.dayStudy,
     };
     return db.begin(async (tx) => {
       await tx`select pg_advisory_xact_lock(hashtextextended(${owner}::text,901))`;
@@ -200,7 +201,15 @@ export async function onlineAssessment(
   const cmd =
     request.method === "POST" ? onlineCommandSchema.parse(await readJson(request, 2048)) : null;
   const timing = ctx.matchingTiming;
-  if (cmd && (cmd.action.kind === "match-pair" || cmd.study || cmd.pairs || cmd.training)) {
+  if (
+    cmd &&
+    (cmd.action.kind === "match-pair" ||
+      cmd.action.kind === "choose" ||
+      cmd.action.kind === "confidence-next" ||
+      cmd.study ||
+      cmd.pairs ||
+      cmd.training)
+  ) {
     if (timing) timing.matching = true;
     const view = await saveStudyProgress(db, owner, id, cmd, timing);
     if (view) return view;

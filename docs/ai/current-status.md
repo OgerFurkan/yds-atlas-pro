@@ -1,5 +1,17 @@
 # Güncel çalışma durumu
 
+## 5 Aralık 2026 · Günlük finalde yerel değerlendirme
+
+- Önceki aday manuel kabulden çekildi. Yeni günlük plan oturumları eğitim ve finalde aynı ders paketini ve sıralı kayıt kuyruğunu kullanır. İçerik, hesaba atanmış mevcut kelimelerle sınırlıdır.
+- Günlük finalin görünür geri bildirimi ve bir sonraki adıma geçiş yerelde çalışır. Sonuç ekranı sunucunun onayını bekleyen durumu hemen gösterir. Puan ve öğrenme kaydı yalnız sunucu kendi ders anlık görüntüsünü yeniden oynattığında oluşur.
+- Başka değerlendirmeler ve önceden açılmış oturumlar mevcut politikalarını kullanır. Performans ve servis kabulü için nihai LATEST kanıtlarını kullan. Manuel kabul ve STAGING bu çalışmanın dışında.
+
+## 5 Aralık 2026 · Lesson Package ve final gecikmesi
+
+- STAGING `95c1eaa` teknik eğitim ölçümünde p95 14 ms verdi. Kullanıcı nadir Devam beklemesi nedeniyle manuel kabulü reddetti. Tam ürün kabulünde son kontrol kullanılabilirliği, p99 ve maksimum ile sunucu onayı ayrı ölçülür.
+- LOCAL aday, mevcut anlık görüntüyü sürümlendirir ve eğitim günlüğünü tarayıcı kilidiyle yeniden açılabilir hale getirir. Doğru final yanıtında güven ve Devam tek komutta gönderilir. Eşleştirmede yalnız hesaba ait tek anlamlı tahminler yerel olarak gösterilir.
+- Gizli soru doğrulaması ve resmî sonuç sunucuda kalır. Güncel kesin kaynak ve gerçek LOCAL ölçümleri teslim makbuzundadır. STAGING ve PROD ayrı onaya bağlıdır.
+
 ## 5 Aralık 2026 · Non-Blocking Learning Flow LOCAL
 
 - Exact başlangıç ağacı `59999453381c861667e7cbd1561f36d979211a39`. Yeni çevrimiçi görevlerde eğitim akışı ve grup geçişleri mevcut oyun motoruyla yerelde sürer. Sınırlı ve sıralı kayıt, hesap ve oturum kurallarını uygulayan mevcut sunucuya gider.

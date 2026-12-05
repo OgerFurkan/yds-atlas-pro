@@ -6,7 +6,7 @@ import {
   trainingActionSchema,
   trainingBatchSize,
 } from "@yds-atlas/shared";
-import { applyTrainingAction, isTrainingPhase } from "@yds-atlas/shared/training-engine";
+import { applyTrainingAction, isLessonPhase } from "@yds-atlas/shared/training-engine";
 import { z } from "zod";
 
 export const maxTrainingPending = 2048;
@@ -36,7 +36,7 @@ export function applyTrainingSteps(base: GameSession, steps: readonly TrainingAc
   for (const step of steps) {
     const next = applyTrainingAction(state, step);
     if (next === state) return;
-    if (isTrainingPhase(next.phase)) visible = next;
+    if (isLessonPhase(next.phase, next.dailyFinal) || next.dailyFinal) visible = next;
     state = next;
   }
   return { state, visible };
@@ -47,7 +47,8 @@ function key(owner: string, session: string) {
 }
 
 export function readTrainingJournal(owner: string, session: string): TrainingJournal | undefined {
-  const input = sessionStorage.getItem(key(owner, session));
+  const target = key(owner, session);
+  const input = journalStorage().getItem(target) ?? sessionStorage.getItem(target);
   if (input === null) return;
   const journal = journalSchema.parse(JSON.parse(input));
   if (
@@ -62,17 +63,25 @@ export function readTrainingJournal(owner: string, session: string): TrainingJou
   return journal;
 }
 
+function journalStorage() {
+  return navigator.locks ? localStorage : sessionStorage;
+}
+
 export function writeTrainingJournal(owner: string, session: string, journal: TrainingJournal) {
   const target = key(owner, session);
+  const storage = journalStorage();
   if (journal.steps.length || journal.sent || journal.cancel)
-    sessionStorage.setItem(target, JSON.stringify(journal));
-  else sessionStorage.removeItem(target);
+    storage.setItem(target, JSON.stringify(journal));
+  else storage.removeItem(target);
+  if (storage !== sessionStorage) sessionStorage.removeItem(target);
 }
 
 export function archiveTrainingJournal(owner: string, session: string) {
   const target = key(owner, session);
-  const draft = sessionStorage.getItem(target);
+  const storage = journalStorage();
+  const draft = storage.getItem(target) ?? sessionStorage.getItem(target);
   if (draft === null) return;
-  sessionStorage.setItem(`${target}/unconfirmed`, draft);
-  sessionStorage.removeItem(target);
+  storage.setItem(`${target}/unconfirmed`, draft);
+  storage.removeItem(target);
+  if (storage !== sessionStorage) sessionStorage.removeItem(target);
 }

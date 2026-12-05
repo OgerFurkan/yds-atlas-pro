@@ -1,6 +1,10 @@
 import type { GameSession, OnlineCommand, OnlineView, TrainingSnapshot } from "@yds-atlas/shared";
 import { advance, makeQuestion, recordAnswer } from "@yds-atlas/shared/game-engine";
-import { applyTrainingAction, isTrainingPhase } from "@yds-atlas/shared/training-engine";
+import {
+  applyTrainingAction,
+  isLessonPhase,
+  isTrainingPhase,
+} from "@yds-atlas/shared/training-engine";
 import { invalidAssessment } from "./assessment-scoring";
 import { onlineView, opaque, takeOnlineAction } from "./online-question";
 
@@ -47,9 +51,12 @@ export function projectStudyView(
 ): OnlineView {
   const view = onlineView(id, rev, status, state, accepted);
   if (status !== "active") return view;
-  if (mode === "resume" && state.trainingSeed && isTrainingPhase(state.phase)) {
+  if (mode === "resume" && state.trainingSeed && isLessonPhase(state.phase, state.dailyFinal)) {
     const training: TrainingSnapshot = {
       trainingSeed: state.trainingSeed,
+      lessonVersion: 1,
+      dailyFinal: state.dailyFinal,
+      ...(state.version === 3 && { scoringPolicy: "assessment-v3" }),
       version: state.version,
       day: state.day,
       phase: state.phase,
@@ -63,11 +70,14 @@ export function projectStudyView(
       matching: state.matching,
       answer: state.answer,
     };
-    // Only training content and an independent ordering seed leave the server.
-    view.training = training;
+    // Keep the legacy training field limited to its original phases.
+    // Daily lessons use owned words and a presentation seed. Official scoring state stays private.
+    if (isTrainingPhase(state.phase)) view.training = training;
+    else view.dailyFinalSnapshot = training;
   }
   if (mode === "training") return view;
-  if (state.phase === "matching") return { ...view, study: { pairs: true } };
+  if (state.phase === "matching" || view.educationalFinalMatching)
+    return { ...view, study: { pairs: true } };
   if (state.phase === "flashcards") {
     const cards: OnlineView[] = [];
     let cursor = state;
@@ -123,7 +133,11 @@ export function runStudyCommand(id: string, state: GameSession, cmd: OnlineComma
     return { state: takeOnlineAction(id, revision, state, action), revision: revision + 1 };
   let next = state;
   if (pairs) {
-    if (study || state.phase !== "matching" || action.kind !== "match-pair")
+    if (
+      study ||
+      (state.phase !== "matching" && !(state.phase === "final-matching" && state.trainingSeed)) ||
+      action.kind !== "match-pair"
+    )
       throw invalidAssessment();
     const original = onlineView(id, revision, "active", state);
     const pending = [action, ...pairs];

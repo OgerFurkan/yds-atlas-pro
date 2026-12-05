@@ -25,9 +25,13 @@ Hazır setin 100 cümlesi ve çevirileri editoryal içeriktir; Cambridge alınt�
 
 Doğru geri bildirimi yeşil, yanlış geri bildirimi kırmızıdır. Yanlış cevapta seçilen ve doğru yanıt karşılaştırılır. Her ikisinde kullanım notu, tam örnek, Türkçe çeviri ve telaffuz kontrolleri gösterilir. Sıraya ekleme gibi oyun motoru ayrıntıları kullanıcıya yazılmaz.
 
-Yeni çevrimiçi oturumda sunucu, seçilen eğitim içeriğini ve eğitim sıralaması için bağımsız bir tohum gönderir. Aynı oyun motoru Keşfet, eşleştirme, anlam, bağlam ve grup geçişlerini tarayıcıda yürütür. Sunucu en fazla 16 eğitim adımını tek revizyon denetimi ve tek atomik yazımla yeniden doğrular. Önceki oturumlar mevcut opak komut biçimiyle devam edebilir.
+Yeni çevrimiçi oturumda sunucu, seçilen kelimelerin anlık görüntüsünü, ders sürümünü ve bağımsız eğitim sıralama tohumunu gönderir. Mevcut oyun motoru Keşfet, eşleştirme, anlam, bağlam ve grup geçişlerini tarayıcıda yürütür. Sunucu en fazla 16 eğitim adımını bir komutta yeniden doğrular. İçerik seçimi, günlük kelime kotasından bağımsızdır ve geçerli çevrimiçi oturum sınırı 100 kelimedir.
 
-Geçici kayıt günlüğü hesap, oturum ve tarayıcı sekmesiyle sınırlıdır. Aynı sekmede yenilemede gönderilmiş komut aynı kimlikle denenir, kalan adımlar doğrulanmış revizyondan sürer. Revizyon çatışmasında taslak korunur ve kullanıcıya sunucudaki ilerlemeye dönme seçeneği verilir. Gizli değerlendirme soruları ve puanlama kuralları sunucuda kalır. Son eğitim grubundan finale geçiş, doğru yanıttan sonra açılan güven derecesi ve nihai sonuç doğrulanmış sunucu durumuna bağlıdır.
+Tarayıcı kilidi olan ortamlarda eğitim günlüğü hesap ve oturuma bağlı olarak sekme kapansa da korunur. Aynı cihazda tek sekme yazabilir. Kaybolan cevapta komut aynı kimlikle yeniden denenir. Farklı cihazlarda sunucu revizyonu geçerlidir ve çakışan taslak korunur. Tarayıcı kilidi olmayan ortamlar önceki sekme içi günlüğü kullanır.
+
+Puanlı final eşleştirmesinde kütüphane bilgisiyle tek anlamlı olarak doğrulanabilen çiftler yerel geri bildirim alabilir. Resmî eşleştirme ve yanlış deneme sayısı sunucuda hesaplanır. Gizli final soruları mevcut sunucu onayıyla açılır. Doğru yanıttan sonra güven derecesi seçimi hızlıdır ve Devam ile tek komutta kaydedilir. Sonuç ancak sunucu kaydı tamamlandığında kesinleşir. Önceki istemci ve oturumlar eski komutlarını kullanabilir.
+
+Yeni günlük plan oturumlarında final kişisel öğrenme değerlendirmesidir. Aynı ders paketi final eşleştirmesini, anlamı, bağlamı, hatırlama derecesini ve Devam adımlarını yerelde yürütür. Sunucu yalnız seçimleri ve adımları alır. Kayıtlı ders anlık görüntüsü üzerinden eşleşmeleri, doğru yanıtları ve katsayıları yeniden hesaplar. Son adımda puan doğrulanırken sonuç ekranı bekleme durumunu gösterir. Gizli değerlendirmeler ve önceki oturumlar kendi sözleşmelerini korur.
 
 ## Genel değerlendirme
 

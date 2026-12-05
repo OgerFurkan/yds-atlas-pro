@@ -82,6 +82,9 @@ export const enLearning = {
     matchCancelling: "Cancelling the task. Queued pairs will be discarded.",
     matchReview: "Unsent selections were cleared. Continue from the current board.",
     trainingSync: {
+      answered: "Your daily final answers are ready",
+      confirmingScore: "Your score will appear after the server verifies it.",
+      otherTab: "This task is open in another tab. Close that tab and try again.",
       network: "The connection was interrupted. Unsaved steps are kept in this tab.",
       conflict: "The account session changed. Unsent steps are kept in this tab.",
       storage: "Progress cannot be kept in this tab. Check your connection and browser settings.",

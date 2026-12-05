@@ -57,7 +57,12 @@ export function educationalMatching(
   view: OnlineView,
   words: readonly { word: string; meanings: readonly string[] }[],
 ) {
-  if (view.phase !== "matching" || view.status !== "active") return;
+  if (
+    view.status !== "active" ||
+    (view.phase !== "matching" &&
+      !(view.phase === "final-matching" && view.educationalFinalMatching))
+  )
+    return;
   const left = column(view, "left");
   const right = column(view, "right");
   if (!left.length || left.length !== right.length) return;

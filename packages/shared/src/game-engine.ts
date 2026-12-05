@@ -167,7 +167,8 @@ export function makeQuestion(session: GameSession) {
   const word = currentWord(session);
   if (!word || session.phase.endsWith("matching")) return null;
   const context = session.phase.endsWith("context");
-  const questionSeed = (!isFinal(session) && session.trainingSeed) || session.id;
+  const questionSeed =
+    ((!isFinal(session) || session.dailyFinal) && session.trainingSeed) || session.id;
   const attemptKey = `${session.phase}:${word.id}`;
   const attempt = session.attempts[attemptKey] ?? 0;
   const examples = usableExamples(word);
@@ -291,10 +292,10 @@ export function advance(session: GameSession, remembered = true): GameSession {
     next.phase === "complete"
       ? []
       : isFinal(next)
-        ? next.assessmentActions
+        ? next.assessmentActions || next.dailyFinal
           ? orderChoices(
               next.words.map((entry) => entry.id),
-              `${next.id}:${next.phase}`,
+              `${(next.dailyFinal && next.trainingSeed) || next.id}:${next.phase}`,
             )
           : shuffle(next.words.map((entry) => entry.id))
         : groupWords(next).map((entry) => entry.id);

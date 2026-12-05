@@ -64,6 +64,7 @@ export const gameSessionSchema = z.object({
   groupMatching: z.boolean().default(false),
   id: z.string(),
   trainingSeed: z.uuid().optional(),
+  dailyFinal: z.literal(true).optional(),
   words: z.array(sessionWordSchema).min(1),
   batchSize: z.union([z.literal(5), z.literal(10)]),
   groupIndex: z.number().int().min(0),

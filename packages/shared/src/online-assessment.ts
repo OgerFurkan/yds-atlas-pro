@@ -15,14 +15,16 @@ export const onlineStartSchema = z.strictObject({
 });
 const choiceToken = z.string().regex(/^[a-f0-9]{32}$/);
 
+const confidenceValue = z.union([z.literal(-10), z.literal(0), z.literal(20)]);
 export const onlineActionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("choose"), token: choiceToken }),
   z.strictObject({ kind: z.literal("match-pair"), left: choiceToken, right: choiceToken }),
   z.strictObject({ kind: z.literal("next") }),
   z.strictObject({
     kind: z.literal("confidence"),
-    value: z.union([z.literal(-10), z.literal(0), z.literal(20)]),
+    value: confidenceValue,
   }),
+  z.strictObject({ kind: z.literal("confidence-next"), value: confidenceValue }),
   z.strictObject({ kind: z.literal("cancel") }),
 ]);
 const studyToken = z.string().regex(/^[a-f0-9]{32}$/);
@@ -34,6 +36,7 @@ export const trainingBatchSize = 16;
 export const trainingActionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("next") }),
   z.strictObject({ kind: z.literal("retry") }),
+  z.strictObject({ kind: z.literal("confidence"), value: confidenceValue }),
   z.strictObject({ kind: z.literal("answer"), index: z.number().int().min(0).max(3) }),
   z.strictObject({
     kind: z.literal("pair"),
@@ -57,8 +60,11 @@ export type TrainingSnapshot = Pick<
   | "matching"
   | "answer"
 > & {
-  phase: "flashcards" | "matching" | "meaning" | "context";
+  phase: Exclude<GameSession["phase"], "complete">;
+  dailyFinal?: true;
   trainingSeed: string;
+  lessonVersion?: 1;
+  scoringPolicy?: "assessment-v3";
 };
 export const onlineCommandSchema = z.strictObject({
   command: z.uuid(),
@@ -120,9 +126,12 @@ export type OnlineView = {
   }[];
   feedback?: boolean;
   confidence?: boolean;
+  confidenceAdvance?: true;
+  educationalFinalMatching?: true;
   next?: boolean;
   results?: { word: string; meaning: string; score: number | null }[];
   training?: TrainingSnapshot;
+  dailyFinalSnapshot?: TrainingSnapshot;
   studyKey?: string;
   study?: {
     cards?: OnlineView[];

@@ -79,6 +79,9 @@ export const trLearning = {
     matchCancelling: "Görev iptal ediliyor. Sıradaki seçimler gönderilmeyecek.",
     matchReview: "Gönderilmeyen seçimler temizlendi. Güncel tahtadan devam et.",
     trainingSync: {
+      answered: "Günlük final yanıtların hazır",
+      confirmingScore: "Kesin puan sunucu doğrulamasından sonra görünecek.",
+      otherTab: "Bu görev başka bir sekmede açık. Oradaki sekmeyi kapattıktan sonra yeniden dene.",
       network: "Bağlantı kesildi. Bu oturumun kaydedilmeyen adımları bu sekmede korunuyor.",
       conflict: "Hesaptaki oturum değişti. Gönderilmemiş adımlar bu sekmede korunuyor.",
       storage: "Bu sekmede ilerlemeyi koruyamıyoruz. Bağlantıyı ve tarayıcı ayarlarını kontrol et.",

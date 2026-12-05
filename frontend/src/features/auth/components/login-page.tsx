@@ -1,4 +1,4 @@
-﻿import type { User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 import { ArrowLeft, BookOpen, CalendarCheck2, Flame } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -30,7 +30,7 @@ export function LoginPage({
     <div className="flex min-h-dvh flex-col bg-atlas-canvas">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-5 sm:px-6">
         <a href="#home" aria-label={t("auth.brandHome")} className="flex items-center gap-3">
-          <AtlasLogo className="size-10 shadow-sm" />
+          <AtlasLogo variant="compass" className="size-10 shadow-sm" />
           <span className="grid gap-1">
             <strong className="font-display text-lg leading-none text-atlas-navy">
               YDS Atlas <span className="text-atlas-orange">Pro</span>
@@ -46,7 +46,7 @@ export function LoginPage({
         </Button>
       </header>
       <main
-        className="auth-layout relative mx-auto my-auto grid w-[calc(100%-2rem)] max-w-5xl items-stretch overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-[0_24px_70px_rgba(9,38,59,0.12)] lg:min-h-[620px] lg:grid-cols-2"
+        className="auth-layout relative mx-auto my-auto grid w-[calc(100%-2rem)] max-w-5xl items-stretch overflow-hidden rounded-3xl border border-border bg-card shadow-atlas lg:min-h-[620px] lg:grid-cols-2"
         data-auth-mode={signup ? "signup" : "signin"}
       >
         <section

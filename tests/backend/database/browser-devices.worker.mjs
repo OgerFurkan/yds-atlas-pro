@@ -288,6 +288,7 @@ async function playAssessment(page, second) {
   const shown = new Set();
   const next = () => byText("Devam et");
   let interruption = false;
+  let nextStoneGate = false;
   let examplesChecked = false;
   let groupExamplesChecked = false;
   let finalExamplesChecked = false;
@@ -387,6 +388,79 @@ async function playAssessment(page, second) {
         finalExamplesChecked = true;
       }
       action = view.confidence ? byText("Kolay hatırladım") : next();
+    }
+
+    if (
+      interruption &&
+      !nextStoneGate &&
+      view.phase === "matching" &&
+      view.matchPair &&
+      view.done < 4
+    ) {
+      nextStoneGate = true;
+      const route = "**/api/learning/online/" + view.id;
+      const nextStone = view.choices.find(
+        (entry) =>
+          entry.side === "left" &&
+          !entry.matched &&
+          entry.token !==
+            view.choices.find((choice) => choice.side === "left" && !choice.matched)?.token,
+      );
+      assert.ok(nextStone);
+      const nextTile = board()
+        .locator("[data-matching-side=left]")
+        .filter({ has: page.getByText(nextStone.text, { exact: true }) });
+      const background = () => nextTile.evaluate((node) => getComputedStyle(node).backgroundColor);
+      const neutral = await background();
+      let release;
+      const hold = new Promise((resolve) => {
+        release = resolve;
+      });
+      await page.route(
+        route,
+        async (r) => {
+          if (r.request().method() === "POST") await hold;
+          await r.continue();
+        },
+        { times: 1 },
+      );
+      const request = page.waitForRequest(
+        (r) => r.method() === "POST" && new URL(r.url()).pathname === root + "/" + view.id,
+      );
+      const ack = response(page, "POST");
+      try {
+        await action.click();
+        await request;
+        assert.equal(await nextTile.isEnabled(), true);
+        const selectedMs = await nextTile.evaluate(
+          (node) =>
+            new Promise((resolve, reject) => {
+              node.addEventListener(
+                "click",
+                () => {
+                  const at = performance.now();
+                  requestAnimationFrame(() => {
+                    if (node.getAttribute("aria-pressed") === "true")
+                      resolve(performance.now() - at);
+                    else reject(new Error("Draft did not paint"));
+                  });
+                },
+                { once: true, capture: true },
+              );
+              node.click();
+            }),
+        );
+        assert.ok(selectedMs <= 100, `Next stone paint: ${selectedMs} ms`);
+        assert.notEqual(await background(), neutral);
+        assert.equal(await board().locator("[data-pending=true]").count(), 2);
+      } finally {
+        release();
+      }
+      view = await (await ack).json();
+      await board().locator("[data-pending=true]").first().waitFor({ state: "hidden" });
+      assert.equal(await nextTile.getAttribute("aria-pressed"), "true");
+      assert.equal(view.feedback, true);
+      continue;
     }
 
     if (!interruption && view.phase === "matching") {

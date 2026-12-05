@@ -17,6 +17,7 @@ import type { SQL } from "bun";
 import { z } from "zod";
 import { databaseError, HttpError } from "../../shared/errors";
 import { readJson } from "../../shared/http";
+import { matchingTransaction } from "../../shared/matching-timing";
 import type { RequestContext } from "../../shared/supabase";
 import { mapWord } from "../words/word-service";
 import { invalidAssessment } from "./assessment-scoring";
@@ -147,40 +148,51 @@ export async function onlineAssessment(
     throw new HttpError(405, "İşlem desteklenmiyor.");
   const cmd =
     request.method === "POST" ? onlineCommandSchema.parse(await readJson(request, 2048)) : null;
-  return db.begin(async (tx) => {
-    const [row] =
-      await tx`select *,expires_at<=clock_timestamp() as expired,last_request=${cmd}::jsonb as same
+  const timing = cmd ? ctx.matchingTiming : undefined;
+  if (timing && cmd?.action.kind === "match-pair") timing.matching = true;
+  return matchingTransaction(
+    db,
+    async (tx) => {
+      const findRow = () =>
+        tx`select *,expires_at<=clock_timestamp() as expired,last_request=${cmd}::jsonb as same
       from atlas_account.online_assessments where user_id=${owner}::uuid and id=${id}::uuid for update`;
-    if (!row) throw new HttpError(404, "Değerlendirme bulunamadı.", "NOT_FOUND");
-    if (row.status === "active" && row.expired) {
-      await tx`update atlas_account.online_assessments set status='expired', revision=revision+1 where id=${id}::uuid`;
-      return project({ ...row, status: "expired", revision: row.revision + 1 }, tx, owner);
-    }
-    if (!cmd || (row.last_command === cmd.command && row.same)) return project(row, tx, owner);
-    if (
-      row.status !== "active" ||
-      row.revision !== cmd.revision ||
-      row.last_command === cmd.command
-    )
-      throw conflict();
-    const state = gameSessionSchema.parse(row.state);
-    const cancel = cmd.action.kind === "cancel";
-    const next = cancel ? state : takeOnlineAction(id, row.revision, state, cmd.action);
-    if (!cancel && next === state) throw invalidAssessment();
-    const status = cancel ? "cancelled" : next.phase === "complete" ? "complete" : "active";
-    await tx`update atlas_account.online_assessments set state=${next}::jsonb,status=${status},revision=revision+1,last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb where id=${id}::uuid`;
-    let accepted: Map<string, number> | undefined;
-    if (status === "complete") {
-      // Only a completed, server-generated transcript enters the legacy results/history transaction.
-      const completed = {
-        ...next,
-        id,
-        assessmentActions: [],
-        assessmentVersions: row.word_versions ?? {},
-      };
-      await tx`select public.atlas_store_learning_session(${owner}::uuid,${id}::uuid,${completed}::jsonb,0,true)`;
-      accepted = await recordedScores(tx, owner, id, 1);
-    }
-    return onlineView(id, row.revision + 1, status, next, accepted);
-  });
+      const [row] = await (timing ? timing.measure("row_lock", findRow) : findRow());
+      if (timing && typeof row?.state?.phase === "string" && row.state.phase.endsWith("matching"))
+        timing.matching = true;
+      if (!row) throw new HttpError(404, "Değerlendirme bulunamadı.", "NOT_FOUND");
+      if (row.status === "active" && row.expired) {
+        await tx`update atlas_account.online_assessments set status='expired', revision=revision+1 where id=${id}::uuid`;
+        return project({ ...row, status: "expired", revision: row.revision + 1 }, tx, owner);
+      }
+      if (!cmd || (row.last_command === cmd.command && row.same)) return project(row, tx, owner);
+      if (
+        row.status !== "active" ||
+        row.revision !== cmd.revision ||
+        row.last_command === cmd.command
+      )
+        throw conflict();
+      const state = gameSessionSchema.parse(row.state);
+      const cancel = cmd.action.kind === "cancel";
+      const next = cancel ? state : takeOnlineAction(id, row.revision, state, cmd.action);
+      if (!cancel && next === state) throw invalidAssessment();
+      const status = cancel ? "cancelled" : next.phase === "complete" ? "complete" : "active";
+      const save = () =>
+        tx`update atlas_account.online_assessments set state=${next}::jsonb,status=${status},revision=revision+1,last_command=${cmd.command}::uuid,last_request=${cmd}::jsonb where id=${id}::uuid`;
+      await (timing ? timing.measure("sql", save) : save());
+      let accepted: Map<string, number> | undefined;
+      if (status === "complete") {
+        // Only a completed, server-generated transcript enters the legacy results/history transaction.
+        const completed = {
+          ...next,
+          id,
+          assessmentActions: [],
+          assessmentVersions: row.word_versions ?? {},
+        };
+        await tx`select public.atlas_store_learning_session(${owner}::uuid,${id}::uuid,${completed}::jsonb,0,true)`;
+        accepted = await recordedScores(tx, owner, id, 1);
+      }
+      return onlineView(id, row.revision + 1, status, next, accepted);
+    },
+    timing,
+  );
 }

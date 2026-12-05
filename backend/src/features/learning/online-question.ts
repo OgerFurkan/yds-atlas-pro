@@ -93,6 +93,7 @@ export function onlineView(
     );
     if (!board.selectedLeft && !board.selectedRight && board.feedback?.correct !== false)
       view.matchPair = true;
+    if (board.feedback?.correct === false) view.matchRetryPair = true;
     view.feedback = board.feedback?.correct;
     view.moreMatches = state.queue.length > 0;
     if (board.feedback?.correct) {
@@ -139,7 +140,8 @@ export function takeOnlineAction(
   const view = onlineView(id, revision, "active", state);
   if (action.kind === "match-pair") {
     const board = state.matching;
-    if (!board || !view.matchPair || view.next) throw invalidAssessment();
+    if (!board || (!view.matchRetryPair && (!view.matchPair || view.next)))
+      throw invalidAssessment();
     const indexFor = (side: "left" | "right", token: string) =>
       (view.choices ?? [])
         .filter((choice) => choice.side === side)
@@ -147,8 +149,10 @@ export function takeOnlineAction(
     const left = indexFor("left", action.left);
     const right = indexFor("right", action.right);
     if (left < 0 || right < 0) throw invalidAssessment();
-    const selected = selectMatching(state, "left", board.left[left]);
-    if (selected === state) throw invalidAssessment();
+    // Resolve tokens against the current revision before clearing the wrong pair.
+    const ready = view.matchRetryPair ? retryMatching(state) : state;
+    const selected = selectMatching(ready, "left", board.left[left]);
+    if (selected === ready) throw invalidAssessment();
     return selectMatching(selected, "right", board.right[right]);
   }
   if (action.kind === "choose") {

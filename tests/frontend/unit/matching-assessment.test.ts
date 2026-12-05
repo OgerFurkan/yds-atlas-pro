@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import {
+  onlineView,
+  takeOnlineAction,
+} from "../../../backend/src/features/learning/online-question";
+import {
+  matchDraft,
+  visibleMatchDraft,
+} from "../../../frontend/src/features/learning-game/model/online-match-draft";
+import {
   assessmentScore,
   emptyAssessment,
 } from "../../../frontend/src/features/learning-game/model/assessment";
@@ -77,6 +85,61 @@ describe("matching and knowledge assessment", () => {
     const before = session;
     expect(selectMatching(session, "right", leftId)).toBe(before);
     expect(selectMatching(session, "left", "unknown")).toBe(before);
+  });
+
+  test("atomic retry validates current revision tokens and preserves the legacy score contract", () => {
+    const state = matchingSession(3);
+    const board = state.matching!;
+    const initial = onlineView("synthetic", 10, "active", state);
+    const token = (view: typeof initial, side: "left" | "right", id: string) =>
+      view.choices!.filter((item) => item.side === side)[board[side].indexOf(id)].token;
+    const pair = (view: typeof initial, left: string, right: string) => ({
+      kind: "match-pair" as const,
+      left: token(view, "left", left),
+      right: token(view, "right", right),
+    });
+    const [first, second] = board.left;
+    const wrong = takeOnlineAction("synthetic", 10, state, pair(initial, first, second));
+    const feedback = onlineView("synthetic", 11, "active", wrong);
+    expect(feedback.matchRetryPair).toBe(true);
+    expect(feedback.next).toBe(true);
+    expect(feedback.matchPair).toBeUndefined();
+    expect(() => takeOnlineAction("synthetic", 11, wrong, pair(initial, first, first))).toThrow();
+    const saved = takeOnlineAction("synthetic", 11, wrong, pair(feedback, first, first));
+    const cleared = takeOnlineAction("synthetic", 11, wrong, { kind: "next" });
+    const ready = onlineView("synthetic", 12, "active", cleared);
+    expect(saved).toEqual(takeOnlineAction("synthetic", 12, cleared, pair(ready, first, first)));
+    expect(saved.finalTotal).toBe(1);
+    expect(saved.finalCorrect).toBe(0);
+    expect(saved.assessment[first].matchingErrors).toBe(1);
+  });
+
+  test("pending next stone binds to the next confirmed matching revision only", () => {
+    const state = matchingSession(3);
+    const initial = onlineView("synthetic", 10, "active", state);
+    const left = initial.choices!.filter((item) => item.side === "left");
+    const right = initial.choices!.filter((item) => item.side === "right");
+    const firstId = state.matching!.left[0];
+    const correct = state.matching!.right.indexOf(firstId);
+    const draft = matchDraft(initial, "left", left[1].token, {
+      left: left[0].token,
+      right: right[correct].token,
+    });
+    const saved = selectMatching(selectMatching(state, "left", firstId), "right", firstId);
+    const confirmed = onlineView("synthetic", 11, "active", saved);
+    expect(visibleMatchDraft(confirmed, draft, false)).toEqual({
+      revision: 11,
+      side: "left",
+      token: confirmed.choices![1].token,
+    });
+    expect(visibleMatchDraft({ ...confirmed, revision: 12 }, draft, false)).toBeNull();
+    expect(visibleMatchDraft({ ...confirmed, feedback: false }, draft, false)).toBeNull();
+    expect(visibleMatchDraft({ ...confirmed, status: "cancelled" }, draft, false)).toBeNull();
+    const otherId = state.matching!.left[2];
+    const conflicting = selectMatching(selectMatching(state, "left", otherId), "right", otherId);
+    expect(
+      visibleMatchDraft(onlineView("synthetic", 11, "active", conflicting), draft, false),
+    ).toBeNull();
   });
 
   test("repeated selection stays selected and survives serialization without reshuffling", () => {

@@ -14,6 +14,7 @@ import { type Dependencies, type RouteContext, unmatchedRoute } from "./routes/r
 import { wordsRoutes } from "./routes/words-routes";
 import { errorResponse } from "./shared/error-response";
 import { HttpError } from "./shared/errors";
+import { MatchingTiming } from "./shared/matching-timing";
 import { authenticate } from "./shared/supabase";
 
 const domainRoutes = [
@@ -43,7 +44,7 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
       .filter(Boolean),
   );
 
-  const handle = async (request: Request): Promise<Response> => {
+  const handle = async (request: Request, timing?: MatchingTiming): Promise<Response> => {
     const requestId = crypto.randomUUID();
     const origin = request.headers.get("origin");
     const { beginAi, release } = admitAi(request.signal);
@@ -72,7 +73,8 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
       const discovery = await discoveryPublicRoute(request, path, headers, config);
       if (discovery) return discovery;
       if (!path.startsWith("/api/")) throw new HttpError(404, "İstek bulunamadı.", "NOT_FOUND");
-      const ctx = await (dependencies.authenticate?.(request) ?? authenticate(request, config));
+      const ctx = await (dependencies.authenticate?.(request) ??
+        authenticate(request, config, timing));
       const route = {
         request,
         requestId,
@@ -99,7 +101,23 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
   };
   return async (request: Request) => {
     const started = performance.now();
-    const response = await handle(request);
+    const timing =
+      config.ATLAS_ENV !== "prod" &&
+      config.ATLAS_MATCH_TIMING === "true" &&
+      request.method === "POST" &&
+      /^\/api\/learning\/online\/[a-f0-9-]{36}$/.test(new URL(request.url).pathname)
+        ? new MatchingTiming()
+        : undefined;
+    const response = await handle(request, timing);
+    if (timing?.matching) {
+      timing.record("http", started);
+      response.headers.set("Server-Timing", timing.header());
+      if (response.headers.has("Access-Control-Allow-Origin"))
+        response.headers.set(
+          "Access-Control-Expose-Headers",
+          "Retry-After, Server-Timing, X-Request-Id",
+        );
+    }
     operations.observe(response.status, performance.now() - started);
     return response;
   };

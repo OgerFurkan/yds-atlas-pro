@@ -82,6 +82,7 @@ export function MatchingView({
   pendingChoice,
   pendingPair,
   draftChoice,
+  draftSide,
   onSelect,
   onRetry,
   onNext,
@@ -99,6 +100,7 @@ export function MatchingView({
   pendingChoice?: string;
   pendingPair?: { left: string; right: string };
   draftChoice?: string;
+  draftSide?: "left" | "right";
   onSelect: (side: "left" | "right", id: string) => void;
   onRetry: () => void;
   onNext: () => void;
@@ -185,7 +187,11 @@ export function MatchingView({
                   aria-pressed={locallySelected || pending || selected}
                   data-pending={pending || undefined}
                   aria-label={`${t(side === "left" ? "game.leftWord" : "game.rightWord")}: ${text}${matched ? `, ${t("game.paired")}` : ""}`}
-                  disabled={busy || matched || feedback === false}
+                  disabled={
+                    matched ||
+                    feedback === false ||
+                    (busy && (!pendingPair || pending || (!!draftSide && draftSide !== side)))
+                  }
                   onClick={() => onSelect(side, id)}
                   className={cn(
                     "flex min-h-17 min-w-0 cursor-pointer items-center justify-center gap-2 rounded-xl border-2 px-3 py-4 text-center text-sm font-semibold shadow-[0_2px_0_var(--color-border)] transition-colors motion-safe:active:translate-y-0.5 disabled:cursor-default sm:min-h-19 sm:text-base",

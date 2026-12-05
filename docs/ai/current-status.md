@@ -1,5 +1,12 @@
 # Güncel çalışma durumu
 
+## 5 Aral?k 2026 ? Release B.1.1 e?le?tirme etkile?imi
+
+- LOCAL hotfix, PROD `8c11c71` kaynak taban?ndan ayr?ld?. Onay bekleyen e?le?tirme ?ifti korunurken sonraki uygun ta? yerelde se?ilebilir. Yeni revizyonda se?im g?ncel tahtaya g?re do?rulan?r. Bir seferde tek sunucu komutu g?nderilir.
+- Yanl?? e?le?meden sonra g?r?n?m yerelde a??l?r. Sunucu, yeni ?ifti do?rularken yanl?? ?iftin s?f?rlamas?n? ayn? i?lemde uygular. Eski istemcinin `next` komutu ve eski sunucuya geri d?n?? davran??? korunur.
+- LOCAL/PRE faz telemetrisi iste?e ba?l?d?r. Sat?r kilidi dahil SQL s?releri ile taray?c? ACK s?releri ayr? ?l??l?r. Hosted kaynak, normal a? gecikmesi ve yay?n kabul? ayr? kap?lard?r. PROD de?i?ikli?i yok.
+
+
 ## 4 Aralık 2026 · Release B.1 güvenli LOCAL hotfix
 
 - Release A `5fafb858` tabanında eşleştirmede ilk seçim, tek komutla çift doğrulaması, bekleyen öğrenme eylemlerinin görsel geri bildirimi ve Inspector hedef sözcük algılaması izole edildi. Önceki backend çift komutunu reddederse açık yeni sekme tahtayı yeniden okur. Kaydedilmiş soru biçimi ve eski istemci komutları korunur.

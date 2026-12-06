@@ -1,0 +1,874 @@
+[
+  {
+    "id": "yds-01",
+    "prompt": "The new drainage channels were designed to _____ the severity of seasonal flooding.",
+    "choices": [
+      {
+        "term": "mitigate",
+        "tr": "etkisini azaltmak"
+      },
+      {
+        "term": "document",
+        "tr": "belgelemek"
+      },
+      {
+        "term": "forecast",
+        "tr": "tahmin etmek"
+      },
+      {
+        "term": "measure",
+        "tr": "ölçmek"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "mitigate, zaten var olan bir zararın veya etkinin şiddetini azaltmaktır.",
+      "en": "Mitigate means to reduce the severity of an existing harm or effect."
+    },
+    "translation": "Yeni drenaj kanalları, mevsimsel sellerin şiddetini azaltmak için tasarlandı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-02",
+    "prompt": "To make the two samples comparable, the researcher had to _____ the same criteria to both.",
+    "choices": [
+      {
+        "term": "revoke",
+        "tr": "yürürlükten kaldırmak"
+      },
+      {
+        "term": "apply",
+        "tr": "uygulamak"
+      },
+      {
+        "term": "withhold",
+        "tr": "esirgemek"
+      },
+      {
+        "term": "discard",
+        "tr": "bir kenara atmak"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Apply criteria to, ölçütleri iki gruba aynı şekilde uygulamayı anlatır.",
+      "en": "Apply criteria to means to use the same standards for both groups."
+    },
+    "translation": "İki örneklemi kıyaslanabilir kılmak için araştırmacı aynı ölçütleri ikisine de uygulamak zorundaydı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-03",
+    "prompt": "As a checklist of required explanations, the summary is _____: two of the three explanations are missing.",
+    "choices": [
+      {
+        "term": "accurate",
+        "tr": "doğru"
+      },
+      {
+        "term": "concise",
+        "tr": "özlü"
+      },
+      {
+        "term": "incomplete",
+        "tr": "eksik"
+      },
+      {
+        "term": "coherent",
+        "tr": "tutarlı"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "en": "The missing explanations mean the summary does not fully cover the assignment.",
+      "tr": "İki açıklamanın eksikliği, özetin istenen kapsamı karşılamadığını gösterir."
+    },
+    "translation": "Zorunlu açıklamalar açısından özet eksiktir: üç açıklamadan ikisi yok.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-04",
+    "prompt": "Since neither insurer will pay for the damage, the owners must _____ the full cost of repairs themselves.",
+    "choices": [
+      {
+        "term": "recover",
+        "tr": "geri almak"
+      },
+      {
+        "term": "estimate",
+        "tr": "tahmin etmek"
+      },
+      {
+        "term": "refund",
+        "tr": "iade etmek"
+      },
+      {
+        "term": "bear",
+        "tr": "üstlenmek"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Bear the cost, bir masrafı kendi kaynaklarıyla karşılamak anlamına gelir.",
+      "en": "To bear the cost is to shoulder the expense yourself."
+    },
+    "translation": "İki sigortacı da hasarı ödemeyeceği için maliklerin onarım ücretinin tamamını kendilerinin üstlenmesi gerekiyor.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-05",
+    "prompt": "The footprints were too faint to _____ whether they had been made by a fox or a dog.",
+    "choices": [
+      {
+        "term": "determine",
+        "tr": "belirlemek"
+      },
+      {
+        "term": "assume",
+        "tr": "varsaymak"
+      },
+      {
+        "term": "recall",
+        "tr": "hatırlamak"
+      },
+      {
+        "term": "predict",
+        "tr": "öngörmek"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "Ayak izlerinden iki olasılıktan hangisinin doğru olduğunu saptama anlamı gerekiyor.",
+      "en": "The sentence requires establishing which of two alternatives is true from the tracks."
+    },
+    "translation": "Ayak izleri, tilkiye mi yoksa köpeğe mi ait olduklarını belirleyemeyecek kadar silikti.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-06",
+    "prompt": "Only approved staff may open the records. Encryption prevents _____ access to this confidential information.",
+    "choices": [
+      {
+        "term": "repeated",
+        "tr": "tekrarlanan"
+      },
+      {
+        "term": "unauthorized",
+        "tr": "yetkisiz"
+      },
+      {
+        "term": "official",
+        "tr": "resmî"
+      },
+      {
+        "term": "temporary",
+        "tr": "geçici"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Şifreleme, izin olmadan erişimi önlemeyi amaçlar.",
+      "en": "The point of encryption here is to prevent access without permission."
+    },
+    "translation": "Kayıtları yalnız yetkili personel açabilir. Şifreleme, bu gizli bilgilere yetkisiz erişimi önler.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-07",
+    "prompt": "After the appeal, the policy ceased to have any legal effect because the authority formally _____ it.",
+    "choices": [
+      {
+        "term": "revised",
+        "tr": "gözden geçirilmiş"
+      },
+      {
+        "term": "reviewed",
+        "tr": "incelenmiş"
+      },
+      {
+        "term": "revoked",
+        "tr": "yürürlükten kaldırılmış"
+      },
+      {
+        "term": "approved",
+        "tr": "onaylanmış"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Artık hukuki etkisi olmayan kural yürürlükten kaldırılmıştır.",
+      "en": "A policy stripped of all legal effect has been revoked."
+    },
+    "translation": "İtirazdan sonra yetkili makam politikayı resmen yürürlükten kaldırdığı için politika hukuki etkisini yitirdi.",
+    "level": "B2",
+    "libraryTerm": "revoke"
+  },
+  {
+    "id": "yds-08",
+    "prompt": "An official who owns shares in a bidder is expected to _____ from voting on the contract.",
+    "choices": [
+      {
+        "term": "benefit",
+        "tr": "yararlanmak"
+      },
+      {
+        "term": "depart",
+        "tr": "ayrılmak"
+      },
+      {
+        "term": "profit",
+        "tr": "kâr elde etmek"
+      },
+      {
+        "term": "abstain",
+        "tr": "çekimser kalmak"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Abstain from voting, oylamaya katılmamak demektir.",
+      "en": "To abstain from voting is to decline to cast a vote."
+    },
+    "translation": "Teklif veren şirkette hissesi olan memurun sözleşme oylamasında çekimser kalması beklenir.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-09",
+    "prompt": "A control group is _____ when the aim is to separate the treatment effect from normal changes over time.",
+    "choices": [
+      {
+        "term": "essential",
+        "tr": "vazgeçilmez"
+      },
+      {
+        "term": "optional",
+        "tr": "isteğe bağlı"
+      },
+      {
+        "term": "incidental",
+        "tr": "rastlantısal"
+      },
+      {
+        "term": "irrelevant",
+        "tr": "ilgisiz"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "İki etkiyi birbirinden ayırabilmek için kontrol grubu zorunludur.",
+      "en": "A control group is necessary to separate those two effects."
+    },
+    "translation": "Tedavinin etkisini zamanla gerçekleşen olağan değişimlerden ayırmak için kontrol grubu vazgeçilmezdir.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-10",
+    "prompt": "Funding for the bridge was cut, forcing the city to _____ the start of work until the following year.",
+    "choices": [
+      {
+        "term": "accelerate",
+        "tr": "hızlandırmak"
+      },
+      {
+        "term": "postpone",
+        "tr": "ertelemek"
+      },
+      {
+        "term": "announce",
+        "tr": "duyurmak"
+      },
+      {
+        "term": "confirm",
+        "tr": "doğrulamak"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Until the following year, başlangıcın daha ileri bir tarihe ertelendiğini gösterir.",
+      "en": "Until the following year signals that work was delayed."
+    },
+    "translation": "Köprünün finansmanı kesilince şehir çalışmanın başlangıcını ertesi yıla ertelemek zorunda kaldı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-11",
+    "prompt": "The soil lacks _____ moisture to support wheat growth during the dry season.",
+    "choices": [
+      {
+        "term": "excessive",
+        "tr": "aşırı"
+      },
+      {
+        "term": "uneven",
+        "tr": "dengesiz"
+      },
+      {
+        "term": "sufficient",
+        "tr": "yeterli"
+      },
+      {
+        "term": "measurable",
+        "tr": "ölçülebilir"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Sufficient … to, bir işlev için gerekli miktarı ifade eder.",
+      "en": "Sufficient … to identifies the amount needed for the stated purpose."
+    },
+    "translation": "Kurak mevsimde toprak buğdayın büyümesini destekleyecek kadar neme sahip değildir.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-12",
+    "prompt": "A building designed to withstand major earthquakes must remain _____ even when the ground moves beneath it.",
+    "choices": [
+      {
+        "term": "fragile",
+        "tr": "kırılgan"
+      },
+      {
+        "term": "portable",
+        "tr": "taşınabilir"
+      },
+      {
+        "term": "temporary",
+        "tr": "geçici"
+      },
+      {
+        "term": "stable",
+        "tr": "dengeli"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Sonucun, zemin hareket ederken bile yapısal dengenin korunması olması gerekir.",
+      "en": "The claim is about preserving structural stability despite ground motion."
+    },
+    "translation": "Büyük depremlere dayanacak şekilde tasarlanan bir bina, altındaki zemin hareket ettiğinde bile dengede kalmalıdır.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-13",
+    "prompt": "After heavy rain, nesting sites became so _____ that many pairs had nowhere to lay their eggs.",
+    "choices": [
+      {
+        "term": "scarce",
+        "tr": "kıt"
+      },
+      {
+        "term": "numerous",
+        "tr": "çok sayıda"
+      },
+      {
+        "term": "apparent",
+        "tr": "bariz"
+      },
+      {
+        "term": "accessible",
+        "tr": "erişilebilir"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "Yuva bulamayan çiftler, yuva yerlerinin yetersiz kaldığını gösterir.",
+      "en": "Pairs with nowhere to nest indicate a shortage of sites."
+    },
+    "translation": "Şiddetli yağmurdan sonra yuva alanları o kadar azaldı ki birçok çift yumurtlayacak yer bulamadı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-14",
+    "prompt": "Because the data were incomplete, the authors made only a _____ judgment and planned to reassess it in June.",
+    "choices": [
+      {
+        "term": "final",
+        "tr": "nihai"
+      },
+      {
+        "term": "tentative",
+        "tr": "geçici"
+      },
+      {
+        "term": "definitive",
+        "tr": "kesin"
+      },
+      {
+        "term": "permanent",
+        "tr": "kalıcı"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Yeniden değerlendirme planı, henüz kesinleşmemiş bir yargıyı gösterir.",
+      "en": "A scheduled reassessment points to a provisional judgment."
+    },
+    "translation": "Veriler eksik olduğu için yazarlar geçici bir değerlendirme yaptı ve bunu haziranda yeniden ele almayı planladı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-15",
+    "prompt": "To keep the fragile original documents intact for future generations, the museum took steps to _____ them.",
+    "choices": [
+      {
+        "term": "translate",
+        "tr": "çevirmek"
+      },
+      {
+        "term": "transcribe",
+        "tr": "yazıya aktarmak"
+      },
+      {
+        "term": "preserve",
+        "tr": "korumak"
+      },
+      {
+        "term": "index",
+        "tr": "dizinlemek"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Remain intact sözü, belgeleri fiziksel olarak koruma amacını belirtir.",
+      "en": "Remain intact signals preservation of the original documents."
+    },
+    "translation": "Müze, kırılgan özgün belgelerin gelecek kuşaklara sağlam ulaşması için onları koruyacak önlemler aldı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-16",
+    "prompt": "The agreement sets a clear limit to _____ any single country from using the entire water supply.",
+    "choices": [
+      {
+        "term": "reward",
+        "tr": "ödüllendirmek"
+      },
+      {
+        "term": "encourage",
+        "tr": "teşvik etmek"
+      },
+      {
+        "term": "commend",
+        "tr": "övmek"
+      },
+      {
+        "term": "prevent",
+        "tr": "engellemek"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Prevent someone from doing, bir kişinin veya kurumun eylemini engellemeyi anlatır.",
+      "en": "Prevent someone from doing something is the established construction for stopping that action."
+    },
+    "translation": "Anlaşma, tek bir ülkenin tüm su kaynağını kullanmasını önlemek için açık bir sınır koyuyor.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-17",
+    "prompt": "The biologist was able to _____ the species by examining a distinctive pattern on its wings.",
+    "choices": [
+      {
+        "term": "identify",
+        "tr": "tanımlamak"
+      },
+      {
+        "term": "relocate",
+        "tr": "yerini değiştirmek"
+      },
+      {
+        "term": "contain",
+        "tr": "sınırlamak"
+      },
+      {
+        "term": "capture",
+        "tr": "yakalamak"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "Ayırt edici kanat deseni türün kimliğini belirlemeye yarar.",
+      "en": "A distinctive wing pattern is evidence for establishing the organism’s identity."
+    },
+    "translation": "Biyolog, kanatlarındaki ayırt edici deseni inceleyerek türü tanımlayabildi.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-18",
+    "prompt": "The members reached a _____ only after every person had agreed to the final wording.",
+    "choices": [
+      {
+        "term": "dispute",
+        "tr": "anlaşmazlık"
+      },
+      {
+        "term": "consensus",
+        "tr": "oydaşma"
+      },
+      {
+        "term": "veto",
+        "tr": "veto"
+      },
+      {
+        "term": "deadlock",
+        "tr": "çıkmaz"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Herkesin son metne katılması, ortak görüşe vardıklarını gösterir.",
+      "en": "Agreement by everyone on the final wording supports consensus."
+    },
+    "translation": "Üyeler, ancak herkes son metni kabul ettikten sonra ortak görüşe vardı.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-19",
+    "prompt": "The clinic will _____ more nurses to the night shift because the number of patients has risen.",
+    "choices": [
+      {
+        "term": "dismiss",
+        "tr": "işten çıkarmak"
+      },
+      {
+        "term": "interview",
+        "tr": "görüşmeye almak"
+      },
+      {
+        "term": "assign",
+        "tr": "görevlendirmek"
+      },
+      {
+        "term": "retire",
+        "tr": "emekliye ayırmak"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Assign someone to a shift, bir vardiyaya personel görevlendirmek anlamına gelir.",
+      "en": "Assign someone to a shift means to place that person on the shift."
+    },
+    "translation": "Hasta sayısı arttığı için klinik gece vardiyasına daha fazla hemşire görevlendirecek.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-20",
+    "prompt": "This comparison is _____ because it treats two very different measurements as if they were equivalent.",
+    "choices": [
+      {
+        "term": "balanced",
+        "tr": "dengeli"
+      },
+      {
+        "term": "objective",
+        "tr": "nesnel"
+      },
+      {
+        "term": "transparent",
+        "tr": "şeffaf"
+      },
+      {
+        "term": "misleading",
+        "tr": "yanıltıcı"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Eşdeğer olmayan ölçümleri aynı saymak, okuru yanlış yöne sevk eder.",
+      "en": "Treating unlike measures as equivalent leads the reader to a wrong impression."
+    },
+    "translation": "Bu karşılaştırma oldukça farklı iki ölçümü eşdeğermiş gibi sunduğu için yanıltıcıdır.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-21",
+    "prompt": "The auditors needed _____ evidence: another reviewer had to be able to confirm each finding from the records.",
+    "choices": [
+      {
+        "term": "verifiable",
+        "tr": "doğrulanabilir"
+      },
+      {
+        "term": "anecdotal",
+        "tr": "anekdota dayalı"
+      },
+      {
+        "term": "contradictory",
+        "tr": "çelişkili"
+      },
+      {
+        "term": "subjective",
+        "tr": "öznel"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "en": "Other reviewers must be able to confirm the findings independently, so the evidence needs to be verifiable.",
+      "tr": "Başka incelemecilerin bulguları bağımsız olarak teyit edebilmesi, kanıtın doğrulanabilir olmasını gerektirir."
+    },
+    "translation": "Denetçilerin doğrulanabilir kanıta ihtiyacı vardı: başka bir incelemeci her bulguyu kayıtlardan teyit edebilmeliydi.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-22",
+    "prompt": "During the drought, municipal authorities _____ the use of water for gardens to two evenings a week.",
+    "choices": [
+      {
+        "term": "expanded",
+        "tr": "genişletti"
+      },
+      {
+        "term": "restricted",
+        "tr": "sınırlandırdı"
+      },
+      {
+        "term": "documented",
+        "tr": "belgeledi"
+      },
+      {
+        "term": "transferred",
+        "tr": "aktardı"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Kullanımı haftada iki akşamla sınırlamak için restrict … to kullanılır.",
+      "en": "Restrict … to sets an upper limit on the permitted activity."
+    },
+    "translation": "Kuraklık sırasında belediye, bahçe sulamayı haftada iki akşamla sınırlandırdı.",
+    "level": "B2",
+    "libraryTerm": "restrict"
+  },
+  {
+    "id": "yds-23",
+    "prompt": "The editor asked the author to _____ where the figures came from by citing the exact dataset beneath the table.",
+    "choices": [
+      {
+        "term": "conceal",
+        "tr": "gizlemek"
+      },
+      {
+        "term": "obscure",
+        "tr": "belirsizleştirmek"
+      },
+      {
+        "term": "clarify",
+        "tr": "açıklığa kavuşturmak"
+      },
+      {
+        "term": "omit",
+        "tr": "atlamak"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Tablo altına kaynak eklemek, sayıların nereden geldiğini açıklığa kavuşturur.",
+      "en": "Adding a source makes the origin of the figures clear."
+    },
+    "translation": "Editör, yazardan tablonun altında veri kümesini açıkça belirterek rakamların nereden geldiğini açıklamasını istedi.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-24",
+    "prompt": "Internet access in the valley is _____: the signal repeatedly disappears for several minutes and then returns.",
+    "choices": [
+      {
+        "term": "constant",
+        "tr": "sürekli"
+      },
+      {
+        "term": "permanent",
+        "tr": "kalıcı"
+      },
+      {
+        "term": "unbroken",
+        "tr": "kesintisiz"
+      },
+      {
+        "term": "intermittent",
+        "tr": "kesintili"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Sinyalin kaybolup geri gelmesi, erişimin aralıklı olduğunu gösterir.",
+      "en": "A signal that repeatedly drops and returns is intermittent."
+    },
+    "translation": "Vadide internet erişimi kesintilidir: sinyal sık sık birkaç dakikalığına kaybolur ve geri gelir.",
+    "level": "B2"
+  },
+  {
+    "id": "yds-25",
+    "prompt": "When the river level starts to _____, previously submerged paths slowly become visible again.",
+    "choices": [
+      {
+        "term": "recede",
+        "tr": "çekilmek"
+      },
+      {
+        "term": "rise",
+        "tr": "yükselmek"
+      },
+      {
+        "term": "surge",
+        "tr": "aniden yükselmek"
+      },
+      {
+        "term": "rebound",
+        "tr": "yeniden yükselmek"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "Yolların yeniden görünmesi su seviyesinin düştüğünü belirtir.",
+      "en": "Paths becoming visible again show that the water is going down."
+    },
+    "translation": "Nehir seviyesi çekilmeye başlayınca daha önce sular altında kalan yollar yavaşça yeniden görünür.",
+    "level": "C1"
+  },
+  {
+    "id": "yds-26",
+    "prompt": "According to the manual, users must _____ the old filter with a new one every six months.",
+    "choices": [
+      {
+        "term": "preserve",
+        "tr": "korumak"
+      },
+      {
+        "term": "replace",
+        "tr": "değiştirmek"
+      },
+      {
+        "term": "clean",
+        "tr": "temizlemek"
+      },
+      {
+        "term": "measure",
+        "tr": "ölçmek"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Yeni bir parçayı eskisinin yerine koymak replace fiilinin tam anlamıdır.",
+      "en": "Putting a new item in place of the old one is replacement."
+    },
+    "translation": "Kılavuz, filtrenin altı ayda bir değiştirilip yenisinin takılmasını söylüyor.",
+    "level": "C1"
+  },
+  {
+    "id": "yds-27",
+    "prompt": "The hypothesis is not _____ with the observations: it predicts an increase, but the actual measurements show a decline.",
+    "choices": [
+      {
+        "term": "unfamiliar",
+        "tr": "alışılmadık"
+      },
+      {
+        "term": "satisfied",
+        "tr": "tatmin olmuş"
+      },
+      {
+        "term": "consistent",
+        "tr": "tutarlı"
+      },
+      {
+        "term": "synonymous",
+        "tr": "eş anlamlı"
+      }
+    ],
+    "correct": 2,
+    "reason": {
+      "tr": "Öngörü artış, ölçüm azalış gösterdiği için hipotez gözlemlerle tutarlı değildir.",
+      "en": "The opposite directions show that the hypothesis does not agree with the observations."
+    },
+    "translation": "Hipotez gözlemlerle tutarlı değildir: bir artış öngörürken gerçek ölçümler düşüş gösteriyor.",
+    "level": "C1"
+  },
+  {
+    "id": "yds-28",
+    "prompt": "The separate charts are meant to _____ a genuine seasonal pattern from random fluctuations.",
+    "choices": [
+      {
+        "term": "remove",
+        "tr": "kaldırmak"
+      },
+      {
+        "term": "protect",
+        "tr": "korumak"
+      },
+      {
+        "term": "derive",
+        "tr": "türetmek"
+      },
+      {
+        "term": "distinguish",
+        "tr": "ayırt etmek"
+      }
+    ],
+    "correct": 3,
+    "reason": {
+      "tr": "Distinguish X from Y, X’i Y’den ayırt etmek anlamına gelir.",
+      "en": "Distinguish X from Y means to tell the two apart."
+    },
+    "translation": "Ayrı grafikler, gerçek mevsimsel bir düzeni rastlantısal dalgalanmalardan ayırt etmek için hazırlanmıştır.",
+    "level": "C1"
+  },
+  {
+    "id": "yds-29",
+    "prompt": "The area is _____ to visitors: the only road was blocked and no alternative route exists.",
+    "choices": [
+      {
+        "term": "inaccessible",
+        "tr": "ulaşılamaz"
+      },
+      {
+        "term": "visible",
+        "tr": "görünür"
+      },
+      {
+        "term": "familiar",
+        "tr": "tanıdık"
+      },
+      {
+        "term": "attractive",
+        "tr": "çekici"
+      }
+    ],
+    "correct": 0,
+    "reason": {
+      "tr": "Tek yol kapalı ve alternatif yoksa alana ulaşılamaz.",
+      "en": "With no usable route, visitors cannot reach the area."
+    },
+    "translation": "Tek yol kapalı ve alternatif güzergâh bulunmadığı için bölge ziyaretçilere ulaşılamaz.",
+    "level": "C1"
+  },
+  {
+    "id": "yds-30",
+    "prompt": "The reviewer advised the team to _____ from drawing firm conclusions until the larger study was complete.",
+    "choices": [
+      {
+        "term": "differ",
+        "tr": "farklı olmak"
+      },
+      {
+        "term": "refrain",
+        "tr": "kaçınmak"
+      },
+      {
+        "term": "derive",
+        "tr": "türemek"
+      },
+      {
+        "term": "recover",
+        "tr": "toparlanmak"
+      }
+    ],
+    "correct": 1,
+    "reason": {
+      "tr": "Refrain from, bilinçli olarak bir eylemden kaçınmak demektir.",
+      "en": "Refrain from means deliberately to avoid doing something."
+    },
+    "translation": "Hakem, daha büyük çalışma tamamlanana kadar takımın kesin sonuçlara varmaktan kaçınmasını önerdi.",
+    "level": "C1"
+  }
+]

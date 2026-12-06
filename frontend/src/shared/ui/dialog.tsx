@@ -19,14 +19,14 @@ function DialogContent({
       <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-950/45 backdrop-blur-[2px] data-[state=open]:opacity-100 data-[state=closed]:opacity-0" />
       <DialogPrimitive.Content
         className={cn(
-          "fixed left-1/2 top-1/2 z-[51] max-h-[min(90dvh,840px)] w-[min(580px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-xl border border-slate-200 bg-white text-slate-800 shadow-2xl outline-none max-sm:left-0 max-sm:right-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:max-h-[92dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none",
+          "fixed left-1/2 top-1/2 z-[51] max-h-[min(90dvh,840px)] w-[min(580px,calc(100vw-32px))] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-2xl border border-border bg-card text-card-foreground shadow-2xl outline-none max-sm:left-0 max-sm:right-0 max-sm:top-auto max-sm:bottom-0 max-sm:w-full max-sm:max-h-[92dvh] max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none",
           className,
         )}
         {...props}
       >
         {children}
         <DialogPrimitive.Close
-          className="absolute right-4 top-4 grid size-8 place-items-center rounded-md text-slate-500 hover:bg-slate-100 focus-visible:ring-2 focus-visible:ring-atlas-blue"
+          className="absolute right-3 top-3 grid size-10 place-items-center rounded-lg text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
           aria-label={t("common.close")}
         >
           <X size={18} />
@@ -40,7 +40,7 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
   return (
     <div
       className={cn(
-        "flex min-h-[76px] items-center justify-between border-b border-slate-200 px-5 py-4 max-sm:px-4",
+        "flex min-h-[76px] items-center justify-between border-b border-border py-4 pl-5 pr-14 max-sm:pl-4",
         className,
       )}
       {...props}
@@ -51,7 +51,7 @@ function DialogHeader({ className, ...props }: React.HTMLAttributes<HTMLDivEleme
 function DialogTitle({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Title>) {
   return (
     <DialogPrimitive.Title
-      className={cn("mt-1 text-lg font-semibold leading-tight text-slate-900", className)}
+      className={cn("mt-1 text-xl font-semibold leading-tight text-foreground", className)}
       {...props}
     />
   );
@@ -63,7 +63,7 @@ function DialogDescription({
 }: React.ComponentProps<typeof DialogPrimitive.Description>) {
   return (
     <DialogPrimitive.Description
-      className={cn("mt-1 text-xs leading-5 text-slate-500", className)}
+      className={cn("mt-1 text-sm leading-5 text-muted-foreground", className)}
       {...props}
     />
   );

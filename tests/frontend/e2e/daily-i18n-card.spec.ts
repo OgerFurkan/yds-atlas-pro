@@ -57,7 +57,7 @@ test("Daily Plan controls and day dialog follow the selected English interface l
   await expect(openDay).toBeFocused();
 });
 
-test("Flashcard back uses the selected theme and keeps examples outside discovery", async ({
+test("Flashcard back retains its paper style in dark theme and keeps examples outside discovery", async ({
   page,
 }) => {
   await page.addInitScript((word) => {
@@ -73,9 +73,10 @@ test("Flashcard back uses the selected theme and keeps examples outside discover
   await page.locator("#atlas-card-flip").click();
   const face = page.locator(".atlas-card-back");
   await expect(face).toHaveAttribute("aria-hidden", "false");
-  await expect(face).toHaveCSS("background-color", "rgb(23, 37, 46)");
-  await expect(face.locator(".lesson-card-meta").first()).toHaveCSS("color", "rgb(232, 238, 241)");
-  await expect(face.locator(".lesson-card-definition strong")).not.toBeEmpty();
+  const badge = face.locator('[data-slot="badge"]').first();
+  await expect(badge).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(badge).toHaveCSS("color", "rgb(18, 59, 89)");
+  await expect(face.locator(".lesson-card-back-copy").last()).not.toBeEmpty();
   await expect(page.locator(".lesson-flashcard").locator("details, #word-example")).toHaveCount(0);
 });
 

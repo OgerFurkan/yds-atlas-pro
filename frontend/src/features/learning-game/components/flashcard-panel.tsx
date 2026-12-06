@@ -1,7 +1,7 @@
 import type { OnlineLesson } from "@yds-atlas/shared";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { FlashcardFace } from "@/features/learning-game/components/flashcard-faces";
+import { FlashcardBack, FlashcardFront } from "@/features/learning-game/components/flashcard-faces";
 import { useCardFlip } from "@/features/learning-game/hooks/use-card-flip";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
@@ -36,7 +36,7 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         aria-pressed={back}
         aria-disabled={turning}
         onClick={flip}
-        className="block w-full cursor-pointer rounded-[1.25rem] text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
+        className="group block w-full cursor-pointer rounded-3xl text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
         style={{ perspective: "50rem", WebkitPerspective: "50rem" }}
       >
         <span
@@ -56,8 +56,8 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
             }
           }}
         >
-          <FlashcardFace word={word} side="front" hidden={back} />
-          <FlashcardFace word={word} side="back" hidden={!back} />
+          <FlashcardFront word={word} hidden={back} />
+          <FlashcardBack word={word} hidden={!back} />
         </span>
       </button>
 

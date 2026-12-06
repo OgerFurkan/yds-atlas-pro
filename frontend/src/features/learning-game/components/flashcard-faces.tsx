@@ -1,53 +1,182 @@
 import type { WordEntry } from "@yds-atlas/shared";
-import { FlipHorizontal2 } from "lucide-react";
+import { FlipHorizontal2, Sparkles } from "lucide-react";
 import type { CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { FittedWord } from "@/features/learning-game/components/fitted-word";
 import { formatWordType } from "@/features/word-library/model/word-normalization";
-import { cn } from "@/shared/lib/utils";
-
-type FlashcardWord = Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr">;
+import { AtlasLogo } from "@/shared/brand/atlas-logo";
+import { Badge } from "@/shared/ui/badge";
 
 const hiddenBackface: CSSProperties = {
   backfaceVisibility: "hidden",
   WebkitBackfaceVisibility: "hidden",
 };
 
-export function FlashcardFace({
+const FACE_SIZE =
+  "lesson-card-face relative col-start-1 row-start-1 flex min-w-0 flex-col overflow-hidden rounded-3xl border px-5 py-4 sm:px-7 sm:py-5";
+
+const frontBackground = {
+  background:
+    "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.15), transparent 55%), linear-gradient(145deg, #1d3652 0%, #162b43 52%, #122438 100%)",
+};
+
+export function FlashcardFront({
   word,
-  side,
   hidden,
 }: {
-  word: FlashcardWord;
-  side: "front" | "back";
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr">;
   hidden: boolean;
 }) {
   const { t } = useTranslation();
-  const back = side === "back";
-  const cefr = word.cefr && word.cefr !== "Belirtilmedi" ? word.cefr : undefined;
+  return (
+    <span
+      aria-hidden={hidden}
+      className={`${FACE_SIZE} justify-between border-[#28516B] text-white shadow-[0_14px_38px_rgba(8,36,56,0.24),inset_0_1px_0_rgba(255,255,255,0.20),inset_0_-5px_0_rgba(0,0,0,0.12)]`}
+      style={{ ...hiddenBackface, ...frontBackground }}
+    >
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-2.25 rounded-[17px] border border-white/15"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-16 -top-16 size-48 rounded-full border border-white/9"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-20 -left-16 size-52 rounded-full border border-white/8"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-0 h-0.5 w-1/2 -translate-x-1/2 bg-linear-to-r from-transparent via-orange-300/70 to-transparent"
+      />
+
+      <span className="relative z-10 flex items-center justify-between gap-3">
+        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.20em] text-slate-100">
+          <AtlasLogo className="size-7" /> ATLAS
+        </span>
+        <span className="rounded-full border border-orange-200/35 bg-white/6 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-orange-100">
+          YDS Pro
+        </span>
+      </span>
+
+      <span className="lesson-card-front-copy relative z-10 flex min-w-0 flex-1 flex-col items-center justify-center gap-4 py-5 text-center">
+        <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.30em] text-blue-100/75">
+          <span className="h-px w-5 bg-orange-300/70" />
+          {t("game.cardTitle")}
+          <span className="h-px w-5 bg-orange-300/70" />
+        </span>
+        <FittedWord
+          text={word.word}
+          maxSize={55}
+          minSize={20}
+          className="font-display font-semibold leading-[1.13] tracking-tight text-white"
+        />
+        <span className="h-0.75 w-11 rounded-full bg-atlas-orange shadow-[0_0_16px_rgba(242,118,55,0.30)]" />
+        <span className="text-sm leading-6 text-[#C9DAE7]">{t("game.flipHint")}</span>
+      </span>
+
+      <span className="lesson-card-trim relative z-10 flex items-center justify-between gap-3 border-t border-white/15 pt-3">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.20em] text-blue-100/65">
+          {t("brand.tagline")}
+        </span>
+        <span className="flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-2 text-xs font-semibold text-white transition-colors duration-200 group-hover:bg-white/20">
+          <FlipHorizontal2 size={16} /> {t("game.flip")}
+        </span>
+      </span>
+    </span>
+  );
+}
+
+export function FlashcardBack({
+  word,
+  hidden,
+}: {
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr">;
+  hidden: boolean;
+}) {
+  const { t } = useTranslation();
+  const meaning = word.meanings.join(" · ");
+  const hasCefr = word.cefr && word.cefr !== "Belirtilmedi";
 
   return (
     <span
-      id={back ? "word-information" : undefined}
+      id="word-information"
       aria-hidden={hidden}
-      className={cn("lesson-card-face", back ? "atlas-card-back" : "atlas-card-front")}
-      style={{ ...hiddenBackface, transform: back ? "rotateY(180deg)" : undefined }}
+      className={`${FACE_SIZE} atlas-card-back border-slate-200 text-atlas-navy shadow-[0_14px_38px_rgba(8,36,56,0.16),inset_0_1px_0_rgba(255,255,255,0.95),inset_0_-5px_0_rgba(16,50,70,0.055)]`}
+      style={{
+        ...hiddenBackface,
+        transform: "rotateY(180deg)",
+        background: "linear-gradient(153deg, #FFFEFC 0%, #F5F8FA 100%)",
+      }}
     >
-      <span className="lesson-card-term font-display">{word.word}</span>
-      {back && (
-        <>
-          <span className="lesson-card-meta">
-            <span>{formatWordType(word.partOfSpeech) || t("game.undefinedType")}</span>
-            {cefr && <span>{cefr}</span>}
-          </span>
-          <span className="lesson-card-definition">
-            <span>{t("game.turkishMeaning")}</span>
-            <strong>{word.meanings.join(" \u00b7 ") || t("game.meaningMissing")}</strong>
-          </span>
-        </>
-      )}
-      <span className="lesson-card-turn">
-        <FlipHorizontal2 aria-hidden="true" size={16} />
-        {back ? t("game.flipBack") : t("game.flip")}
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-2.25 rounded-[17px] border border-slate-200"
+      />
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute left-1/2 top-0 h-0.75 w-1/2 -translate-x-1/2 bg-linear-to-r from-transparent via-atlas-orange to-transparent"
+      />
+
+      <span className="relative z-10 flex items-center justify-between gap-2">
+        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.17em] text-atlas-navy">
+          <AtlasLogo className="size-6" /> ATLAS
+        </span>
+        <span className="flex items-center gap-1 rounded-full bg-atlas-orange-pale px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-atlas-orange-dark">
+          <Sparkles size={12} /> {t("game.cardTitle")}
+        </span>
+      </span>
+
+      <span className="lesson-card-back-term relative z-10 mt-4 flex flex-col items-center gap-2 text-center">
+        <FittedWord
+          text={word.word}
+          maxSize={45}
+          minSize={19}
+          className="font-display font-semibold leading-tight tracking-tight text-atlas-navy"
+        />
+        <span className="flex flex-wrap justify-center gap-2">
+          <Badge
+            variant="outline"
+            className="border-slate-200 bg-white/80 text-atlas-navy"
+            style={{ backgroundColor: "#ffffff", borderColor: "#cbd5e1", color: "#123b59" }}
+          >
+            {formatWordType(word.partOfSpeech) || t("game.undefinedType")}
+          </Badge>
+          {hasCefr && (
+            <Badge
+              variant="outline"
+              className="border-orange-200 bg-atlas-orange-pale text-atlas-orange-dark"
+              style={{ backgroundColor: "#fff1e9", borderColor: "#fed7aa", color: "#9a3e17" }}
+            >
+              {word.cefr}
+            </Badge>
+          )}
+        </span>
+      </span>
+
+      <span className="lesson-card-divider relative z-10 my-3 flex items-center gap-3">
+        <span className="h-px flex-1 bg-slate-200" />
+        <span className="size-1.5 rounded-full bg-atlas-orange" />
+        <span className="h-px flex-1 bg-slate-200" />
+      </span>
+
+      <span className="lesson-card-back-copy relative z-10 flex flex-1 flex-col items-center justify-center gap-2 text-center">
+        <span className="text-[10px] font-bold uppercase tracking-[0.23em] text-slate-500">
+          {t("game.turkishMeaning")}
+        </span>
+        <span className="w-full wrap-break-word text-[clamp(1.25rem,4.2vw,1.55rem)] font-semibold leading-[1.45]">
+          {meaning || t("game.meaningMissing")}
+        </span>
+      </span>
+
+      <span className="lesson-card-trim relative z-10 mt-3 flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
+        <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
+          {t("game.cardFooter")}
+        </span>
+        <span className="flex items-center gap-2 rounded-full bg-atlas-blue-pale px-3 py-2 text-xs font-semibold text-atlas-navy">
+          <FlipHorizontal2 size={16} /> {t("game.flipBack")}
+        </span>
       </span>
     </span>
   );

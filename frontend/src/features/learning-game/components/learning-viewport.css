@@ -165,7 +165,17 @@
     line-height: 1.4;
   }
 }
+.lesson-next-short {
+  display: none;
+}
+
 @media (max-width: 480px) {
+  .lesson-viewport .lesson-next-full {
+    display: none;
+  }
+  .lesson-viewport .lesson-next-short {
+    display: inline;
+  }
   .lesson-progress [data-slot="stepper-item"]:not([data-state="active"]) .lesson-step-label {
     position: absolute;
     width: 1px;
@@ -347,7 +357,7 @@
   }
   .lesson-quiz #question-choices button {
     column-gap: 0.25rem;
-    padding-inline: 0.3125rem;
+    padding-inline: 0.25rem;
     font-size: 0.84375rem;
   }
   .lesson-quiz #question-choices button > :first-child {

@@ -72,11 +72,14 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         )}
         <Button
           id="flashcard-next"
+          aria-label={t("game.nextWord")}
           className="ml-auto min-w-0 whitespace-normal"
           disabled={busy || !revealed || turning}
           onClick={onNext}
         >
-          {t("game.nextWord")} <ArrowRight size={18} />
+          <span className="lesson-next-full">{t("game.nextWord")}</span>
+          <span className="lesson-next-short">{t("game.nextWordShort")}</span>
+          <ArrowRight size={18} />
         </Button>
       </div>
 

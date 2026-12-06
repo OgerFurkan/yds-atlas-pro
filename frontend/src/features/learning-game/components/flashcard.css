@@ -52,6 +52,10 @@
 }
 
 @media (max-width: 480px) {
+  .lesson-flashcard {
+    max-inline-size: clamp(14.75rem, 66vw, 16.5rem);
+  }
+
   .lesson-card-face {
     padding-inline: 0.875rem;
   }

@@ -123,6 +123,8 @@ export function MatchingView({
   const { t } = useTranslation();
   const matchedCount = left.filter((item) => item.matched).length;
   const complete = left.length > 0 && matchedCount === left.length;
+  const nextAction = nextLabel ?? t(moreWords ? "game.nextMatching" : "game.toMeaning");
+  const shortNextAction = nextLabel ?? t(moreWords ? "game.continue" : "game.toMeaningShort");
   const hasSelection =
     !!draftChoice || left.some((item) => item.selected) || right.some((item) => item.selected);
   return (
@@ -259,11 +261,13 @@ export function MatchingView({
             </div>
             <Button
               id="matching-next"
+              aria-label={nextAction}
               className="ml-auto min-w-0 whitespace-normal"
               disabled={busy}
               onClick={onNext}
             >
-              {nextLabel ?? (moreWords ? t("game.nextMatching") : t("game.toMeaning"))}
+              <span className="lesson-next-full">{nextAction}</span>
+              <span className="lesson-next-short">{shortNextAction}</span>
               <ArrowRight size={17} />
             </Button>
           </>

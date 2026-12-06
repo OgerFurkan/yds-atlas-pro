@@ -1442,6 +1442,75 @@ test("a signed-in account finishes local practice completely offline without rec
   expect(cloud.libraries[alice][0].score).toBe(entry.score);
 });
 
+test("signed-in unscored cloze uses only guarded single-word dictionary results", async ({
+  page,
+  isMobile,
+}) => {
+  const cloud = await mockCloud(page);
+  const entry = readyDayWords[0];
+  cloud.libraries[alice] = [
+    {
+      ...entry,
+      examples: entry.examples.map((example, index) => ({
+        ...example,
+        sentence: `Teams assess new rules and maintain the archive ${index + 1}.`,
+        translationFocus: ["değerlendirir"],
+        translation: "Ekipler yeni kuralları değerlendirir ve arşivi korur.",
+      })),
+    },
+  ];
+  await page.route("**/api/account", (route) =>
+    route.fulfill({ json: { ...cloud.accounts[alice], onlineProtocol: 1 } }),
+  );
+  await page.route("**/api/learning/online", (route) => route.abort("internetdisconnected"));
+  const requested: string[] = [];
+  let poolReads = 0;
+  await page.route("**/api/lexicon/preview?*", (route) => {
+    poolReads++;
+    return route.fulfill({ status: 409, json: {} });
+  });
+  await page.route("**/api/dictionary/turkish?*", (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const word = params.get("word") ?? "";
+    expect([...params.entries()]).toEqual([["word", word]]);
+    expect(route.request().headers().authorization).toBeTruthy();
+    requested.push(word);
+    return word === "archive"
+      ? route.fulfill({
+          json: { status: "ready", word, entries: [{ partOfSpeech: "Noun", meanings: ["arşiv"] }] },
+        })
+      : route.fulfill({ status: 409, json: { code: "DICTIONARY_ANSWER_PROTECTED" } });
+  });
+  await page.goto("/");
+  await login(page);
+  await page.getByRole("button", { name: "Hedefe Başla" }).click();
+  await page.getByRole("button", { name: "Puansız pratik", exact: true }).click();
+  await page.getByRole("tab", { name: "Kütüphanem" }).click();
+  await page.getByRole("button", { name: "Mevcut 1 kelimeyle kısa görev başlat" }).click();
+  await page.locator("#atlas-card-flip").click();
+  await page.locator("#flashcard-next").click();
+  await page.locator("#matching-board").getByText(entry.word, { exact: true }).click();
+  await page.locator("#matching-board").getByText(entry.meanings[0], { exact: true }).click();
+  await page.locator("#matching-next").click();
+  await page.locator("#question-choices").getByText(entry.meanings[0], { exact: true }).click();
+  await page.locator("#question-next").click();
+  const prompt = page.locator("#question-sentence");
+  await expect(prompt.locator('[data-word="assess"]')).toHaveCount(0);
+  const archive = prompt.getByRole("button", { name: "archive", exact: true });
+  if (isMobile) await archive.tap();
+  else await archive.hover();
+  const definition = page.getByTestId("sentence-word-definition");
+  await expect(definition).toContainText("arşiv");
+  await definition.getByRole("button", { name: "Kapat", exact: true }).click();
+  await prompt.getByRole("button", { name: "maintain", exact: true }).focus();
+  await expect(definition).toContainText("Bu oturumla sözlüğe erişilemedi");
+  await expect(definition).not.toContainText("sürdürmek");
+  expect(requested.every((term) => ["archive", "maintain"].includes(term))).toBe(true);
+  expect(requested).toContain("archive");
+  expect(requested).toContain("maintain");
+  expect(poolReads).toBe(0);
+});
+
 test("cloud assessment resumes, persists before completion, and restores measured scores", async ({
   page,
 }) => {

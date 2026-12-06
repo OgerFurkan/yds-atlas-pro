@@ -332,6 +332,8 @@ async function playAssessment(page, second) {
   let finalOffline = false;
 
   async function fiveExamples() {
+    const explanation = board().locator("#answer-explanation > summary");
+    if (await explanation.count()) await explanation.click();
     const details = board()
       .locator("summary")
       .filter({ hasText: /5 seviyeli/i });

@@ -6,7 +6,7 @@ import { Button } from "@/shared/ui/button";
 import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { isFinal, makeQuestion } from "../model/game-engine";
 import type { Confidence, GameSession } from "../model/game-session";
-import { AnswerFeedback } from "./answer-feedback";
+import { AnswerExplanation, AnswerFeedback } from "./answer-feedback";
 
 export function QuizPanel({
   session,
@@ -94,27 +94,33 @@ export function QuizView({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-5">
-      <div id="question-sentence" className="py-4 text-center sm:py-6">
-        <p className="mb-4 text-sm text-slate-500">
+    <div className="space-y-3 sm:space-y-4">
+      <div id="question-sentence" className="py-2 text-center sm:py-3">
+        <p className="mb-1.5 text-sm text-muted-foreground">
           {context ? t("game.contextQuestion") : t("game.meaningQuestion")}
         </p>
         <h2
           className={cn(
             "mx-auto max-w-2xl break-words text-atlas-navy",
-            context
-              ? "text-xl leading-9 sm:text-2xl sm:leading-10"
-              : "font-display text-4xl sm:text-5xl",
+            context ? "text-lg leading-snug sm:text-2xl" : "font-display text-3xl sm:text-5xl",
           )}
         >
           {feedback || (context && allowContextLookup) ? (
-            <SentenceWordTooltips text={prompt} focusWord={feedback?.word} allowDuringGame />
+            <SentenceWordTooltips
+              text={prompt}
+              focusWord={feedback?.word}
+              allowDuringGame
+              contextOnly={!feedback}
+            />
           ) : (
             <span lang="en">{prompt}</span>
           )}
         </h2>
       </div>
-      <div id="question-choices" className="grid gap-3 sm:grid-cols-2">
+      <div
+        id="question-choices"
+        className="grid auto-rows-fr grid-cols-[repeat(auto-fit,minmax(min(100%,8.5rem),1fr))] gap-2.5 sm:grid-cols-2 sm:gap-3"
+      >
         {options.map(({ id, text: choice }, index) => {
           const pending = id === pendingChoice && !feedback;
           const correct = !!feedback && choice === feedback.solution;
@@ -131,11 +137,12 @@ export function QuizView({
               key={id}
               type="button"
               disabled={busy || !!feedback}
+              aria-label={`${String.fromCharCode(65 + index)} ${choice}`}
               aria-pressed={pending || feedback?.choice === choice}
               data-pending={pending || undefined}
               onClick={() => onAnswer(id)}
               className={cn(
-                "group flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-medium transition active:scale-[0.98] disabled:cursor-default sm:text-base",
+                "group flex min-h-14 cursor-pointer items-center gap-2 rounded-xl border px-2.5 py-2 sm:gap-2.5 sm:min-h-12 sm:px-3.5 text-left text-sm font-medium leading-snug transition active:scale-[0.98] disabled:cursor-default sm:text-base",
                 correct
                   ? "border-emerald-400 bg-emerald-50 text-emerald-900"
                   : wrong
@@ -147,66 +154,88 @@ export function QuizView({
                 !!feedback && !correct && !wrong && "bg-muted text-muted-foreground",
               )}
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-lg border border-current/15 text-xs transition group-hover:scale-105">
-                {String.fromCharCode(65 + index)}
+              <span
+                aria-hidden="true"
+                className="grid size-5 shrink-0 place-items-center rounded-lg border border-current/15 text-xs transition group-hover:scale-105 sm:size-7"
+              >
+                {correct ? (
+                  <CheckCircle2 size={16} />
+                ) : wrong ? (
+                  <XCircle size={16} />
+                ) : (
+                  String.fromCharCode(65 + index)
+                )}
               </span>
-              <span className="min-w-0 flex-1 break-words">{choice}</span>
-              {correct && <CheckCircle2 size={20} className="shrink-0" />}
-              {wrong && <XCircle size={20} className="shrink-0" />}
+              <span className="min-w-0 flex-1 text-pretty wrap-break-word">{choice}</span>
             </button>
           );
         })}
       </div>
-      {feedback && (
-        <>
-          {feedback.correct && confidenceEnabled && (
-            <fieldset
-              id="answer-confidence"
-              className="sticky bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-10 rounded-xl border bg-slate-50 p-3 shadow-lg sm:p-4"
-            >
-              <legend className="px-2 text-sm font-semibold text-slate-700">
-                Bu kelimeyi nasıl hatırladın?
-              </legend>
-              <div className="grid gap-2 sm:grid-cols-3">
-                {(
-                  [
-                    [-10, "Zor hatırladım", Brain],
-                    [0, "Hatırladım", Check],
-                    [20, "Kolay hatırladım", Zap],
-                  ] as const
-                ).map(([value, _label, Icon], index) => (
+      <div
+        id="question-actions"
+        className="space-y-3 border-t border-border pt-3 sm:space-y-3.5 sm:pt-3.5"
+      >
+        <div role="status" className="min-h-7 text-center">
+          {feedback && <AnswerFeedback correct={feedback.correct} />}
+        </div>
+        {confidenceEnabled && (
+          <fieldset
+            id={feedback?.correct ? "answer-confidence" : undefined}
+            disabled={busy || !feedback?.correct}
+            className={cn("w-full min-w-0", !feedback?.correct && "invisible")}
+          >
+            <legend className="mx-auto mb-2 text-center text-xs font-semibold text-muted-foreground">
+              {t("game.confidenceQuestion")}
+            </legend>
+            <div className="grid auto-rows-fr grid-cols-3 gap-2 sm:gap-3">
+              {(
+                [
+                  [-10, Brain],
+                  [0, Check],
+                  [20, Zap],
+                ] as const
+              ).map(([value, Icon], index) => {
+                const selected = feedback?.confidence === value;
+                return (
                   <Button
                     key={value}
-                    disabled={busy}
-                    aria-pressed={feedback.confidence === value}
+                    disabled={busy || !feedback?.correct}
+                    aria-pressed={selected}
                     variant="outline"
                     className={cn(
-                      value === -10
-                        ? "border-red-200 bg-red-50 text-red-800 hover:border-red-400 hover:bg-red-100"
-                        : value === 0
-                          ? "border-amber-200 bg-amber-50 text-amber-900 hover:border-amber-400 hover:bg-amber-100"
-                          : "border-emerald-200 bg-emerald-50 text-emerald-800 hover:border-emerald-400 hover:bg-emerald-100",
-                      feedback.confidence === value &&
-                        (value === -10
-                          ? "border-red-500 bg-red-600 text-white ring-2 ring-red-200 hover:bg-red-700"
-                          : value === 0
-                            ? "border-amber-500 bg-amber-500 text-white ring-2 ring-amber-200 hover:bg-amber-600"
-                            : "border-emerald-600 bg-emerald-600 text-white ring-2 ring-emerald-200 hover:bg-emerald-700"),
+                      "min-h-11 flex-col gap-1 whitespace-normal rounded-lg bg-muted/20 px-1 py-1.5 text-xs leading-tight sm:flex-row sm:gap-2 sm:px-2 sm:text-sm",
+                      selected
+                        ? "border-atlas-blue/50 bg-atlas-blue-pale text-atlas-navy"
+                        : "hover:border-atlas-blue/60 hover:bg-atlas-blue-pale/40",
                     )}
                     onClick={() => onConfidence(value)}
                   >
-                    {feedback.confidence === value ? (
-                      <CheckCircle2 size={16} />
-                    ) : (
-                      <Icon size={16} />
-                    )}
-                    {(t("game.confidence", { returnObjects: true }) as string[])[index]}
+                    <Icon
+                      size={16}
+                      aria-hidden="true"
+                      className={selected ? "text-atlas-blue" : "text-muted-foreground"}
+                    />
+                    <span>
+                      {(t("game.confidence", { returnObjects: true }) as string[])[index]}
+                    </span>
                   </Button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-          <AnswerFeedback
+                );
+              })}
+            </div>
+          </fieldset>
+        )}
+        <Button
+          id="question-next"
+          className="min-h-11 w-full justify-center"
+          disabled={busy || !feedback || !canContinue}
+          onClick={onNext}
+        >
+          {t("game.continue")} <ArrowRight size={18} />
+        </Button>
+      </div>
+      <div className="min-h-11">
+        {feedback && (
+          <AnswerExplanation
             word={feedback.word}
             context={context}
             correct={feedback.correct}
@@ -214,13 +243,8 @@ export function QuizView({
             selected={feedback.choice}
             solution={feedback.solution}
           />
-          <div className="flex justify-end">
-            <Button id="question-next" disabled={busy || !canContinue} onClick={onNext}>
-              {t("game.continue")} <ArrowRight size={18} />
-            </Button>
-          </div>
-        </>
-      )}
+        )}
+      </div>
     </div>
   );
 }

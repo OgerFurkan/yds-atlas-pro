@@ -1,6 +1,6 @@
 import type { OnlineAction, OnlineView, WordEntry } from "@yds-atlas/shared";
 import { Pause } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/button";
 import {
@@ -175,14 +175,6 @@ export function OnlineGame({
   }
   const lesson = view.lesson;
   const terminal = view.status !== "active";
-  const stage = matching ? view.phase : [view.phase, view.done, view.prompt].join("/");
-  const scrollTarget = JSON.stringify([view.id, view.group, stage, terminal]);
-  const lastScrollTarget = useRef<string | null>(null);
-  useEffect(() => {
-    if (lastScrollTarget.current === scrollTarget) return;
-    lastScrollTarget.current = scrollTarget;
-    window.scrollTo({ top: 0 });
-  }, [scrollTarget]);
 
   return (
     <section
@@ -315,7 +307,7 @@ export function OnlineGame({
                 )
               ) : (
                 <OnlineQuiz
-                  key={view.revision}
+                  key={JSON.stringify([view.group, view.phase, view.done, view.prompt])}
                   view={view}
                   busy={busy}
                   pendingChoice={pendingChoice}

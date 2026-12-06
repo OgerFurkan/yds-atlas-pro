@@ -464,6 +464,27 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
     return "Feedback meaning " + text.match(/\d+$/)![0];
   };
   const choices = page.locator("#question-choices");
+  if (page.viewportSize()!.width < 640) {
+    const layout = await choices.evaluate((grid) =>
+      Array.from(grid.querySelectorAll("button"), (button) => {
+        const label = button.lastElementChild!;
+        const text = label.getBoundingClientRect();
+        const row = button.getBoundingClientRect();
+        return {
+          y: row.y,
+          height: row.height,
+          contained: text.right <= row.right && text.bottom <= row.bottom,
+        };
+      }),
+    );
+    expect(new Set(layout.map(({ y }) => y)).size).toBe(2);
+    expect(new Set(layout.map(({ height }) => height)).size).toBe(1);
+    expect(layout.every(({ height, contained }) => height >= 44 && contained)).toBe(true);
+  }
+  const next = page.locator("#question-next");
+  const initialNext = await next.boundingBox();
+  const initialPrompt = await page.locator("#question-sentence").boundingBox();
+  await expect(next).toBeDisabled();
   await choices
     .getByRole("button")
     .filter({ hasNot: page.getByText(await exampleMeaning(), { exact: true }) })
@@ -471,13 +492,18 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
     .click();
   const feedback = page.locator("#answer-feedback");
   await expect(feedback).toBeVisible();
-  expect(await feedback.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
-    "rgb(59, 37, 37)",
-  );
-  expect(
-    await feedback.locator(".text-red-900").evaluate((element) => getComputedStyle(element).color),
-  ).toBe("rgb(255, 170, 163)");
-  const comparison = feedback.locator(".flex.flex-wrap.gap-x-6.gap-y-2");
+  await expect(feedback).toHaveCSS("color", "rgb(255, 170, 163)");
+  await expect(next).toBeInViewport({ ratio: 1 });
+  await expect(next).toBeEnabled();
+  expect(await next.boundingBox()).toEqual(initialNext);
+  expect(await page.locator("#question-sentence").boundingBox()).toEqual(initialPrompt);
+  const details = page.locator("#answer-explanation");
+  const disclosure = details.locator(":scope > summary");
+  await expect(details).toHaveJSProperty("open", false);
+  const collapse = (await disclosure.boundingBox())!;
+  expect(collapse.y).toBeGreaterThanOrEqual(initialNext!.y + initialNext!.height);
+  await disclosure.click();
+  const comparison = details.locator(".flex.flex-wrap.gap-x-6.gap-y-2");
   expect(await comparison.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe(
     "rgb(38, 52, 61)",
   );
@@ -486,15 +512,12 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
       .locator(".text-slate-500")
       .evaluate((element) => getComputedStyle(element).color),
   ).toBe("rgb(167, 181, 188)");
-  await page.locator("#question-next").click();
+  await disclosure.click();
+  await next.click();
   await expect(feedback).toHaveCount(0);
   await choices.getByText(await exampleMeaning(), { exact: true }).click();
-  await expect(feedback).toHaveCSS("background-color", "rgb(29, 56, 46)");
-  expect(
-    await feedback
-      .locator(".text-emerald-900")
-      .evaluate((element) => getComputedStyle(element).color),
-  ).toBe("rgb(167, 220, 195)");
+  await expect(feedback).toHaveCSS("color", "rgb(167, 220, 195)");
+  await expect(details).toHaveJSProperty("open", false);
 });
 
 test("Atlas chat opens as a branded assistant and asks guests to sign in before sending", async ({

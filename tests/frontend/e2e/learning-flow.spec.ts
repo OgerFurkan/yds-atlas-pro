@@ -252,8 +252,9 @@ test("daily task survives reload, shows translated cards and automatically saves
       await expect(
         page.locator('#question-sentence [data-testid="sentence-word"]').first(),
       ).toBeVisible();
+      await page.locator("#answer-explanation > summary").click();
       await expect(
-        page.locator('#answer-feedback [data-testid="sentence-word"]').first(),
+        page.locator('#answer-explanation [data-testid="sentence-word"]').first(),
       ).toBeVisible();
       if (!reloaded) {
         const answered = await sessionState(page);

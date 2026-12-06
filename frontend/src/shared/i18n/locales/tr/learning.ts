@@ -161,6 +161,8 @@ export const trLearning = {
     correctMeaning: "Kelimenin anlamını doğru eşleştirdin.",
     feedbackHint: "Aşağıdaki anlam ve örnek, doğru cevabı ayırt etmene yardımcı olacak.",
     yourAnswer: "Senin yanıtın:",
+    answerIncorrectShort: "Yanlış yanıt",
+    answerExplanation: "Anlam ve örnekler",
     correctAnswer: "Doğru yanıt:",
     resultsTitle: "Bugün kendine bir adım kattın.",
     tutorialTitle: "Artık göreve hazırsın.",

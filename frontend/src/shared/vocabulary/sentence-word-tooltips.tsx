@@ -33,6 +33,7 @@ type Props = {
   focusWord?: TooltipVocabulary | null;
   allowDuringGame?: boolean;
   preferPersonal?: boolean;
+  contextOnly?: boolean;
   renderAction?: (
     entry: Pick<LexiconPreview, "word" | "meanings" | "partOfSpeech" | "attribution">,
   ) => ReactNode;
@@ -40,13 +41,19 @@ type Props = {
 };
 export function SentenceWordTooltips(props: Props) {
   const ctx = useContext(VocabularyContext);
-  return <SentenceTokens key={JSON.stringify([ctx.owner, ctx.lookup, props.text])} {...props} />;
+  return (
+    <SentenceTokens
+      key={JSON.stringify([ctx.owner, ctx.lookup, props.contextOnly, props.text])}
+      {...props}
+    />
+  );
 }
 function SentenceTokens({
   text,
   focusWord,
   allowDuringGame = false,
   preferPersonal = false,
+  contextOnly = false,
   renderAction,
   highlight,
 }: Props) {
@@ -67,17 +74,20 @@ function SentenceTokens({
   const prefix = `${id}-`;
   const { select } = ctx;
   const interactive = ctx.enabled || allowDuringGame;
-  const lookup = interactive && ctx.lookup;
+  // Signed-in cloze help must pass the existing exact-word server guard.
+  const guarded = contextOnly && !!ctx.owner;
+  const poolLookup = interactive && !guarded && ctx.lookup;
+  const lookup = poolLookup || (interactive && guarded);
   const open = interactive && !!ctx.active?.startsWith(prefix);
   const { rows, status, setAttempt, request, fetchedAt } = useSentenceLookup(
     parts,
     ctx.owner,
-    lookup,
+    poolLookup,
     open,
   );
   function close(focus = false) {
     clearTimeout(timer.current);
-    if (focus) anchor?.focus();
+    if (focus) anchor?.focus({ preventScroll: true });
     ctx.select(null);
     setPinned(null);
   }
@@ -100,19 +110,22 @@ function SentenceTokens({
   const exact = rows.filter((r) => r.word === key);
   const matches = exact.length ? exact : rows.filter((r) => candidates.includes(r.word));
   const selected = matches.length === 1 ? matches[0] : undefined;
-  const showPersonal = preferPersonal || allowDuringGame;
+  const showPersonal = !contextOnly && (preferPersonal || allowDuringGame);
   const personalFocus = showPersonal && focusWord?.meanings.length && isTarget(key, offset);
-  const terms = [...nearbyPhrases(parts, offset), key].filter(
+  const terms = (guarded ? [key] : [...nearbyPhrases(parts, offset), key]).filter(
     (word) => word.length <= 45 && /^[a-z]+(?:[' -][a-z]+)*$/.test(word),
   );
   const preferred = terms.find((term) => term === "pen pal" || term === "pen pals");
   const known =
-    interactive && !personalFocus ? terms.map(getStarterWord).find((word) => word) : undefined;
+    interactive && !guarded && !personalFocus
+      ? terms.map(getStarterWord).find((word) => word)
+      : undefined;
   const remote = useOpenSentenceLookup(
     open &&
       lookup &&
       !personalFocus &&
-      ((status === "ready" && !matches.length && !known) ||
+      (guarded ||
+        (status === "ready" && !matches.length && !known) ||
         status === "unavailable" ||
         status === "error" ||
         (status === "ready" && preferred))
@@ -148,7 +161,8 @@ function SentenceTokens({
       setKey(token);
       setOffset(part.offset);
       ctx.select(prefix + part.offset);
-      if (!showPersonal || !focus || !focusWord?.meanings.length) request(true);
+      if (guarded) setLookupAttempt((value) => value + 1);
+      else if (!showPersonal || !focus || !focusWord?.meanings.length) request(true);
     }
     const clearCloseTimer = () => clearTimeout(timer.current);
     const scheduleClose = (event: PointerEvent) => {

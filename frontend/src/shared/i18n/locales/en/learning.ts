@@ -164,6 +164,8 @@ export const enLearning = {
     correctMeaning: "You matched the word with the right meaning.",
     feedbackHint: "The meaning and example below can help you identify the answer.",
     yourAnswer: "Your answer:",
+    answerIncorrectShort: "Incorrect answer",
+    answerExplanation: "Meaning and examples",
     correctAnswer: "Correct answer:",
     resultsTitle: "You made progress today.",
     tutorialTitle: "You're ready to begin.",

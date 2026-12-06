@@ -1,6 +1,7 @@
 import { usableExamples } from "@yds-atlas/shared/game-engine";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
 import { currentWord, groupWords, isFinal } from "../model/game-engine";
@@ -84,10 +85,11 @@ export function GameStage({
   children: ReactNode;
 }) {
   const { t } = useTranslation();
+  const question = phase.endsWith("meaning") || phase.endsWith("context");
   return (
     <div className="space-y-4">
       <Card className="overflow-hidden border-border shadow-sm">
-        <CardContent className="space-y-5 p-4 sm:p-7">
+        <CardContent className={cn("p-4", question ? "space-y-2 sm:p-5" : "space-y-5 sm:p-7")}>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Badge variant="secondary">
               {t(`game.phases.${phase}`, { defaultValue: phaseLabels[phase] })}
@@ -99,9 +101,11 @@ export function GameStage({
           {children}
         </CardContent>
       </Card>
-      <p className="text-center text-xs leading-6 text-muted-foreground">
-        {t(phase === "flashcards" ? "game.flashcardStageHint" : "game.questionStageHint")}
-      </p>
+      {!question && (
+        <p className="text-center text-xs leading-6 text-muted-foreground">
+          {t(phase === "flashcards" ? "game.flashcardStageHint" : "game.questionStageHint")}
+        </p>
+      )}
     </div>
   );
 }

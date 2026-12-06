@@ -27,9 +27,12 @@ export function OnlineQuiz({
   pendingChoice?: string;
   act: (action: OnlineAction) => void;
 }) {
-  const [choice, setChoice] = useState(() =>
-    view.confidenceAdvance ? readConfidence(view) : undefined,
-  );
+  const [draft, setDraft] = useState<{ revision: number; value: Confidence }>();
+  const choice = view.confidenceAdvance
+    ? draft?.revision === view.revision
+      ? draft.value
+      : readConfidence(view)
+    : undefined;
   const lesson = view.lesson;
   const bundled = view.confidenceAdvance === true;
   return (
@@ -62,7 +65,7 @@ export function OnlineQuiz({
         if (bundled) {
           try {
             writeStorage(confidenceDraftKey, { session: view.id, revision: view.revision, value });
-            setChoice(value);
+            setDraft({ revision: view.revision, value });
             return;
           } catch {
             // Preserve the choice through the existing server command when local storage is blocked.

@@ -1,6 +1,6 @@
 import type { AssessmentAction } from "@yds-atlas/shared";
 import { ArrowLeft, GraduationCap, Pause, RotateCcw } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Notify } from "@/shared/lib/notify";
 import { Button } from "@/shared/ui/button";
@@ -44,17 +44,6 @@ export function LocalGamePlay({
   discardDialog: ReactNode;
 }) {
   const { t } = useTranslation();
-  const phase = session?.phase;
-  const activeWordId = phase?.endsWith("matching") ? undefined : session?.queue[0];
-  const isTutorial = !!session?.tutorial;
-  const scrollKey = `${phase}:${activeWordId ?? ""}`;
-  const lastScrollKey = useRef<string | null>(null);
-  useEffect(() => {
-    if (lastScrollKey.current === scrollKey) return;
-    lastScrollKey.current = scrollKey;
-    if (!isTutorial) window.scrollTo({ top: 0 });
-  }, [scrollKey, isTutorial]);
-
   const word = currentWord(session);
   const attempt = session.attempts[`${session.phase}:${word?.id}`] ?? 0;
   return (

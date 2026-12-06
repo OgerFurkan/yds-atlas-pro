@@ -29,6 +29,15 @@ try {
     reducedMotion: "reduce",
   });
   page.setDefaultTimeout(12000);
+  await page.addInitScript(() => {
+    const scroll = window.scrollTo.bind(window);
+    window.lessonScrolls = 0;
+    window.scrollTo = (...args) => {
+      if (document.querySelector("section[data-phase][data-group]")) window.lessonScrolls++;
+      scroll(...args);
+    };
+  });
+
   let blockedAi = 0;
   let allowPreparation = false;
   await page.route("**/api/ai/**", (route) => {
@@ -83,6 +92,10 @@ try {
     assert.equal(view.training.scoreChanges, undefined);
     assert.equal(view.training.id, undefined);
     await first.waitFor();
+    await page.evaluate(() => {
+      window.lessonScrolls = 0;
+    });
+
     return {
       view,
       openMs: Math.round(performance.now() - begun),
@@ -146,6 +159,9 @@ try {
     );
     const acknowledgedWhileActive = activeAcknowledgements.filter((at) => at <= resultAt).length;
     assert.ok(acknowledgedWhileActive > 0);
+    const forcedLessonScrolls = await page.evaluate(() => window.lessonScrolls);
+    assert.equal(forcedLessonScrolls, 0, "Course updates must leave scrolling to the learner");
+
     const training = distribution(
       played.measure.filter((step) => !step.phase.startsWith("final-")).map((step) => step.ms),
     );
@@ -159,6 +175,7 @@ try {
       imposedMs,
       openMs,
       gameWaits: 0,
+      forcedLessonScrolls,
       training,
       final,
       groups: played.groups,

@@ -584,11 +584,11 @@ export const dayStudyFallbackWords = [
     meaning: "birleştirmek",
     partOfSpeech: "Verb",
     examples: [
-      ["We consolidate two lists.", "İki listeyi birleştiriyoruz."],
+      ["We consolidated two lists.", "İki listeyi birleştirdik."],
       ["Let's consolidate our notes.", "Notlarımızı birleştirelim."],
       [
-        "The school plans to consolidate the two classes next year.",
-        "Okul gelecek yıl iki sınıfı birleştirmeyi planlıyor.",
+        "The school is consolidating the two classes this term.",
+        "Okul bu dönem iki sınıfı birleştiriyor.",
       ],
       [
         "The agency will consolidate its records to reduce administrative duplication.",

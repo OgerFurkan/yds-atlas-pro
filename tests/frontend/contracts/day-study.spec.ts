@@ -536,6 +536,10 @@ test("day picker completes Hello, Hi and Consolidate after fresh AI health and r
   await expect(dialog.getByText("Günün kelime içerikleri tamamlandı.")).toBeVisible();
   expect(fixture.requests.complete).toEqual([names, [consolidate.word]]);
   expect(fixture.requests.saved).toEqual(missing.map(({ id }) => id));
+  expect(fixture.words.find(({ id }) => id === consolidate.id)?.alternatives).toEqual([
+    "consolidated",
+    "consolidating",
+  ]);
   expect(fixture.words.slice(0, 2)).toEqual(ready);
   for (const expected of dayStudyFallbackWords) {
     const saved = fixture.words.find(({ id }) => id === expected.id);
@@ -572,7 +576,7 @@ test("day picker persists shared content before sending only the unresolved word
 }) => {
   const [sharedWord, missingWord] = incompleteDayWords;
   const fixture = await installDayStudyMock(page, {
-    words: [sharedWord, missingWord],
+    words: [readyDayWords[2], sharedWord, missingWord],
     lookup: sharedWord.word.toLowerCase(),
   });
   let savedBeforeAi: string[] = [];
@@ -588,6 +592,7 @@ test("day picker persists shared content before sending only the unresolved word
   expect(savedBeforeAi).toEqual([sharedWord.id]);
   expect(fixture.requests.saved).toEqual([sharedWord.id, missingWord.id]);
   expect(fixture.requests.complete).toEqual([[missingWord.word]]);
+  expect(fixture.words.find(({ id }) => id === readyDayWords[2].id)).toEqual(readyDayWords[2]);
   expect(fixture.getSession()).toBeUndefined();
 });
 

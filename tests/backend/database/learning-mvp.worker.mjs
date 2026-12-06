@@ -6,7 +6,7 @@ import { distribution, playRanked, root } from "./learning-mvp-journey.mjs";
 
 let input = "";
 for await (const part of process.stdin) input += part;
-const { origin, credentials, deck, report } = JSON.parse(input);
+const { origin, credentials, token, deck, report } = JSON.parse(input);
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d+\/$/);
 const { chromium } = createRequire(new URL("../../../frontend/package.json", import.meta.url))(
   "@playwright/test",
@@ -30,7 +30,10 @@ try {
   });
   page.setDefaultTimeout(12000);
   let blockedAi = 0;
+  let allowPreparation = false;
   await page.route("**/api/ai/**", (route) => {
+    if (allowPreparation && new URL(route.request().url()).pathname === "/api/ai/words/complete")
+      return route.continue();
     blockedAi++;
     return route.abort();
   });
@@ -243,6 +246,94 @@ try {
   assert.deepEqual(cases.at(-1).groups, [10, 1]);
   assert.ok(cases.at(-1).reloadResumed);
 
+  const added = [
+    { word: "Clarify", meaning: "netleştirmek" },
+    { word: "Verify", meaning: "doğrulamak" },
+    { word: "Hello", meaning: "merhaba" },
+    { word: "Hi", meaning: "selam" },
+    { word: "Consolidate", meaning: "birleştirmek" },
+  ];
+  const headers = { Authorization: "Bearer " + token };
+  await go("library");
+  await page.getByRole("button", exact("Kelime ekle")).first().waitFor();
+  for (const [index, input] of added.entries()) {
+    const order = deck.length;
+    let response;
+    if (index < 2) {
+      response = await page.request.post(origin + "api/words", {
+        headers,
+        data: {
+          word: input.word,
+          meanings: [input.meaning],
+          partOfSpeech: "Verb",
+          cefr: "B2",
+          examples: ["easy", "easy", "medium", "yds", "yds"].map((difficulty, slot) => ({
+            difficulty,
+            sentence:
+              "Marker " + order + " asks us to " + input.word.toLowerCase() + " item " + slot + ".",
+            translation: input.meaning + " · " + slot,
+            translationFocus: [input.meaning],
+          })),
+        },
+      });
+    } else {
+      await page.getByRole("button", exact("Kelime ekle")).first().click();
+      const editor = page.getByRole("dialog", exact("Yeni kelime ekle"));
+      await editor.getByRole("textbox", { name: /İngilizce kelime/ }).fill(input.word);
+      await editor.getByRole("textbox", { name: /Türkçe anlam/ }).fill(input.meaning);
+      const saved = page.waitForResponse((reply) => at(reply, "POST", "/api/words"));
+      await editor.getByRole("button", exact("Manuel kaydet")).click();
+      response = await saved;
+      await editor.waitFor({ state: "hidden" });
+    }
+    assert.ok(response.ok());
+    const entry = await response.json();
+    assert.equal(entry.word, input.word);
+    deck.push({ ...input, id: entry.id, index: order });
+  }
+  const addedWords = deck.slice(-5);
+  const planPath = origin + "api/account/plan";
+  const read = await page.request.get(planPath, { headers });
+  assert.ok(read.ok());
+  const { plan, owner, revision } = await read.json();
+  const prepared = addedWords.map(({ id }) => id);
+  const write = await page.request.put(planPath, {
+    headers,
+    data: {
+      owner,
+      revision,
+      command: crypto.randomUUID(),
+      plan: { ...plan, groups: [...plan.groups, { day: 4, words: prepared }] },
+    },
+  });
+  assert.ok(write.ok());
+  await pick(4, 2, "Hazırlarla başla");
+  allowPreparation = true;
+  const generation = page.waitForResponse((reply) => at(reply, "POST", "/api/ai/words/complete"));
+  await selection.getByRole("button", exact("3 eksik kelimeyi AI ile tamamla")).click();
+  const filled = await generation;
+  assert.equal(filled.status(), 200);
+  assert.deepEqual(filled.request().postDataJSON().words.sort(), ["Consolidate", "Hello", "Hi"]);
+  await selection.getByText("Günün kelime içerikleri tamamlandı.", { exact: true }).waitFor();
+  allowPreparation = false;
+  const aiReady = await open(selection.getByRole("button", exact("Çalışmaya başla · 5 kelime")), {
+    batch: 5,
+    day: 4,
+    expectedIds: [...prepared].sort(),
+    count: 5,
+  });
+  await finish("prepared-day", aiReady, { uniformConfidence: 2 });
+  const next = await open(await pick(1, 2, "Çalışmaya başla"), {
+    batch: 5,
+    day: 1,
+    count: 2,
+    expectedIds: sorted(deck.slice(0, 2)),
+  });
+  await page.getByRole("button", exact("İptal et")).click();
+  const closed = page.waitForResponse((reply) => at(reply, "POST", root + "/" + next.view.id));
+  await page.getByRole("button", exact("Görevi iptal et")).click();
+  assert.equal((await (await closed).json()).status, "cancelled");
+
   const countWrites = (request) => {
     if (new URL(request.url()).pathname.startsWith("/api/learning") && request.method() !== "GET")
       reviewWrites++;
@@ -275,7 +366,10 @@ try {
   page.off("request", countWrites);
   assert.equal(reviewWrites, 0);
   assert.equal(blockedAi, 0);
-  await writeFile(report, JSON.stringify({ cases, cancelledId, reviewWrites }));
+  await writeFile(
+    report,
+    JSON.stringify({ cases, cancelledId, reviewWrites, prepared, nextId: next.view.id }),
+  );
 } catch (error) {
   console.error(
     "Learning MVP UI stage",

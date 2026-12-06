@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { SQL } from "bun";
 import { createApp } from "../../../backend/src/app";
 import { readConfig } from "../../../backend/src/config/env";
+import { generateNamedWordsWithDictionary } from "../../../backend/src/features/ai/gemini";
 import { createAssessmentWriter } from "../../../backend/src/features/learning/assessment-writer";
 import {
   applyAssessmentAction,
@@ -18,6 +19,7 @@ import {
   wordEntrySchema,
 } from "../../../packages/shared/src/index";
 import { loopbackPort } from "../../../scripts/quality/browser-config";
+import { dayStudyFallbackWords } from "../../frontend/fixtures/day-study-words";
 import { verifyDevices } from "./browser-devices";
 import { verifyControlCenter } from "./control-center-acceptance";
 import { verifyLearningMvp } from "./learning-mvp-fixture";
@@ -302,19 +304,17 @@ test.skipIf(!adminUrl || !writerUrl)(
     });
     const assessmentWriter = createAssessmentWriter(serviceUrl);
     const serviceKey = process.env.ATLAS_ISOLATED_SERVICE_KEY;
-    const app = createApp(
-      readConfig({
-        APP_ORIGINS: `http://127.0.0.1:${loopbackPort("ATLAS_ISOLATED_WEB_PORT", 5178)}`,
-        SUPABASE_URL: gateway.url.href,
-        SUPABASE_PUBLISHABLE_KEY: "isolated-test-only",
-        SUPABASE_ASSESSMENT_DATABASE_URL: serviceUrl,
-        SUPABASE_SECRET_KEY: serviceKey,
-        ATLAS_ATOMIC_DAY_REMOVAL_ENABLED: "true",
-        ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
-        ATLAS_MATCH_TIMING: "true",
-      }),
-      { assessmentWriter },
-    );
+    const config = readConfig({
+      APP_ORIGINS: `http://127.0.0.1:${loopbackPort("ATLAS_ISOLATED_WEB_PORT", 5178)}`,
+      SUPABASE_URL: gateway.url.href,
+      SUPABASE_PUBLISHABLE_KEY: "isolated-test-only",
+      SUPABASE_ASSESSMENT_DATABASE_URL: serviceUrl,
+      SUPABASE_SECRET_KEY: serviceKey,
+      ATLAS_ATOMIC_DAY_REMOVAL_ENABLED: "true",
+      ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
+      ATLAS_MATCH_TIMING: "true",
+    });
+    const app = createApp(config, { assessmentWriter });
     function api(path: string, init: RequestInit) {
       const signal = init.signal ?? AbortSignal.timeout(20_000);
       return app(new Request("http://127.0.0.1" + path, { ...init, signal }));
@@ -327,10 +327,65 @@ test.skipIf(!adminUrl || !writerUrl)(
       if (process.env.ATLAS_ISOLATED_WEB_BUILD && !removalOnly) {
         if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY !== "1") {
           const [learner, outsider] = await Promise.all([localAccount(), localAccount()]);
+          const unexpectedAi = () => {
+            throw new Error("Unexpected AI route in the synthetic fixture");
+          };
+          const fixtureApp = createApp(
+            { ...config, GEMINI_KEYS: ["local-fixture"] },
+            {
+              assessmentWriter,
+              generate: unexpectedAi,
+              generateList: unexpectedAi,
+              generateChat: unexpectedAi,
+              generateNamed: async (words, config, signal, _gemini, _dictionary, senses) => {
+                assert.deepEqual([...words].sort(), ["Consolidate", "Hello", "Hi"]);
+                const examples = dayStudyFallbackWords.map(
+                  (
+                    { word, partOfSpeech, meanings, alternatives, usageNote, cefr, examples },
+                    index,
+                  ) => ({
+                    word,
+                    partOfSpeech,
+                    meanings,
+                    alternatives,
+                    usageNote,
+                    cefr,
+                    examples: examples.map(
+                      ({ sentence, translation, difficulty, translationFocus }) => ({
+                        sentence: "Marker " + (index + 18) + ": " + sentence,
+                        translation,
+                        difficulty,
+                        translationFocus,
+                      }),
+                    ),
+                  }),
+                );
+                const gemini = (async () =>
+                  Response.json({
+                    candidates: [
+                      {
+                        finishReason: "STOP",
+                        content: { parts: [{ text: JSON.stringify({ suggestions: examples }) }] },
+                      },
+                    ],
+                  })) as unknown as typeof fetch;
+                const dictionary = (async () =>
+                  new Response(null, { status: 404 })) as unknown as typeof fetch;
+                return generateNamedWordsWithDictionary(
+                  words,
+                  config,
+                  signal,
+                  gemini,
+                  dictionary,
+                  senses,
+                );
+              },
+            },
+          );
           await verifyLearningMvp(
             pg,
             gateway.url.href,
-            app,
+            fixtureApp,
             process.env.ATLAS_ISOLATED_WEB_BUILD,
             learner,
             outsider,

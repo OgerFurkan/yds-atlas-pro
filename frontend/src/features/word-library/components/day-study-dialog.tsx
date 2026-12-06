@@ -19,6 +19,10 @@ const scopes = [
   { id: "custom", icon: ListChecks, color: "text-atlas-green" },
 ] as const;
 type Scope = (typeof scopes)[number]["id"];
+const preparationActions = [
+  { action: "library.daily.manage.completeFromShared", allowGeneration: false },
+  { action: "library.daily.manage.completeMissing", allowGeneration: true },
+] as const;
 
 export function DayStudyDialog({
   group,
@@ -78,7 +82,10 @@ export function DayStudyDialog({
       value.toLocaleLowerCase("tr").includes(search.trim().toLocaleLowerCase("tr")),
     ),
   );
-  const editable = gaps.filter((word) => !word.lexicon);
+  const editable = gaps.filter((word) => !word.lexicon).map(({ id }) => id);
+  const completeMissing = (allowGeneration: boolean) =>
+    void study.requestStudy(group, true, true, allowGeneration, editable);
+  const readyCount = all.filter((word) => !missingStudyContent(word).length).length;
   const note = draftConflict ? "draftConflict" : "history";
   const checking = blocked && !openStudy && !draftConflict;
   const status = starting ? "savingPlan" : checking ? "checking" : note;
@@ -122,11 +129,7 @@ export function DayStudyDialog({
             <div className="flex flex-wrap justify-between gap-1 text-xs text-muted-foreground">
               <span>{text("learned", { count: group.learned })}</span>
               <span>{text("left", { count: remaining.length })}</span>
-              <span>
-                {text("ready", {
-                  count: all.filter((word) => !missingStudyContent(word).length).length,
-                })}
-              </span>
+              <span>{text("ready", { count: readyCount })}</span>
             </div>
           </section>
 
@@ -275,31 +278,18 @@ export function DayStudyDialog({
               </details>
               {accountId && editable.length > 0 && (
                 <div className="flex flex-wrap gap-2">
-                  {([false, true] as const).map((allowGeneration) => {
-                    const action = allowGeneration
-                      ? "library.daily.manage.completeMissing"
-                      : "library.daily.manage.completeFromShared";
-                    return (
-                      <Button
-                        key={action}
-                        size="sm"
-                        variant="outline"
-                        type="button"
-                        disabled={busy || blocked}
-                        onClick={() =>
-                          void study.requestStudy(
-                            group,
-                            true,
-                            true,
-                            allowGeneration,
-                            editable.map(({ id }) => id),
-                          )
-                        }
-                      >
-                        {t(action, { count: editable.length })}
-                      </Button>
-                    );
-                  })}
+                  {preparationActions.map(({ action, allowGeneration }) => (
+                    <Button
+                      key={action}
+                      size="sm"
+                      variant="outline"
+                      type="button"
+                      disabled={busy || blocked}
+                      onClick={() => completeMissing(allowGeneration)}
+                    >
+                      {t(action, { count: editable.length })}
+                    </Button>
+                  ))}
                 </div>
               )}
               {accountId &&

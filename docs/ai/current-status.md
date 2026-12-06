@@ -1,5 +1,10 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Birleşik MVP stabilizasyonu
+
+- Günlük hazırlama, geçerli çekimlerin kaynak kaydından alınmadan önce kontrol edilmesi nedeniyle bazı örnekleri eliyordu. Tekil, toplu ve günlük AI yolu mevcut sözcük biçimi tanıyıcısını ortak dönüşümde kullanır. Kullanıcı anlamı, puanı ve taslağı korunur.
+- Önceki gerçek Consolidate reddinin ayrıntısı kaydedilmemişti. Regresyon testi doğrulanmış ürün hatasını ve geçersiz girdilerin reddini ayrı ölçer. Gerçek sağlayıcı, izole servisler ve yayın kapılarının sonucu LATEST kanıtındadır.
+
 ## 6 Aralık 2026 · Günlük çalışma içerik tamamlama
 
 - STAGING manuel içerik kabulü FAIL. Çalışma seçimindeki “Eksikleri tamamla” eylemi ortak havuzla sınırlıydı. Hello, Hi ve Consolidate için havuzda kayıt yoktu. Bu hazırlama isteği Gemini'ye ulaşmadı.

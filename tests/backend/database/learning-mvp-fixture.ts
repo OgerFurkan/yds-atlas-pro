@@ -83,29 +83,36 @@ export async function verifyLearningMvp(
     personalStudy: true,
   });
   assert.equal(unauthorizedStart.status, 404);
-  const outcome = await runBrowser<{ cases: Result[]; reviewWrites: number; cancelledId: string }>(
-    directory,
-    gateway,
-    app,
-    "./learning-mvp.worker.mjs",
-    { credentials: learner.credentials, deck },
-  );
+  const outcome = await runBrowser<{
+    cases: Result[];
+    reviewWrites: number;
+    cancelledId: string;
+    nextId: string;
+    prepared: string[];
+  }>(directory, gateway, app, "./learning-mvp.worker.mjs", {
+    credentials: learner.credentials,
+    token: learner.token,
+    deck,
+  });
   assert.equal(outcome.reviewWrites, 0);
   const [totals] = await pg`select
     (select count(*)::int from public.learning_results where user_id=${learner.id}::uuid) results,
     (select count(*)::int from atlas_account.online_assessments where user_id=${learner.id}::uuid and status='complete') complete,
     (select count(*)::int from atlas_account.online_assessments where user_id=${learner.id}::uuid and status='active') active,
-    (select status from atlas_account.online_assessments where user_id=${learner.id}::uuid and id=${outcome.cancelledId}::uuid) cancelled,
+    (select count(*)::int from atlas_account.online_assessments where user_id=${learner.id}::uuid and id in (${outcome.cancelledId}::uuid,${outcome.nextId}::uuid) and status='cancelled') cancelled,
     (select count(*)::int from atlas_account.online_assessments where user_id=${outsider.id}::uuid) outsider_tasks,
     (select count(*)::int from public.daily_word_completions where user_id=${learner.id}::uuid) progress,
     (select document from atlas_account.plans where user_id=${learner.id}::uuid) plan`;
-  assert.equal(outcome.cases.length, 4);
+  assert.equal(outcome.cases.length, 5);
   assert.equal(totals.results, outcome.cases.length);
   assert.equal(totals.complete, outcome.cases.length);
   assert.equal(totals.active, 0);
-  assert.equal(totals.cancelled, "cancelled");
+  assert.equal(totals.cancelled, 2);
   assert.equal(totals.outsider_tasks, 0);
-  assert.deepEqual(totals.plan, plan);
+  assert.deepEqual(totals.plan, {
+    ...plan,
+    groups: [...plan.groups, { day: 4, words: outcome.prepared }],
+  });
   const expectedProgress = new Set(
     outcome.cases.flatMap((result) => result.expected.map(({ word }) => word)),
   );
@@ -128,8 +135,16 @@ export async function verifyLearningMvp(
     for (const { word, score } of result.expected) scores.set(word, score);
   }
   const current = await pg`select word,score from public.words where user_id=${learner.id}::uuid`;
-  assert.equal(current.length, deck.length);
-  assert.equal(scores.size, 13);
+  assert.equal(current.length, deck.length + 5);
+  assert.equal(scores.size, 18);
+  const ownedWords = await pg<
+    { id: string; word: string; content: { examples: unknown[]; alternatives: string[] } }[]
+  >`select id,word,content from public.words where user_id=${learner.id}::uuid`;
+  const prepared = ownedWords.filter(({ id }) => outcome.prepared.includes(id));
+  assert.equal(prepared.length, 5);
+  assert.ok(prepared.every(({ content }) => content.examples.length === 5));
+  const consolidated = prepared.find(({ word }) => word === "Consolidate");
+  assert.ok(consolidated?.content.alternatives.includes("consolidated"));
   for (const { word, score } of current) assert.equal(score, scores.get(word) ?? 55);
   const measurements = outcome.cases.map(({ id: _id, expected, ...data }) => ({
     ...data,
@@ -141,6 +156,8 @@ export async function verifyLearningMvp(
       oneResultPerTask: true,
       cancelledNoScore: true,
       reviewWrites: 0,
+      fixtureGeminiSavedAndPlayed: 5,
+      newTaskAfterScoreWithoutReload: true,
       measure: measurements,
     })}`,
   );

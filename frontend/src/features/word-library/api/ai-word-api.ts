@@ -6,8 +6,10 @@ import {
   aiWordRequestSchema,
   aiWordResponseSchema,
   type DictionarySource,
+  headwordMatcher,
   type RequestedWordSense,
   wordInputSchema,
+  wordKey,
 } from "@yds-atlas/shared";
 import { apiRequest } from "@/shared/api/api-client";
 import { recordAiIssue } from "@/shared/lib/ai-issues";
@@ -83,8 +85,17 @@ export function aiSuggestionToWordInput(
   const dictionarySentences = new Set(
     dictionarySource?.examples.map((example) => example.sentence.trim()) ?? [],
   );
+  // Gemini can return valid inflected examples without listing those forms.
+  // Keep only the evidenced forms that the learning engine can match exactly.
+  const matchHeadword = headwordMatcher(suggestion);
+  const alternatives = new Set(suggestion.alternatives);
+  for (const { sentence } of suggestion.examples) {
+    const match = matchHeadword(sentence);
+    if (match && match.form !== "base") alternatives.add(wordKey(match.text));
+  }
   return wordInputSchema.parse({
     ...suggestion,
+    alternatives: [...alternatives],
     sourceUrl: dictionarySource?.sourceUrl,
     examples: suggestion.examples.map((example, index) => ({
       ...example,

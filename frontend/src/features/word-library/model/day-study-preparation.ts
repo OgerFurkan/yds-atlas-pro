@@ -15,8 +15,9 @@ export function mergeDayStudyWord(existing: WordEntry, source: WordInput): WordI
   if (!candidate.partOfSpeech || !candidate.meanings.length || !hasAtlasTiers(candidate.examples))
     return null;
   if (!matchesRequestedSense(existing, candidate)) return null;
+  const alternatives = [...new Set([...existing.alternatives, ...candidate.alternatives])];
   const canonical = candidate.examples.slice(0, 5);
-  if (usableExamples({ ...existing, examples: canonical }).length !== 5) return null;
+  if (usableExamples({ ...existing, alternatives, examples: canonical }).length !== 5) return null;
   if (new Set(canonical.map(({ sentence }) => sentence.trim().toLowerCase())).size !== 5)
     return null;
   const input = wordInputSchema.parse({
@@ -24,7 +25,7 @@ export function mergeDayStudyWord(existing: WordEntry, source: WordInput): WordI
     attribution: existing.attribution ?? candidate.attribution,
     usageNote: existing.usageNote || candidate.usageNote,
     cefr: existing.cefr === "Belirtilmedi" ? candidate.cefr : existing.cefr,
-    alternatives: [...new Set([...existing.alternatives, ...candidate.alternatives])],
+    alternatives,
     pronunciationUk: existing.pronunciationUk || candidate.pronunciationUk,
     pronunciationUs: existing.pronunciationUs || candidate.pronunciationUs,
     sourceUrl: existing.sourceUrl || candidate.sourceUrl,

@@ -542,6 +542,84 @@ export const readyDayWords: WordEntry[] = samples.map((sample, index) =>
   }),
 );
 
+export const dayStudyFallbackWords = [
+  {
+    word: "Hello",
+    meaning: "merhaba",
+    partOfSpeech: "Interjection",
+    examples: [
+      ["Hello, Maya!", "Merhaba Maya!"],
+      ["Hello, how are you?", "Merhaba, nasılsın?"],
+      ["She said hello to each guest at the door.", "Kapıda her konuğa merhaba dedi."],
+      [
+        "Although the delegates disagreed on policy, they took a moment to say hello.",
+        "Delegeler politika konusunda anlaşamasalar da birbirlerine merhaba demek için zaman ayırdı.",
+      ],
+      [
+        "Even a brief hello can help break the silence at the start of a difficult meeting.",
+        "Kısa bir merhaba bile zorlu bir toplantının başındaki sessizliği bozabilir.",
+      ],
+    ],
+  },
+  {
+    word: "Hi",
+    meaning: "selam",
+    partOfSpeech: "Interjection",
+    examples: [
+      ["Hi, Alex!", "Selam Alex!"],
+      ["Hi, come in!", "Selam, içeri gel!"],
+      ["I stop to say hi whenever I see her.", "Onu ne zaman görsem durup selam veririm."],
+      [
+        "Although the manager prefers formal emails, she often begins team meetings with a friendly hi.",
+        "Müdür resmî e-postaları tercih etse de ekip toplantılarına sık sık samimi bir selam ile başlar.",
+      ],
+      [
+        "A quick hi can put new members at ease before a formal introduction.",
+        "Kısa bir selam, resmî bir tanışma öncesinde yeni üyeleri rahatlatabilir.",
+      ],
+    ],
+  },
+  {
+    word: "Consolidate",
+    meaning: "birleştirmek",
+    partOfSpeech: "Verb",
+    examples: [
+      ["We consolidate two lists.", "İki listeyi birleştiriyoruz."],
+      ["Let's consolidate our notes.", "Notlarımızı birleştirelim."],
+      [
+        "The school plans to consolidate the two classes next year.",
+        "Okul gelecek yıl iki sınıfı birleştirmeyi planlıyor.",
+      ],
+      [
+        "The agency will consolidate its records to reduce administrative duplication.",
+        "Kurum, idari işlerde tekrarı azaltmak için kayıtlarını birleştirecek.",
+      ],
+      [
+        "The researchers had to consolidate data from several sources before comparing the results.",
+        "Araştırmacılar sonuçları karşılaştırmadan önce farklı kaynaklardan gelen verileri birleştirmek zorunda kaldı.",
+      ],
+    ],
+  },
+].map(({ word, meaning, partOfSpeech, examples }, index) =>
+  wordEntrySchema.parse({
+    id: fixtureId(121 + index),
+    word,
+    meanings: [meaning],
+    partOfSpeech,
+    usageNote: partOfSpeech === "Verb" ? "Ayrı parçaları bir araya getirmek." : "Selamlaşma sözü.",
+    cefr: partOfSpeech === "Verb" ? "B2" : "A1",
+    examples: examples.map(([sentence, translation], slot) => ({
+      sentence,
+      translation,
+      difficulty: tiers[slot],
+      translationFocus: [translation.match(/merhaba|selam|birleştir/i)?.[0] ?? ""],
+    })),
+    score: 12 + index,
+    createdAt: date,
+    updatedAt: date,
+  }),
+);
+
 export const incompleteDayWords = readyDayWords.slice(0, 4).map((word, index) => ({
   ...word,
   id: fixtureId(101 + index),

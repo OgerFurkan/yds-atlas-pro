@@ -274,23 +274,33 @@ export function DayStudyDialog({
                 </ul>
               </details>
               {accountId && editable.length > 0 && (
-                <Button
-                  size="sm"
-                  variant="outline"
-                  type="button"
-                  disabled={busy || blocked}
-                  onClick={() =>
-                    void study.requestStudy(
-                      group,
-                      true,
-                      true,
-                      false,
-                      editable.map(({ id }) => id),
-                    )
-                  }
-                >
-                  {text("complete")}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {([false, true] as const).map((allowGeneration) => {
+                    const action = allowGeneration
+                      ? "library.daily.manage.completeMissing"
+                      : "library.daily.manage.completeFromShared";
+                    return (
+                      <Button
+                        key={action}
+                        size="sm"
+                        variant="outline"
+                        type="button"
+                        disabled={busy || blocked}
+                        onClick={() =>
+                          void study.requestStudy(
+                            group,
+                            true,
+                            true,
+                            allowGeneration,
+                            editable.map(({ id }) => id),
+                          )
+                        }
+                      >
+                        {t(action, { count: editable.length })}
+                      </Button>
+                    );
+                  })}
+                </div>
               )}
               {accountId &&
                 scope === "remaining" &&

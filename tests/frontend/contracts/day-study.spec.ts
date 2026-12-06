@@ -2,6 +2,8 @@ import { expect, type Page, test } from "../../../frontend/config/playwright/tes
 import type { OnlineView } from "../../../packages/shared/src/index";
 import { incompleteDayWords, installDayStudyMock, readyDayWords } from "../fixtures/day-study-mock";
 
+import { dayStudyFallbackWords } from "../fixtures/day-study-words";
+
 const prepare = "1. günü hazırla ve çalış";
 const study = "1. günün kelimeleriyle çalış";
 const flashcard = "Kartı çevir ve anlamı göster";
@@ -472,6 +474,121 @@ test("bulk day completion repairs missing translations and preserves the already
   expect(repaired?.examples.slice(5)).toEqual(legacy.examples);
   expect(repaired?.meanings).toEqual(first.meanings);
   expect(repaired?.score).toEqual(first.score);
+});
+
+test("day picker completes Hello, Hi and Consolidate after fresh AI health and retries only gaps", async ({
+  page,
+}) => {
+  const ready = readyDayWords.slice(0, 2);
+  const [hello, hi, consolidate] = dayStudyFallbackWords;
+  const missing = [
+    { ...hello, examples: [] },
+    { ...hi, examples: [] },
+    { ...consolidate, meanings: [], partOfSpeech: "", examples: [] },
+  ];
+  const names = missing.map(({ word }) => word);
+  let healthStatus = 502;
+  const fixture = await installDayStudyMock(page, {
+    words: [...ready, ...missing],
+    health: () => healthStatus,
+    suggestions: (requested, call) =>
+      dayStudyFallbackWords
+        .filter(({ word }) => requested.includes(word))
+        .map((word) =>
+          call === 1 && word.word === "Consolidate"
+            ? {
+                ...word,
+                examples: word.examples.map((example, index) =>
+                  index === 0 ? { ...example, translationFocus: ["eşleşmeyen vurgu"] } : example,
+                ),
+              }
+            : word,
+        ),
+  });
+
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Ortak kaynaktan tamamla (3)" }).click();
+  const issue = dialog.getByRole("alert");
+  await expect(issue).toContainText(
+    "Ortak kaynakta bu anlama uygun doğrulanmış örnekler bulunamadı.",
+  );
+  for (const word of names) await expect(issue).toContainText(word);
+  expect(fixture.requests.complete).toEqual([]);
+  expect(fixture.requests.saved).toEqual([]);
+
+  const healthBefore = fixture.requests.health;
+  await dialog.getByRole("button", { name: "3 eksik kelimeyi AI ile tamamla" }).click();
+  await expect(issue).toContainText("HTTP 502");
+  expect(fixture.requests.health).toBeGreaterThan(healthBefore);
+  expect(fixture.requests.complete).toEqual([]);
+
+  const retry = dialog.getByRole("button", { name: "Yeniden dene", exact: true });
+  healthStatus = 200;
+  await retry.click();
+  await expect(issue).toContainText("Örnekler belirtilen anlam");
+  expect(fixture.requests.complete).toEqual([names]);
+  expect(fixture.requests.saved).toEqual([hello.id, hi.id]);
+  expect(fixture.words.find(({ id }) => id === consolidate.id)).toEqual(missing[2]);
+
+  await retry.click();
+  await expect(dialog.getByText("Günün kelime içerikleri tamamlandı.")).toBeVisible();
+  expect(fixture.requests.complete).toEqual([names, [consolidate.word]]);
+  expect(fixture.requests.saved).toEqual(missing.map(({ id }) => id));
+  expect(fixture.words.slice(0, 2)).toEqual(ready);
+  for (const expected of dayStudyFallbackWords) {
+    const saved = fixture.words.find(({ id }) => id === expected.id);
+    expect(saved).toMatchObject({
+      word: expected.word,
+      meanings: expected.meanings,
+      partOfSpeech: expected.partOfSpeech,
+      score: expected.score,
+      examples: expected.examples.map(({ source: _source, ...example }) => example),
+    });
+    expect(saved?.updatedAt).not.toBe(expected.updatedAt);
+  }
+  expect(fixture.requests.planWrites).toEqual([]);
+  expect(fixture.getSession()).toBeUndefined();
+
+  await page.reload();
+  await page.getByRole("tab", { name: "Günlük Plan" }).click();
+  await expect(page.getByText("Hazır: 5 / 5", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: study }).click();
+  await page.getByRole("button", { name: "Çalışmaya başla · 5 kelime", exact: true }).click();
+  await expect(page.getByRole("button", { name: flashcard })).toBeVisible();
+  await expect
+    .poll(() =>
+      fixture
+        .getSession()
+        ?.words.map(({ id }) => id)
+        .sort(),
+    )
+    .toEqual([...ready, ...missing].map(({ id }) => id).sort());
+});
+
+test("day picker persists shared content before sending only the unresolved word to AI", async ({
+  page,
+}) => {
+  const [sharedWord, missingWord] = incompleteDayWords;
+  const fixture = await installDayStudyMock(page, {
+    words: [sharedWord, missingWord],
+    lookup: sharedWord.word.toLowerCase(),
+  });
+  let savedBeforeAi: string[] = [];
+  page.on("request", (request) => {
+    if (request.url().endsWith("/api/ai/words/complete"))
+      savedBeforeAi = [...fixture.requests.saved];
+  });
+  await openPlan(page);
+  await page.getByRole("button", { name: study }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "2 eksik kelimeyi AI ile tamamla" }).click();
+  await expect(dialog.getByText("Günün kelime içerikleri tamamlandı.")).toBeVisible();
+  expect(savedBeforeAi).toEqual([sharedWord.id]);
+  expect(fixture.requests.saved).toEqual([sharedWord.id, missingWord.id]);
+  expect(fixture.requests.complete).toEqual([[missingWord.word]]);
+  expect(fixture.getSession()).toBeUndefined();
 });
 
 test("legacy days 2–5 show actual readiness gaps and shared preparation works without Gemini", async ({

@@ -53,6 +53,7 @@ export async function installDayStudyMock(
     health?: () => number | Promise<number>;
     lookup?: string;
     complete?: (call: number) => number | Promise<number>;
+    suggestions?: (names: string[], call: number) => readonly WordEntry[];
     importStatus?: () => number;
     online?: boolean;
     groups?: { day: number; words: string[] }[];
@@ -205,10 +206,12 @@ export async function installDayStudyMock(
       const names: string[] = request.postDataJSON().words;
       requests.complete.push(names);
       const status = (await options.complete?.(requests.complete.length)) ?? 200;
-      const suggestions = names.flatMap((name) => {
-        const match = readyByName.get(name.toLowerCase());
-        return match ? [suggestion(match)] : [];
-      });
+      const suggestions =
+        options.suggestions?.(names, requests.complete.length).map(suggestion) ??
+        names.flatMap((name) => {
+          const match = readyByName.get(name.toLowerCase());
+          return match ? [suggestion(match)] : [];
+        });
       await route
         .fulfill({
           status,

@@ -1,5 +1,11 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Günlük çalışma içerik tamamlama
+
+- STAGING manuel içerik kabulü FAIL. Çalışma seçimindeki “Eksikleri tamamla” eylemi ortak havuzla sınırlıydı. Hello, Hi ve Consolidate için havuzda kayıt yoktu. Bu hazırlama isteği Gemini'ye ulaşmadı.
+- LOCAL dialogda ortak kaynak ve AI eylemleri ayrı. Ortak kaynak önce taranıyor. Kullanıcı AI'ı seçtiğinde yalnız açık kalan kelimeler için güncel sağlık kontrolü yapılıyor. Yeniden deneme AI seçimini ve hazırlanmış kayıtları koruyor.
+- Örnek ve çeviri doğrulaması ile sürüm kontrollü yazım kullanılıyor. Ağsız tarayıcı regresyonu üç kelimeyi ve karışık ortak kaynak/AI akışını kapsıyor. Sahte sağlayıcı ile çalışan test, gerçek Gemini kabulü değildir.
+
 ## 6 Aralık 2026 · Puan kaydından sonra yeni görev
 
 - `c84bce9` üzerinde geçmiş gün sonucu kaydedildikten sonra kütüphane yenilenmeden başlatılan puanlı görev, öğrenilmiş kelimeleri göndererek `INVALID_ASSESSMENT` alabiliyordu.

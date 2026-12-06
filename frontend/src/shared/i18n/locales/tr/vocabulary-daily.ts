@@ -42,7 +42,6 @@ export const trVocabularyDaily = {
     draftConflict: "Yerel taslağın korundu. Yeni görevden önce hesap ekranındaki çakışmayı çöz.",
     checking: "Açık görev durumu doğrulanıyor.",
     edit: "Düzenle",
-    complete: "Eksikleri tamamla",
     blocked: "Yeni oturum için açık çalışmayı bitir veya iptal et.",
     history: "Öğrenme geçmişin korunur. Aynı kelime günlük hedefe ikinci kez eklenmez.",
     start: "Çalışmaya başla · {{count}} kelime",

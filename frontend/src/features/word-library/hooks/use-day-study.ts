@@ -101,8 +101,7 @@ export function useDayStudy({
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(120_000)]);
     const ready = eligible.length - incomplete.length;
     const total = ready + incomplete.length;
-    const generate = !contentOnly || (allowGeneration && canGenerate);
-    const mode = { contentOnly, allowGeneration: generate, selectedIds };
+    const mode = { contentOnly, allowGeneration: !contentOnly || allowGeneration, selectedIds };
     function current() {
       signal.throwIfAborted();
       if (getStorageScope() !== accountId) throw new DOMException("Account changed", "AbortError");
@@ -111,18 +110,11 @@ export function useDayStudy({
     try {
       setPreparation({
         day: group.day,
-        phase: contentOnly ? "checking" : "connecting",
+        phase: "checking",
         ready,
         total,
         ...mode,
       });
-      if (!contentOnly) {
-        const checked = await checkAiHealth();
-        current();
-        const status = wordAiAvailability(checked);
-        if (status !== "available")
-          throw new Error(checked.errorMessage || t(`library.daily.manage.study_state_${status}`));
-      }
       const result = await prepareDayStudy(
         incomplete,
         accountId,
@@ -134,7 +126,17 @@ export function useDayStudy({
         },
         (phase, prepared) =>
           setPreparation({ day: group.day, phase, ready: ready + prepared, total, ...mode }),
-        generate,
+        mode.allowGeneration
+          ? async () => {
+              setPreparation((previous) => previous && { ...previous, phase: "connecting" });
+              const checked = await checkAiHealth();
+              current();
+              const status = wordAiAvailability(checked);
+              return status === "available"
+                ? undefined
+                : checked.errorMessage || t(`library.daily.manage.study_state_${status}`);
+            }
+          : undefined,
         t("library.daily.manage.sharedSourceMissing"),
       );
       const latest = current();
@@ -171,6 +173,7 @@ export function useDayStudy({
           phase: "partial",
           ready: playableWords.length,
           total: latest.total - latest.learned,
+          ...mode,
           issue: result.issue,
         });
       }

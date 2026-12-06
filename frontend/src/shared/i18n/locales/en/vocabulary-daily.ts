@@ -44,7 +44,6 @@ export const enVocabularyDaily = {
       "Your local draft is safe. Resolve the conflict in your account before starting another task.",
     checking: "Checking for an open task.",
     edit: "Edit",
-    complete: "Complete missing content",
     blocked: "Finish or discard the current session before starting another.",
     history: "Your learning history stays intact. A word counts toward today's goal only once.",
     start: "Start studying · {{count}} words",

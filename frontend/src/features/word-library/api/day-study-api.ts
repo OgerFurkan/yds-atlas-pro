@@ -61,7 +61,7 @@ export async function prepareDayStudy(
   signal: AbortSignal,
   save: (word: WordInput, id: string, expectedUpdatedAt: string) => Promise<WordEntry>,
   progress: (phase: Phase, prepared: number) => void,
-  allowGeneration: boolean,
+  generationBlockedReason: (() => Promise<string | undefined>) | undefined,
   missingSourceMessage: string,
 ) {
   const saved: WordEntry[] = [];
@@ -117,8 +117,13 @@ export async function prepareDayStudy(
       }
     }
   }
-  if (!allowGeneration) {
-    for (const word of pending) fail(word, missingSourceMessage);
+  if (!pending.length) return { saved, issue: report() };
+  const blockedReason = generationBlockedReason
+    ? await generationBlockedReason()
+    : missingSourceMessage;
+  signal.throwIfAborted();
+  if (blockedReason !== undefined) {
+    for (const word of pending) fail(word, blockedReason);
     return { saved, issue: report() };
   }
   for (let index = 0; index < pending.length; index += 5) {

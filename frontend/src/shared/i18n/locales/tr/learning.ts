@@ -68,7 +68,6 @@ export const trLearning = {
     finalCompact: "Genel test",
     accuracy: "İlk denemede doğruluk",
     stageCompleted: "{{done}} / {{total}} tamamlandı",
-    flashcardStageHint: "Kelimeyi ve örneği incele. Hazır olduğunda sonraki kelimeye geç.",
     questionStageHint: "Acele etme. Anlamı düşün, sonra yanıtını seç.",
     onlineComplete: "Değerlendirme tamamlandı",
     onlineExpired: "Değerlendirme süresi doldu",

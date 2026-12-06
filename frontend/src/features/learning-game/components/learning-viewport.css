@@ -255,7 +255,7 @@
     padding-inline: 0.5rem;
   }
   .lesson-matching #matching-feedback[data-complete="true"] button {
-    max-inline-size: 50%;
+    max-inline-size: 60%;
   }
   .lesson-matching-grid button svg {
     width: 0.875rem;
@@ -344,6 +344,15 @@
   }
   .lesson-confidence-short {
     display: inline;
+  }
+  .lesson-quiz #question-choices button {
+    column-gap: 0.25rem;
+    padding-inline: 0.3125rem;
+    font-size: 0.84375rem;
+  }
+  .lesson-quiz #question-choices button > :first-child {
+    width: 1.125rem;
+    height: 1.125rem;
   }
   .lesson-quiz #answer-confidence button {
     flex-direction: row;

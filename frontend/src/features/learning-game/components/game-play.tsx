@@ -107,9 +107,9 @@ export function GameStage({
           {children}
         </CardContent>
       </Card>
-      {!question && (
+      {!question && phase !== "flashcards" && (
         <p className="lesson-stage-hint text-center text-xs leading-6 text-muted-foreground">
-          {t(phase === "flashcards" ? "game.flashcardStageHint" : "game.questionStageHint")}
+          {t("game.questionStageHint")}
         </p>
       )}
     </div>

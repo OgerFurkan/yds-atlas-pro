@@ -71,7 +71,6 @@ export const enLearning = {
     finalCompact: "Final test",
     accuracy: "First-attempt accuracy",
     stageCompleted: "{{done}} / {{total}} completed",
-    flashcardStageHint: "Review the word and its example. Continue when you are ready.",
     questionStageHint: "Take your time. Consider the meaning before answering.",
     onlineComplete: "Assessment complete",
     onlineExpired: "Assessment expired",

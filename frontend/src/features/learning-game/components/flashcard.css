@@ -1,3 +1,9 @@
+[data-learning-stage="flashcards"] {
+  align-self: center;
+  inline-size: 100%;
+  max-inline-size: 38rem;
+}
+
 .lesson-flashcard {
   display: grid;
   gap: clamp(0.75rem, 2dvh, 1.125rem);

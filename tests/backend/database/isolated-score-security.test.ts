@@ -1435,5 +1435,6 @@ test.skipIf(!adminUrl || !writerUrl)(
       ]);
     }
   },
-  240_000,
+  // Includes both real Chromium learning journeys and the complete SQL/security matrix.
+  315_000,
 );

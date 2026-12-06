@@ -109,4 +109,5 @@ test("day preparation does not infer a target from another word or a substring",
   const input = aiSuggestionToWordInput(suggestion, "fixture");
   expect(input.alternatives).toEqual([]);
   expect(mergeDayStudyWord(existing, input)).toBeNull();
+  expect(mergeDayStudyWord(existing, { ...input, alternatives: ["Unevidenced"] })).toBeNull();
 });

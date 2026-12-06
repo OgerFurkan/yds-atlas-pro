@@ -1,4 +1,5 @@
 import {
+  headwordForms,
   matchesRequestedSense,
   type WordEntry,
   type WordInput,
@@ -15,7 +16,9 @@ export function mergeDayStudyWord(existing: WordEntry, source: WordInput): WordI
   if (!candidate.partOfSpeech || !candidate.meanings.length || !hasAtlasTiers(candidate.examples))
     return null;
   if (!matchesRequestedSense(existing, candidate)) return null;
-  const alternatives = [...new Set([...existing.alternatives, ...candidate.alternatives])];
+  const forms = headwordForms(candidate);
+  const evidencedAlternatives = candidate.alternatives.filter((form) => forms.has(wordKey(form)));
+  const alternatives = [...new Set([...existing.alternatives, ...evidencedAlternatives])];
   const canonical = candidate.examples.slice(0, 5);
   if (usableExamples({ ...existing, alternatives, examples: canonical }).length !== 5) return null;
   if (new Set(canonical.map(({ sentence }) => sentence.trim().toLowerCase())).size !== 5)

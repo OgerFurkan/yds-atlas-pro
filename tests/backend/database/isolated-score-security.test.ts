@@ -647,9 +647,15 @@ test.skipIf(!adminUrl || !writerUrl)(
       expect(
         (await api(root, json("POST", { ...startBody, words: [other.id] }, a.token))).status,
       ).toBe(404);
-      const opening = await api(root, json("POST", startBody, a.token));
+      const [opening, competingStart] = await Promise.all(
+        [a.token, a.token].map((token) => api(root, json("POST", startBody, token))),
+      );
       expect(opening.status).toBe(200);
-      const startTiming = opening.headers.get("server-timing");
+      expect(competingStart.status).toBe(200);
+      const startTiming = [opening, competingStart]
+        .map((reply) => reply.headers.get("server-timing"))
+        .find((timing) => timing?.includes("assessment_write;dur="));
+      expect(startTiming).toBeDefined();
       for (const phase of [
         "auth",
         "live_session",
@@ -661,6 +667,9 @@ test.skipIf(!adminUrl || !writerUrl)(
       ])
         expect(startTiming).toContain(phase + ";dur=");
       let view: OnlineView = await opening.json();
+      expect(await competingStart.json()).toEqual(view);
+      const competingCommand = { ...startBody, command: crypto.randomUUID() };
+      expect((await api(root, json("POST", competingCommand, a.token))).status).toBe(409);
       const route = root + "/" + view.id;
       expect((await api(route, json("GET", undefined, b.token))).status).toBe(404);
       const device = (await a.secondSession()).access_token;
@@ -798,7 +807,10 @@ test.skipIf(!adminUrl || !writerUrl)(
           const committed = finalized.find((value) =>
             value.includes("result_store_and_score;dur="),
           );
-          if (committed) console.log("LOCAL ranked completion timing", committed);
+          expect(committed).toContain("assessment_read;dur=");
+          expect(committed).not.toContain("assessment_lock;dur=");
+          expect(committed).not.toContain("transaction;dur=");
+          console.log("LOCAL ranked completion timing", committed);
           expect(
             finalized.filter((value) => value.includes("result_store_and_score;dur=")),
           ).toHaveLength(1);

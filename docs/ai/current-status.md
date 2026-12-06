@@ -1,5 +1,11 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Fast Track Server Optimization
+
+- Başlangıç STAGING frontend d010078, backend 8269a971, batch API p95 2.203,4 ms, resmi onay 5,25 sn ve oyun içi zorunlu ağ beklemesi 0. Altı eşleştirilmiş istekte Auth ve oturum ile uygulama dışı sürenin toplamı 548–858 ms. Bu küçük örneklem hedefin önündeki tabanı gösterir. Bölge gecikmesinin saf ölçümü değildir.
+- İzole backend adayı, görev başlangıcında advisory lock ve süresi geçmiş görev temizliği sonrasında insert’i mevcut görev kontrolüyle birleştirir. Son komut, revision koşullu UPDATE ile mevcut puan yazıcısını tek atomik SQL ifadesinde çalıştırır. Kaybeden eşzamanlı istek mevcut replay/çatışma yoluna döner. Auth iptal kontrolü, RLS, puan sözleşmesi ve şema korunur.
+- Render Oregon ve her iki Supabase projesi Sydney. Mevcut altı ölçümde Auth ve taşıma tabanı nedeniyle 500 ms hedefi için topoloji etkisi ayrı doğrulanmalı. Yeni kaynak veya bölge değişimi ayrı onaya bağlı. GitHub CI ve STAGING bu kesin aday için toplu ürün sahibi onayı bekler. PROD NO-GO.
+
 ## 6 Aralık 2026 · Fast Track Final Integration
 
 - Onaylı STAGING frontend d010078 ve backend c84bce9. Önceki exact CI 20/20 ve 20 kelimelik tarayıcı/PostgreSQL kabulü geçerli. Bu bölümdeki adayın CI ve STAGING işlemleri ayrı onay bekler.

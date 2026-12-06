@@ -8,6 +8,7 @@ type Phase =
   | "start_lock"
   | "result_read"
   | "result_store_and_score"
+  | "completion_conflict_check"
   | "assessment_write"
   | "transaction"
   | "http";

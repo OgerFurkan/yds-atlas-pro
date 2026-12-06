@@ -22,6 +22,7 @@ import { type MatchingTiming, measureAssessment } from "../../shared/matching-ti
 import type { RequestContext } from "../../shared/supabase";
 import { mapWord } from "../words/word-service";
 import { invalidAssessment } from "./assessment-scoring";
+import { completeStudyProgress, insertActiveAssessment } from "./online-assessment-writes";
 import { projectStudyView, runStudyCommand, type StudyProjectionMode } from "./online-study";
 
 function conflict() {
@@ -91,8 +92,20 @@ async function saveStudyProgress(
   const outcome = runStudyCommand(id, state, cmd);
   const next = outcome.state;
   if (next === state) throw invalidAssessment();
-  // Completion uses the existing transaction to write the score and history atomically.
-  if (next.phase === "complete") return;
+  if (next.phase === "complete") {
+    const result = await completeStudyProgress(db, owner, id, cmd, outcome, timing);
+    if (result) {
+      return projectStudyView(
+        id,
+        outcome.revision,
+        "complete",
+        next,
+        scoreMap(result),
+        replyMode(cmd),
+      );
+    }
+    return;
+  }
   const view = projectStudyView(id, outcome.revision, "active", next, undefined, replyMode(cmd));
   const save = () =>
     db`update atlas_account.online_assessments
@@ -228,16 +241,13 @@ export async function onlineAssessment(
           () => tx`select pg_advisory_xact_lock(hashtextextended(${owner}::text,901))`,
         );
         await tx`update atlas_account.online_assessments set status='expired',revision=revision+1 where user_id=${owner}::uuid and status='active' and expires_at<=now()`;
+        const row = await insertActiveAssessment(tx, owner, start, state, versions, timing);
+        if (row) return project(row, tx, owner, "resume", timing);
+        // Keep this read after the guarded insert so replay uses a fresh snapshot.
         const [existing] =
           await tx`select *,start_request=${start}::jsonb as same from atlas_account.online_assessments where user_id=${owner}::uuid and (start_command=${start.command}::uuid or status='active') order by (start_command=${start.command}::uuid) desc limit 1`;
-        if (existing) {
-          if (!existing.same) throw conflict();
-          return project(existing, tx, owner, "resume", timing);
-        }
-        const [row] =
-          await tx`insert into atlas_account.online_assessments(id,user_id,state,start_command,start_request,status,expires_at,word_versions)
-        values(gen_random_uuid(),${owner}::uuid,${state}::jsonb,${start.command}::uuid,${start}::jsonb,'active',now()+interval '24 hours',${versions}::jsonb) returning id,revision,state,status`;
-        return project(row, tx, owner, "resume", timing);
+        if (!existing?.same) throw conflict();
+        return project(existing, tx, owner, "resume", timing);
       }),
     );
   }
@@ -249,7 +259,8 @@ export async function onlineAssessment(
     request.method === "POST" ? onlineCommandSchema.parse(await readJson(request, 2048)) : null;
   if (
     cmd &&
-    (cmd.action.kind === "match-pair" ||
+    (cmd.action.kind === "next" ||
+      cmd.action.kind === "match-pair" ||
       cmd.action.kind === "choose" ||
       cmd.action.kind === "confidence-next" ||
       cmd.study ||

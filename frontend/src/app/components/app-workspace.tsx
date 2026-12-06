@@ -1,5 +1,5 @@
 import type { WordGroup } from "@yds-atlas/shared";
-import { lazy, type ReactNode, Suspense, useCallback, useState, useSyncExternalStore } from "react";
+import { type ReactNode, Suspense, useCallback, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { LearningGamePage } from "@/features/learning-game/components/learning-game-page";
 import { useOnlineAssessment } from "@/features/learning-game/hooks/use-online-assessment";
@@ -31,19 +31,8 @@ import type { LibraryView } from "@/features/word-library/components/library-vie
 import { wordLibraryActions } from "@/features/word-library/model/word-library-actions";
 import { PreferencesDialog } from "@/shared/ui/preferences-dialog";
 import { SentenceVocabularyProvider } from "@/shared/vocabulary/sentence-vocabulary-provider";
+import { WordInspectorPage, WordLibraryPage } from "./workspace-pages";
 import { WorkspaceToasts } from "./workspace-toasts";
-
-const WordInspectorPage = lazy(() =>
-  import("@/features/word-inspector/components/word-inspector-page").then((module) => ({
-    default: module.WordInspectorPage,
-  })),
-);
-
-const WordLibraryPage = lazy(() =>
-  import("@/features/word-library/components/word-library-page").then((module) => ({
-    default: module.WordLibraryPage,
-  })),
-);
 
 export function AppWorkspace({
   auth,

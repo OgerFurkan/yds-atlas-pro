@@ -1,6 +1,6 @@
 # Güncel çalışma durumu
 
-- **6 Aralık 2026 · STEP 2 ekran yüksekliği.** Öğrenme aşamaları kullanılabilir ekran yüksekliğine göre sıkılaşır. Kartta seslendirme ve sonraki kelime, sonuçta ana eylem ayrıntılardan önce gelir. Sohbet açıcısı oyun gezinmesine yerleşir. Uzun içerik doğal biçimde kaydırılabilir.
+- **6 Aralık 2026 · STEP 2 ekran yüksekliği.** Öğrenme aşamaları kullanılabilir ekran yüksekliğine göre sıkılaşır. Keşfet kartı kelime, tür, seviye ve anlamı gösterir. Seslendirme ve sonraki kelime yan yana yer alır. Kullanım notları ve örnekler, kütüphane ve cevap açıklamasından erişilebilir. Sonuçta ana eylem ayrıntılardan önce gelir. Sohbet açıcısı oyun gezinmesine yerleşir. Uzun içerik doğal biçimde kaydırılabilir.
 
 - **6 Aralık 2026 · STEP 2 çalışma deneyimi.** Öğrenme ekranında arka plan onayları sayfayı yukarı taşımıyor. Soru ve seçenekler cevap sonrasında yerinde kalıyor. Hatırlama ve Devam için ayrılan alan korunuyor, anlam ve örnekler aşağıda isteğe bağlı açılıyor. Hesaplı puansız bağlam sorusu yalnız mevcut sunucu denetimli tek kelime sözlüğünü kullanır. Çevrimiçi değerlendirmedeki cevap öncesi sözlük sınırı sürüyor.
 

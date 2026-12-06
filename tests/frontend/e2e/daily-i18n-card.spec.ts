@@ -57,7 +57,7 @@ test("Daily Plan controls and day dialog follow the selected English interface l
   await expect(openDay).toBeFocused();
 });
 
-test("White flashcard back keeps readable dark text and light badges in dark theme", async ({
+test("Flashcard back uses the selected theme and keeps examples outside discovery", async ({
   page,
 }) => {
   await page.addInitScript((word) => {
@@ -70,14 +70,13 @@ test("White flashcard back keeps readable dark text and light badges in dark the
   await page.getByRole("tab", { name: "Günlük Plan" }).click();
   await page.getByRole("button", { name: "1. günün kelimeleriyle çalış" }).click();
   await page.getByRole("button", { name: /^(Çalışmaya başla|Hazırlarla başla)/ }).click();
-  await expect(page.locator(".atlas-card-back")).toHaveCount(1);
-  const badge = page.locator('.atlas-card-back [data-slot="badge"]').first();
-  await expect(badge).toHaveCSS("background-color", "rgb(255, 255, 255)");
-  await expect(badge).toHaveCSS("color", "rgb(18, 59, 89)");
-  const note = page
-    .locator(".atlas-card-back")
-    .getByText("YDS sınavında çevre konularında kullanılabilir.");
-  await expect(note).toHaveCSS("color", "rgb(51, 65, 85)");
+  await page.locator("#atlas-card-flip").click();
+  const face = page.locator(".atlas-card-back");
+  await expect(face).toHaveAttribute("aria-hidden", "false");
+  await expect(face).toHaveCSS("background-color", "rgb(23, 37, 46)");
+  await expect(face.locator(".lesson-card-meta").first()).toHaveCSS("color", "rgb(232, 238, 241)");
+  await expect(face.locator(".lesson-card-definition strong")).not.toBeEmpty();
+  await expect(page.locator(".lesson-flashcard").locator("details, #word-example")).toHaveCount(0);
 });
 
 test("Daily target choice stays readable in dark mode and Atlas appears in the plan hero", async ({

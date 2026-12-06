@@ -11,7 +11,7 @@ async function openPronunciationStep(page: Page) {
   await page.locator("#atlas-card-flip").click();
   await expect(page.locator(".driver-popover[data-guide-step=turn-back]")).toBeVisible();
   await page.locator("#atlas-card-flip").click();
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/27");
 }
 
 test("source tabs stay inside their track and desktop preparation panels align", async ({
@@ -62,14 +62,14 @@ test("pronunciation guide points to the button and advances only when listening 
     "aria-label",
     "UK telaffuzunu durdur",
   );
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/27");
   await page.locator("#pronunciation-uk").click();
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/27");
   await page.locator("#pronunciation-us").click();
   await page.evaluate(() =>
     (window as unknown as { __speechMock: { finish: () => void } }).__speechMock.finish(),
   );
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/27");
   await expect(page.locator("#word-example p").last().locator("strong.italic")).toHaveText(
     "genişletmeyi",
   );
@@ -84,10 +84,10 @@ test("a speech failure stays on the guide step with an explicit accessible fallb
   await page.evaluate(() =>
     (window as unknown as { __speechMock: { fail: () => void } }).__speechMock.fail(),
   );
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 6/27");
   await expect(page.getByRole("status")).toContainText("Ses oynatılamadı.");
   await page.getByRole("button", { name: "Bu adımı sessiz geç" }).click();
-  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/28");
+  await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/27");
 });
 
 test("a first dictionary download failure can be retried without losing the preparation guide", async ({

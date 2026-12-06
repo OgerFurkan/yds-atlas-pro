@@ -1,15 +1,13 @@
 import type { OnlineLesson } from "@yds-atlas/shared";
 import { ArrowRight } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { FlashcardBack, FlashcardFront } from "@/features/learning-game/components/flashcard-faces";
+import { FlashcardFace } from "@/features/learning-game/components/flashcard-faces";
 import { useCardFlip } from "@/features/learning-game/hooks/use-card-flip";
-import { ATLAS_TIER_ORDER, hasAtlasTiers } from "@/features/word-library/model/tiered-examples";
-import { withOccurrenceKeys } from "@/shared/lib/occurrence-keys";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import { WordCredit } from "@/shared/ui/word-credit";
-import { WordExample } from "@/shared/vocabulary/word-example";
+import "./flashcard.css";
 
 interface FlashcardPanelProps {
   word: OnlineLesson;
@@ -27,10 +25,9 @@ export function FlashcardPanel(props: FlashcardPanelProps) {
 function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPanelProps) {
   const { t } = useTranslation();
   const { back, revealed, turning, flip, finishTurn } = useCardFlip({ onFlip });
-  const example = word.examples[0];
 
   return (
-    <div className="lesson-flashcard mx-auto w-full min-w-0 space-y-4">
+    <div className="lesson-flashcard w-full min-w-0">
       <button
         id="atlas-card-flip"
         type="button"
@@ -39,7 +36,7 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         aria-pressed={back}
         aria-disabled={turning}
         onClick={flip}
-        className="group mx-auto block w-full max-w-[26rem] cursor-pointer rounded-3xl text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
+        className="block w-full cursor-pointer rounded-[1.25rem] text-left outline-offset-4 focus-visible:outline-2 focus-visible:outline-atlas-orange aria-disabled:cursor-wait"
         style={{ perspective: "50rem", WebkitPerspective: "50rem" }}
       >
         <span
@@ -59,8 +56,8 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
             }
           }}
         >
-          <FlashcardFront word={word} hidden={back} />
-          <FlashcardBack word={word} hidden={!back} />
+          <FlashcardFace word={word} side="front" hidden={back} />
+          <FlashcardFace word={word} side="back" hidden={!back} />
         </span>
       </button>
 
@@ -83,47 +80,7 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         </Button>
       </div>
 
-      {revealed && (
-        <div className="space-y-2 wrap-break-word">
-          {word.usageNote && (
-            <div className="rounded-lg border border-border p-2.5 text-sm">
-              <p className="font-semibold text-atlas-navy">{t("game.usageNote")}</p>
-              <p className="text-muted-foreground">{word.usageNote}</p>
-            </div>
-          )}
-          {example && (
-            <div
-              id="word-example"
-              className="w-full min-w-0 rounded-lg border border-border p-2.5 wrap-break-word *:max-w-none"
-            >
-              <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500">
-                {t("game.context")}
-              </p>
-              <WordExample word={word} example={example} compact allowDuringGame />
-            </div>
-          )}
-          {word.attribution && <WordCredit credit={word.attribution} />}
-          {hasAtlasTiers(word.examples) && (
-            <details className="rounded-xl border border-slate-200 bg-white p-4">
-              <summary className="cursor-pointer text-sm font-semibold text-atlas-navy">
-                Tüm 5 seviyeli cümleyi gör
-              </summary>
-              <ol className="mt-3 space-y-4">
-                {withOccurrenceKeys(word.examples.slice(0, 5), (example) => example.sentence).map(
-                  ({ item, key }, index) => (
-                    <li key={key} className="border-t pt-3">
-                      <span className="mb-1 block text-xs font-semibold uppercase text-atlas-blue">
-                        {ATLAS_TIER_ORDER[index]}
-                      </span>
-                      <WordExample word={word} example={item} compact allowDuringGame />
-                    </li>
-                  ),
-                )}
-              </ol>
-            </details>
-          )}
-        </div>
-      )}
+      {revealed && word.attribution && <WordCredit credit={word.attribution} />}
     </div>
   );
 }

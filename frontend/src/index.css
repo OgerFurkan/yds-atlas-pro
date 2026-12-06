@@ -301,35 +301,6 @@ html[data-theme="dark"] .library-word-card.is-selected {
   background-color: #3a3120 !important;
 }
 
-html[data-theme="dark"] .atlas-card-back {
-  --color-atlas-navy: #123b59;
-  --color-atlas-ink: #17212b;
-  --color-atlas-blue: #2876a6;
-  --color-atlas-orange-dark: #9a3e17;
-  --color-atlas-orange-pale: #fff1e9;
-  --color-atlas-blue-pale: #e9f2f7;
-}
-
-/* The card back is white in BOTH themes. Preserve dark ink, borders and chip contrast. */
-html[data-theme="dark"] .atlas-card-back .text-slate-700,
-html[data-theme="dark"] .atlas-card-back .text-slate-600 {
-  color: #334155;
-}
-
-html[data-theme="dark"] .atlas-card-back .text-slate-500,
-html[data-theme="dark"] .atlas-card-back .text-slate-400 {
-  color: #475569;
-}
-
-html[data-theme="dark"] .atlas-card-back .border-slate-200 {
-  border-color: #cbd5e1;
-}
-
-html[data-theme="dark"] .atlas-card-back .bg-white\/80,
-html[data-theme="dark"] .atlas-card-back .bg-white\/75 {
-  background-color: #fff;
-}
-
 .auth-brand {
   background: linear-gradient(145deg, #123b59 0%, #0c2e46 60%, #09263b 100%);
 }

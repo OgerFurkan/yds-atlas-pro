@@ -186,19 +186,9 @@ test("daily task survives reload, shows translated cards and automatically saves
   await page.getByRole("button", { name: "Günlük göreve başla", exact: true }).click();
   await expect(page.getByRole("button", { name: "Tekrar göreyim" })).toHaveCount(0);
   await page.getByRole("button", { name: "Kartı çevir ve anlamı göster" }).click();
-  await expect(page.locator("#word-example p")).toHaveCount(3);
-  await expect(page.locator("#word-example strong.italic").first()).toBeVisible();
-  // Revealed card examples expose local Turkish word tooltips without spoiling
-  // the unflipped front; this exercises real desktop and mobile browsers.
-  await expect(page.locator('#word-example [data-testid="sentence-word"]').first()).toBeVisible();
-  await page.locator('#word-example [data-testid="sentence-word"]').first().click();
-  const tooltip = page.getByTestId("sentence-word-definition");
-  await expect(tooltip).toBeVisible();
-  const bounds = await tooltip.boundingBox();
-  expect(bounds).not.toBeNull();
-  expect(bounds!.x).toBeGreaterThanOrEqual(0);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(1440);
-  await page.locator('#word-example [data-testid="sentence-word"]').first().click();
+  const card = page.locator(".lesson-flashcard");
+  await expect(card.locator("#word-information")).toHaveAttribute("aria-hidden", "false");
+  await expect(card.locator("details, #word-example, [data-testid=sentence-word]")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "UK telaffuzunu dinle" })).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath(`card-${test.info().project.name}.png`),
@@ -257,6 +247,14 @@ test("daily task survives reload, shows translated cards and automatically saves
         page.locator('#answer-explanation [data-testid="sentence-word"]').first(),
       ).toBeVisible();
       if (!reloaded) {
+        const wordToken = page.locator('#answer-explanation [data-testid="sentence-word"]').first();
+        await wordToken.click();
+        const tooltip = page.getByTestId("sentence-word-definition");
+        await expect(tooltip).toBeVisible();
+        const bounds = (await tooltip.boundingBox())!;
+        expect(bounds.x).toBeGreaterThanOrEqual(0);
+        expect(bounds.x + bounds.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+        await wordToken.click();
         const answered = await sessionState(page);
         await page.reload();
         await page.getByRole("button", { name: "Kaldığım yerden devam et" }).click();
@@ -350,7 +348,6 @@ test("spotlight game tutorial requires actions and preserves real data", async (
     "flip",
     "flip",
     "pronounce",
-    "info",
     "next-card",
     "wrong",
     "info",
@@ -375,7 +372,7 @@ test("spotlight game tutorial requires actions and preserves real data", async (
   ];
   for (const [index, action] of actions.entries()) {
     await expect(page.locator(".driver-popover-title")).toHaveText(
-      `Oyun rehberi · ${index + 1}/28`,
+      `Oyun rehberi · ${index + 1}/${actions.length}`,
     );
     if (action === "info") await page.getByRole("button", { name: "Anladım, devam et" }).click();
     else if (action === "flip") await page.locator("#atlas-card-flip").click();

@@ -456,6 +456,14 @@
     --lesson-gap: 0.5rem;
   }
 
+  .lesson-viewport:has([data-learning-stage="final-matching"]) {
+    --lesson-gap: 0.375rem;
+  }
+
+  [data-learning-stage="final-matching"] .lesson-matching #matching-intro > p {
+    max-inline-size: none;
+  }
+
   .lesson-viewport .lesson-stage-hint {
     display: none;
   }

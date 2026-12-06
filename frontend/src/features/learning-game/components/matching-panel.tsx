@@ -1,4 +1,4 @@
-import { ArrowRight, Check, CheckCheck, RotateCcw, X } from "lucide-react";
+import { ArrowRight, Check, CheckCheck, Link2, RotateCcw, X } from "lucide-react";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 import { useDesktopViewport } from "@/shared/hooks/use-desktop-viewport";

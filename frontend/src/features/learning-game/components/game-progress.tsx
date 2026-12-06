@@ -1,5 +1,6 @@
 import { Check } from "lucide-react";
 import { useTranslation } from "react-i18next";
+import { useDesktopViewport } from "@/shared/hooks/use-desktop-viewport";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Progress } from "@/shared/ui/progress";
@@ -26,7 +27,9 @@ export function GameProgress({ session }: { session: GameSession }) {
 export function GameProgressView({ progress }: { progress: ProgressInput }) {
   const { t } = useTranslation();
   const { groups, final, active, percent } = gameProgress(progress);
+  const desktop = useDesktopViewport();
   const finalSteps = final && progress.finalMatching;
+  const desktopMatchingFinal = desktop && finalSteps && progress.phase === "final-matching";
   const steps = t("game.progressSteps", { returnObjects: true }) as string[];
   const labels = [steps[0], ...(progress.groupMatching ? [steps[1]] : []), ...steps.slice(2)];
   return (
@@ -56,7 +59,7 @@ export function GameProgressView({ progress }: { progress: ProgressInput }) {
         </Badge>
       </div>
       <Progress value={percent} aria-label={t("game.progressAria")} />
-      {!finalSteps && (
+      {(!finalSteps || desktopMatchingFinal) && (
         <Stepper
           value={active + 1}
           aria-label={t("game.progressAria")}
@@ -93,7 +96,12 @@ export function GameProgressView({ progress }: { progress: ProgressInput }) {
       )}
       {final && progress.finalMatching && (
         <ol
-          className="lesson-final-steps grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1 text-xs"
+          className={cn(
+            "lesson-final-steps text-xs",
+            desktopMatchingFinal
+              ? "flex flex-wrap justify-center gap-2"
+              : "grid grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1",
+          )}
           aria-label={t("game.finalAria")}
         >
           {["final-matching", "final-meaning", "final-context"].map((phase, index) => (
@@ -101,15 +109,19 @@ export function GameProgressView({ progress }: { progress: ProgressInput }) {
               key={phase}
               aria-current={progress.phase === phase ? "step" : undefined}
               className={cn(
-                "min-w-0 rounded-lg px-1.5 py-2 text-center leading-tight sm:px-3",
+                desktopMatchingFinal
+                  ? "rounded-full px-3 py-1.5"
+                  : "min-w-0 rounded-lg px-1.5 py-2 text-center leading-tight sm:px-3",
                 progress.phase === phase
                   ? "bg-atlas-navy font-semibold text-background"
-                  : "text-muted-foreground",
+                  : desktopMatchingFinal
+                    ? "bg-white text-slate-500"
+                    : "text-muted-foreground",
               )}
             >
               <span>{index + 1}</span>
               <span className="lesson-final-step-label">
-                {" \u00b7 "}
+                {desktop ? ". " : " \u00b7 "}
                 {(t("game.finalSteps", { returnObjects: true }) as string[])[index]}
               </span>
             </li>

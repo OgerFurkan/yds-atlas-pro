@@ -1,6 +1,7 @@
 import { ArrowRight, Check, CheckCheck, Languages, Link2, RotateCcw, X } from "lucide-react";
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
+import { useDesktopViewport } from "@/shared/hooks/use-desktop-viewport";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
@@ -121,10 +122,25 @@ export function MatchingView({
   onNext: () => void;
 }) {
   const { t } = useTranslation();
+  const desktop = useDesktopViewport() && !practice;
   const matchedCount = left.filter((item) => item.matched).length;
   const complete = left.length > 0 && matchedCount === left.length;
   const nextAction = nextLabel ?? t(moreWords ? "game.nextMatching" : "game.toMeaning");
   const shortNextAction = nextLabel ?? t(moreWords ? "game.continue" : "game.toMeaningShort");
+  const nextButton = (
+    <Button
+      id="matching-next"
+      aria-label={nextAction}
+      className={cn("min-w-0 whitespace-normal", desktop ? "ml-auto flex w-auto" : "ml-auto")}
+      disabled={busy}
+      onClick={onNext}
+    >
+      <span className="lesson-next-full">{nextAction}</span>
+      <span className="lesson-next-short">{shortNextAction}</span>
+      <ArrowRight size={17} />
+    </Button>
+  );
+  const followingHint = moreWords ? "game.nextWords" : "game.recallMeaning";
   const hasSelection =
     !!draftChoice || left.some((item) => item.selected) || right.some((item) => item.selected);
   return (
@@ -153,6 +169,11 @@ export function MatchingView({
           >
             {t("game.matchingTitle")}
           </h2>
+          {desktop && (
+            <p className="mx-auto max-w-lg text-sm leading-6 text-slate-500">
+              {t("game.matchingDescription")}
+            </p>
+          )}
         </div>
         <div
           className={cn(
@@ -258,18 +279,9 @@ export function MatchingView({
             <CheckCheck size={23} />
             <div className="min-w-0 flex-1">
               <strong className="block">{t("game.allMatched")}</strong>
+              {desktop && <span className="text-xs">{t(followingHint)}</span>}
             </div>
-            <Button
-              id="matching-next"
-              aria-label={nextAction}
-              className="ml-auto min-w-0 whitespace-normal"
-              disabled={busy}
-              onClick={onNext}
-            >
-              <span className="lesson-next-full">{nextAction}</span>
-              <span className="lesson-next-short">{shortNextAction}</span>
-              <ArrowRight size={17} />
-            </Button>
+            {!desktop && nextButton}
           </>
         ) : feedback === true ? (
           <>
@@ -328,7 +340,8 @@ export function MatchingView({
           )}
         </p>
       )}
-      {(complete || !practice) && (
+      {desktop && complete && nextButton}
+      {!desktop && (complete || !practice) && (
         <p className="mx-auto max-w-lg text-center text-sm leading-snug text-muted-foreground">
           {t(
             complete

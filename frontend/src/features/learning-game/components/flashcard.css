@@ -104,3 +104,36 @@
     display: none;
   }
 }
+
+@media (min-width: 64rem) {
+  [data-learning-stage="flashcards"],
+  .lesson-flashcard {
+    max-inline-size: none;
+  }
+
+  .lesson-flashcard #atlas-card-flip {
+    max-inline-size: 26rem;
+    margin-inline: auto;
+  }
+
+  .lesson-card-face {
+    min-block-size: clamp(14rem, calc(100dvh - 32rem), 26.25rem);
+  }
+
+  .lesson-flash-actions {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+  }
+
+  .lesson-flash-actions #word-pronunciation {
+    grid-column: 2;
+  }
+
+  .lesson-flash-actions #word-pronunciation button span {
+    display: inline;
+  }
+
+  .lesson-flash-actions #flashcard-next {
+    grid-column: 3;
+  }
+}

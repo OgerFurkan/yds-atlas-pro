@@ -167,7 +167,7 @@ export function GameResultsView({
           </p>
         )}
       </div>
-      <div className="flex justify-center">
+      <div className="lesson-results-back flex justify-center">
         <Button disabled={saving || (!tutorial && !saved)} onClick={onBack}>
           {tutorial ? <BookOpen size={17} /> : <ArrowRight size={17} />}
           {backLabel ?? (tutorial ? t("game.prepareOwn") : t("game.prepareNew"))}

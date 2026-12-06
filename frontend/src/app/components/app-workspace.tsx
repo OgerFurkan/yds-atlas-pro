@@ -29,6 +29,7 @@ import {
 import { INSPECTOR_UI_ENABLED } from "@/features/word-inspector/api/word-inspector-api";
 import type { LibraryView } from "@/features/word-library/components/library-view-tabs";
 import { wordLibraryActions } from "@/features/word-library/model/word-library-actions";
+import { useDesktopViewport } from "@/shared/hooks/use-desktop-viewport";
 import { PreferencesDialog } from "@/shared/ui/preferences-dialog";
 import { SentenceVocabularyProvider } from "@/shared/vocabulary/sentence-vocabulary-provider";
 import { WordInspectorPage, WordLibraryPage } from "./workspace-pages";
@@ -83,6 +84,8 @@ export function AppWorkspace({
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
   const [studyCoachSlot, setStudyCoachSlot] = useState<HTMLSpanElement | null>(null);
+  const desktop = useDesktopViewport();
+  const inlineStudyCoach = screen === "game" && !desktop;
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
   const assessment = useOnlineAssessment(onlineOwner, true, screen === "game");
   const responsive = useResponsiveStudy(assessment, onlineOwner, library.words);
@@ -149,7 +152,7 @@ export function AppWorkspace({
           }
           screen={screen}
           studyCoachSlot={
-            screen === "game" ? <span className="contents" ref={setStudyCoachSlot} /> : undefined
+            inlineStudyCoach ? <span className="contents" ref={setStudyCoachSlot} /> : undefined
           }
           planActive={screen === "library" && libraryView === "plan"}
           onOpenPlan={openLibraryPlan}
@@ -325,7 +328,7 @@ export function AppWorkspace({
         <AiChatWidget
           owner={auth.user?.id ?? null}
           onLogin={onLogin}
-          inlineLauncher={screen === "game" ? studyCoachSlot : null}
+          inlineLauncher={inlineStudyCoach ? studyCoachSlot : null}
           assessmentActive={coachBlocked}
           assessmentPending={assessmentPending}
           onOpenChange={(open) => open && void online.refresh()}

@@ -447,7 +447,9 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
 
   const flip = page.locator("#atlas-card-flip");
   const nextWord = page.locator("#flashcard-next");
-  await expect(page.locator("header .atlas-chat-launcher")).toBeVisible();
+  const desktop = page.viewportSize()!.width >= 1024;
+  await expect(page.locator(".atlas-chat-launcher")).toBeVisible();
+  await expect(page.locator("header .atlas-chat-launcher")).toHaveCount(desktop ? 0 : 1);
   await expect(flip).toBeInViewport({ ratio: 1 });
   for (let index = 0; index < 5; index++) {
     await flip.click();
@@ -495,10 +497,13 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
   await expect(page.locator("#answer-explanation")).toHaveCount(0);
   const stageBefore = (await page.locator(".lesson-quiz").boundingBox())!;
   const initialNext = await next.boundingBox();
-  expect(stageBefore.y + stageBefore.height - (initialNext!.y + initialNext!.height)).toBeLessThan(
-    2,
-  );
+  if (!desktop) {
+    expect(
+      stageBefore.y + stageBefore.height - (initialNext!.y + initialNext!.height),
+    ).toBeLessThan(2);
+  }
   const initialPrompt = await page.locator("#question-sentence").boundingBox();
+  const initialDocument = await page.evaluate(() => document.documentElement.scrollHeight);
   await expect(next).toBeDisabled();
   await choices
     .getByRole("button")
@@ -512,6 +517,11 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
   await expect(next).toBeEnabled();
   expect(await next.boundingBox()).toEqual(initialNext);
   expect(await page.locator("#question-sentence").boundingBox()).toEqual(initialPrompt);
+  if (desktop) {
+    const afterDocument = await page.evaluate(() => document.documentElement.scrollHeight);
+    expect(afterDocument).toBe(initialDocument);
+    expect(afterDocument).toBeLessThanOrEqual(page.viewportSize()!.height);
+  }
   const details = page.locator("#answer-explanation");
   const disclosure = details.locator(":scope > summary");
   await expect(details).toHaveJSProperty("open", false);

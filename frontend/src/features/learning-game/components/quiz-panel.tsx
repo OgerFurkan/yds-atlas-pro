@@ -239,16 +239,18 @@ export function QuizView({
           {t("game.continue")} <ArrowRight size={18} />
         </Button>
       </div>
-      {feedback && (
-        <AnswerExplanation
-          word={feedback.word}
-          context={context}
-          correct={feedback.correct}
-          example={feedback.example}
-          selected={feedback.choice}
-          solution={feedback.solution}
-        />
-      )}
+      <div className="lesson-quiz-explanation">
+        {feedback && (
+          <AnswerExplanation
+            word={feedback.word}
+            context={context}
+            correct={feedback.correct}
+            example={feedback.example}
+            selected={feedback.choice}
+            solution={feedback.solution}
+          />
+        )}
+      </div>
     </div>
   );
 }

@@ -48,7 +48,12 @@ export function GameProgressView({ progress }: { progress: ProgressInput }) {
             {t("game.taskCount", { count: progress.total })}
           </span>
         </span>
-        <Badge variant="outline">{t("game.percent", { percent })}</Badge>
+        <Badge variant="outline" aria-label={t("game.percent", { percent })}>
+          <span className="lesson-progress-percent-full">{t("game.percent", { percent })}</span>
+          <span className="lesson-progress-percent-short" aria-hidden="true">
+            {t("game.percentValue", { percent })}
+          </span>
+        </Badge>
       </div>
       <Progress value={percent} aria-label={t("game.progressAria")} />
       {!finalSteps && (

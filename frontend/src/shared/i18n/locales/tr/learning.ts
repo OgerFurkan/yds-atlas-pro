@@ -101,6 +101,7 @@ export const trLearning = {
     dailyBadge: "GÜNLÜK GÖREV TAMAMLANDI",
     group: "Grup {{current}} / {{count}}",
     taskCount: "{{count}} kelimelik görev",
+    percentValue: "%{{percent}}",
     percent: "%{{percent}} tamamlandı",
     progressAria: "Oyun ilerlemesi",
     progressSteps: ["Keşfet", "Eşleştir", "Anlamı bul", "Bağlamda öğren", "Genel değerlendirme"],

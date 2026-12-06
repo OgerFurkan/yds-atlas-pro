@@ -104,6 +104,7 @@ export const enLearning = {
     dailyBadge: "DAILY TASK COMPLETE",
     group: "Group {{current}} / {{count}}",
     taskCount: "{{count}}-word task",
+    percentValue: "{{percent}}%",
     percent: "{{percent}}% complete",
     progressAria: "Game progress",
     progressSteps: ["Discover", "Match", "Find the meaning", "Learn in context", "Assessment"],

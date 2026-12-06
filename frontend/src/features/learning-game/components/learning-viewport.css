@@ -216,7 +216,8 @@
   }
 }
 
-.lesson-progress-short-final {
+.lesson-progress-short-final,
+.lesson-progress-percent-short {
   display: none;
 }
 @media (max-height: 760px) {
@@ -332,8 +333,34 @@
   }
 }
 @media (max-height: 640px) and (max-width: 359px) {
+  .lesson-progress:has(.lesson-final-steps) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .lesson-progress:has(.lesson-final-steps) .lesson-progress-meta {
+    display: contents;
+  }
+  .lesson-progress:has(.lesson-final-steps) .lesson-progress-meta > :first-child,
+  .lesson-progress:has(.lesson-final-steps) .lesson-progress-percent-full {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .lesson-progress:has(.lesson-final-steps) .lesson-progress-percent-short {
+    display: inline;
+  }
+  .lesson-progress:has(.lesson-final-steps) .lesson-progress-meta > [data-slot="badge"] {
+    grid-area: 1 / 2;
+  }
+  .lesson-progress:has(.lesson-final-steps) > [data-slot="progress"] {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
   .lesson-progress .lesson-final-steps {
     display: flex;
+    grid-area: 1 / 1;
   }
   .lesson-progress .lesson-final-steps li {
     padding-inline: 0.5rem;

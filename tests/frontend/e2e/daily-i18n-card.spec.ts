@@ -79,7 +79,8 @@ test("Flashcard back retains its paper style in dark theme and keeps examples ou
   await expect(face.locator(".lesson-card-back-copy").last()).not.toBeEmpty();
   if (page.viewportSize()!.width < 480) {
     const card = (await face.boundingBox())!;
-    expect(card.width).toBeLessThanOrEqual(264);
+    expect(card.width).toBeLessThanOrEqual(228);
+    expect(card.height / card.width).toBeGreaterThan(1.15);
     const next = page.getByRole("button", { name: "Bir sonraki kelime", exact: true });
     await expect(next).toHaveText("Sonraki kelime", { useInnerText: true });
     await expect(next).toBeInViewport({ ratio: 1 });

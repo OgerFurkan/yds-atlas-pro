@@ -58,7 +58,7 @@
 @media (max-width: 480px) {
   .lesson-flashcard #atlas-card-flip {
     margin-inline: auto;
-    max-inline-size: clamp(14.75rem, 66vw, 16.5rem);
+    max-inline-size: clamp(12.75rem, 58vw, 14.25rem);
   }
 
   .lesson-flash-actions {
@@ -66,7 +66,7 @@
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
     gap: 0.5rem;
     width: 100%;
-    max-inline-size: 18rem;
+    max-inline-size: 17rem;
     margin-inline: auto;
   }
 
@@ -83,7 +83,19 @@
   }
 
   .lesson-card-face {
+    min-block-size: clamp(16rem, 41dvh, 18rem);
     padding-inline: 0.875rem;
+  }
+
+  .lesson-card-brand {
+    gap: 0.375rem;
+    letter-spacing: 0.12em;
+  }
+
+  .lesson-card-category {
+    padding-inline: 0.375rem;
+    font-size: 0.5625rem;
+    letter-spacing: 0.08em;
   }
 
   .lesson-card-trim {

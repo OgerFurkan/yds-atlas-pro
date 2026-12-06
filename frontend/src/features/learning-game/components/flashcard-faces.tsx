@@ -52,10 +52,10 @@ export function FlashcardFront({
       />
 
       <span className="relative z-10 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.20em] text-slate-100">
+        <span className="lesson-card-brand flex items-center gap-2 text-[11px] font-bold tracking-[0.20em] text-slate-100">
           <AtlasLogo className="size-7" /> ATLAS
         </span>
-        <span className="rounded-full border border-orange-200/35 bg-white/6 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-orange-100">
+        <span className="lesson-card-category rounded-full border border-orange-200/35 bg-white/6 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-orange-100">
           YDS Pro
         </span>
       </span>
@@ -120,10 +120,10 @@ export function FlashcardBack({
       />
 
       <span className="relative z-10 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.17em] text-atlas-navy">
+        <span className="lesson-card-brand flex items-center gap-2 text-[11px] font-bold tracking-[0.17em] text-atlas-navy">
           <AtlasLogo className="size-6" /> ATLAS
         </span>
-        <span className="flex items-center gap-1 rounded-full bg-atlas-orange-pale px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-atlas-orange-dark">
+        <span className="lesson-card-category flex items-center gap-1 rounded-full bg-atlas-orange-pale px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-atlas-orange-dark">
           <Sparkles size={12} /> {t("game.cardTitle")}
         </span>
       </span>

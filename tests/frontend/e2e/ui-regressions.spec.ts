@@ -70,9 +70,8 @@ test("pronunciation guide points to the button and advances only when listening 
     (window as unknown as { __speechMock: { finish: () => void } }).__speechMock.finish(),
   );
   await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/27");
-  await expect(page.locator("#word-example p").last().locator("strong.italic")).toHaveText(
-    "genişletmeyi",
-  );
+  await expect(page.locator(".driver-popover[data-guide-step=next-card]")).toBeVisible();
+  await expect(page.locator(".lesson-flashcard #word-example")).toHaveCount(0);
 });
 
 test("a speech failure stays on the guide step with an explicit accessible fallback", async ({

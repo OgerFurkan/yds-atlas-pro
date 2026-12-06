@@ -104,12 +104,12 @@ export function createApp(config: ServerConfig, dependencies: Dependencies = {})
     const timing =
       config.ATLAS_ENV !== "prod" &&
       config.ATLAS_MATCH_TIMING === "true" &&
-      request.method === "POST" &&
-      /^\/api\/learning\/online\/[a-f0-9-]{36}$/.test(new URL(request.url).pathname)
+      (request.method === "POST" || request.method === "GET") &&
+      /^\/api\/learning\/online(?:\/[a-f0-9-]{36})?$/.test(new URL(request.url).pathname)
         ? new MatchingTiming()
         : undefined;
     const response = await handle(request, timing);
-    if (timing?.matching) {
+    if (timing && response.ok) {
       timing.record("http", started);
       response.headers.set("Server-Timing", timing.header());
       if (response.headers.has("Access-Control-Allow-Origin"))

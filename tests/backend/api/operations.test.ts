@@ -38,6 +38,39 @@ test("public AI status stays coarse and never treats configuration as provider a
   }
 });
 
+test("assessment timing is opt-in, scoped and disabled in production", async () => {
+  const origin = "http://127.0.0.1:5173";
+  const headers = { origin };
+  const online = new Request("http://127.0.0.1/api/learning/online", { headers });
+  const dependencies = {
+    authenticate: async () => ({ userId: owner }) as RequestContext,
+    assessmentWriter: {
+      online: async () => ({ current: null }),
+      save: async () => 1,
+      complete: async () => ({ scores: [], practiceOnly: true }),
+    },
+  };
+  const local = { ...config, ATLAS_MATCH_TIMING: "true" as const };
+  const traced = await createApp(local, dependencies)(online);
+  expect(traced.status).toBe(200);
+  expect(traced.headers.get("server-timing")).toMatch(/^http;dur=\d+\.\d{2}$/);
+  expect(traced.headers.get("access-control-expose-headers")).toContain("Server-Timing");
+  expect(traced.headers.get("x-request-id")).toMatch(/^[a-f0-9-]{36}$/);
+  expect((await createApp(config, dependencies)(online)).headers.has("server-timing")).toBe(false);
+  expect(
+    (await createApp({ ...local, ATLAS_ENV: "prod" }, dependencies)(online)).headers.has(
+      "server-timing",
+    ),
+  ).toBe(false);
+  expect((await createApp(local)(online)).headers.has("server-timing")).toBe(false);
+  expect((await createApp(local)(request("health"))).headers.has("server-timing")).toBe(false);
+  expect(
+    (await createApp(local, dependencies)(new Request(online, { method: "OPTIONS" }))).headers.has(
+      "server-timing",
+    ),
+  ).toBe(false);
+});
+
 test("readiness coalesces dependency checks and liveness survives their failure", async () => {
   let calls = 0;
   const app = createApp(config, {

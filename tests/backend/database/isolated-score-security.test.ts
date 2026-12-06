@@ -649,11 +649,23 @@ test.skipIf(!adminUrl || !writerUrl)(
       ).toBe(404);
       const opening = await api(root, json("POST", startBody, a.token));
       expect(opening.status).toBe(200);
+      const startTiming = opening.headers.get("server-timing");
+      for (const phase of [
+        "auth",
+        "live_session",
+        "assessment_read",
+        "start_words",
+        "start_lock",
+        "transaction",
+        "http",
+      ])
+        expect(startTiming).toContain(phase + ";dur=");
       let view: OnlineView = await opening.json();
       const route = root + "/" + view.id;
       expect((await api(route, json("GET", undefined, b.token))).status).toBe(404);
       const device = (await a.secondSession()).access_token;
       const resume = await api(root, json("GET", undefined, device));
+      expect(resume.headers.get("server-timing")).toContain("assessment_read;dur=");
       expect(await resume.json()).toEqual({ current: view });
       const receiptRoute = `${root}?receipt=${view.id}`;
       expect(await (await api(receiptRoute, json("GET", undefined, b.token))).json()).toEqual({
@@ -782,6 +794,15 @@ test.skipIf(!adminUrl || !writerUrl)(
           const results = await Promise.all(
             [a.token, device].map((token) => api(route, json("POST", command, token))),
           );
+          const finalized = results.map((result) => result.headers.get("server-timing") ?? "");
+          const committed = finalized.find((value) =>
+            value.includes("result_store_and_score;dur="),
+          );
+          if (committed) console.log("LOCAL ranked completion timing", committed);
+          expect(
+            finalized.filter((value) => value.includes("result_store_and_score;dur=")),
+          ).toHaveLength(1);
+          expect(finalized.filter((value) => value.includes("result_read;dur="))).toHaveLength(1);
           for (const result of results) {
             expect(result.status).toBe(200);
             const finished: OnlineView = await result.json();
@@ -825,6 +846,7 @@ test.skipIf(!adminUrl || !writerUrl)(
       );
 
       const replayed = await api(route, json("GET", undefined, device));
+      expect(replayed.headers.get("server-timing")).toContain("result_read;dur=");
       expect(await replayed.json()).toEqual(view);
       expect(await (await api(receiptRoute, json("GET", undefined, device))).json()).toEqual({
         current: view,

@@ -1,5 +1,12 @@
 # Güncel çalışma durumu
 
+## 6 Aralık 2026 · Fast Track Final Integration
+
+- Onaylı STAGING frontend d010078 ve backend c84bce9. Önceki exact CI 20/20 ve 20 kelimelik tarayıcı/PostgreSQL kabulü geçerli. Bu bölümdeki adayın CI ve STAGING işlemleri ayrı onay bekler.
+- İzole aday, opt-in değerlendirme sürelerini açılış, aktif görev, batch ve sonuç makbuzunu kapsayacak şekilde genişletir. PROD süre başlıkları kapalıdır. Onaylı görev sonucunun kaydı ve puan hesabı aynı kilitli transaction içinde tek SQL isteği kullanır.
+- 6 Aralık tarihli Render PROD panelinde Word ve Chat modeli Gemini 3.5 Flash-Lite. Kullanıcı mevcut Render anahtarının LOCAL QA dışındaki Google hesabına ait olduğunu bildirdi. STAGING/PROD proje ve kota eşlemesi doğrulanmadı. Önceden doğrulanan LOCAL QA Free Tier kanıtı yalnız LOCAL QA için geçerli.
+- PROD 8c11c71, ledger18. PRE ledger22. 6 Aralık salt okunur listede yönetilen fiziksel PROD yedeği yok. 3 Aralık ledger3 restore makbuzu tarihsel. Kullanıcı güncel PROD restore makbuzuna sahip olmadığını bildirdi. Güncel restore ve ayrı yayın onayı açık.
+
 ## 6 Aralık 2026 · Birleşik MVP stabilizasyonu
 
 - Günlük hazırlama, geçerli çekimlerin kaynak kaydından alınmadan önce kontrol edilmesi nedeniyle bazı örnekleri eliyordu. Tekil, toplu ve günlük AI yolu mevcut sözcük biçimi tanıyıcısını ortak dönüşümde kullanır. Kullanıcı anlamı, puanı ve taslağı korunur.

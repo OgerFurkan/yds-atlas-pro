@@ -2,13 +2,18 @@ type Phase =
   | "auth"
   | "live_session"
   | "assessment_read"
+  | "assessment_lock"
+  | "start_words"
+  | "start_plan"
+  | "start_lock"
+  | "result_read"
+  | "result_store_and_score"
   | "assessment_write"
   | "transaction"
   | "http";
 
 export class MatchingTiming {
   private readonly durations = new Map<Phase, number>();
-  matching = false;
 
   record(phase: Phase, started: number) {
     this.durations.set(phase, (this.durations.get(phase) ?? 0) + performance.now() - started);
@@ -29,4 +34,12 @@ export class MatchingTiming {
       ([phase, duration]) => `${phase};dur=${duration.toFixed(2)}`,
     ).join(", ");
   }
+}
+
+export function measureAssessment<T>(
+  timing: MatchingTiming | undefined,
+  phase: Phase,
+  action: () => PromiseLike<T>,
+) {
+  return timing ? timing.measure(phase, action) : action();
 }

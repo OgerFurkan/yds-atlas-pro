@@ -427,13 +427,41 @@
     flex-direction: column;
     justify-content: flex-start;
   }
-  .lesson-results-back {
-    order: 1;
+  .lesson-viewport .lesson-matching #matching-intro:has(> p) {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    justify-content: center;
+  }
+  .lesson-viewport .lesson-matching #matching-intro > p {
+    grid-column: 1 / -1;
+    line-height: 1.35;
   }
 }
 
 @media (min-width: 64rem) and (min-height: 58rem) {
   .lesson-results-summary {
     padding: 2.5rem;
+  }
+  .lesson-results-back {
+    order: 1;
+  }
+}
+
+@media (min-width: 64rem) and (max-height: 52rem) {
+  .atlas-game-shell:has([data-learning-stage]) > .atlas-footer {
+    display: none;
+  }
+
+  .lesson-viewport:has([data-learning-stage]) {
+    --lesson-gap: 0.5rem;
+  }
+
+  .lesson-viewport .lesson-stage-hint {
+    display: none;
+  }
+
+  .lesson-viewport .lesson-matching,
+  .lesson-viewport .lesson-matching .lesson-matching-grid {
+    row-gap: 0.25rem;
   }
 }

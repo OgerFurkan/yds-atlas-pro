@@ -140,7 +140,7 @@ export function AppWorkspace({
       allowPoolLookup={!!auth.user && !inspectorBlocked}
     >
       <div
-        className={`flex min-h-dvh flex-col bg-atlas-canvas ${screen === "home" ? "focused-home-shell" : ""}`}
+        className={`flex min-h-dvh flex-col bg-atlas-canvas ${screen === "home" ? "focused-home-shell" : screen === "game" ? "atlas-game-shell" : ""}`}
       >
         <AppHeader
           onOpenAccount={() => (auth.user ? setAccountOpen(true) : onLogin())}

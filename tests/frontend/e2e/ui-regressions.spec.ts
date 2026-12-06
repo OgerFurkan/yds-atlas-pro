@@ -492,7 +492,12 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
     expect(layout.every(({ height, contained }) => height >= 44 && contained)).toBe(true);
   }
   const next = page.locator("#question-next");
+  await expect(page.locator("#answer-explanation")).toHaveCount(0);
+  const stageBefore = (await page.locator(".lesson-quiz").boundingBox())!;
   const initialNext = await next.boundingBox();
+  expect(stageBefore.y + stageBefore.height - (initialNext!.y + initialNext!.height)).toBeLessThan(
+    2,
+  );
   const initialPrompt = await page.locator("#question-sentence").boundingBox();
   await expect(next).toBeDisabled();
   await choices

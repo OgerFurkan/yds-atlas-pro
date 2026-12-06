@@ -276,6 +276,13 @@
     gap: 0.25rem;
     font-size: 0.8125rem;
   }
+  .lesson-quiz[data-context="false"] #question-sentence {
+    padding-block: 0.5rem;
+  }
+  .lesson-quiz-status,
+  .lesson-quiz #answer-feedback {
+    min-block-size: 1.5rem;
+  }
   .lesson-quiz #question-choices button {
     gap: 0.375rem;
     padding-inline: 0.375rem;

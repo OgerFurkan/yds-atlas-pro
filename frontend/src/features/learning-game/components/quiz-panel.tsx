@@ -94,7 +94,7 @@ export function QuizView({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="lesson-quiz space-y-3 sm:space-y-4">
+    <div className="lesson-quiz space-y-3 sm:space-y-4" data-context={context}>
       <div id="question-sentence" className="py-2 text-center sm:py-3">
         <p className="mb-1.5 text-sm text-muted-foreground">
           {context ? t("game.contextQuestion") : t("game.meaningQuestion")}
@@ -175,7 +175,7 @@ export function QuizView({
         id="question-actions"
         className="space-y-3 border-t border-border pt-3 sm:space-y-3.5 sm:pt-3.5"
       >
-        <div role="status" className="min-h-7 text-center">
+        <div role="status" className="lesson-quiz-status min-h-7 text-center">
           {feedback && <AnswerFeedback correct={feedback.correct} />}
         </div>
         {confidenceEnabled && (
@@ -239,18 +239,16 @@ export function QuizView({
           {t("game.continue")} <ArrowRight size={18} />
         </Button>
       </div>
-      <div className="min-h-11">
-        {feedback && (
-          <AnswerExplanation
-            word={feedback.word}
-            context={context}
-            correct={feedback.correct}
-            example={feedback.example}
-            selected={feedback.choice}
-            solution={feedback.solution}
-          />
-        )}
-      </div>
+      {feedback && (
+        <AnswerExplanation
+          word={feedback.word}
+          context={context}
+          correct={feedback.correct}
+          example={feedback.example}
+          selected={feedback.choice}
+          solution={feedback.solution}
+        />
+      )}
     </div>
   );
 }

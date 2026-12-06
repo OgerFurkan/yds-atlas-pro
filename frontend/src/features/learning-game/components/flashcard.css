@@ -5,14 +5,20 @@
 }
 
 .lesson-flashcard {
+  --lesson-card-height: clamp(15.75rem, 47dvh, 25rem);
   display: grid;
   gap: clamp(0.75rem, 2dvh, 1rem);
   margin-inline: auto;
   max-inline-size: 26rem;
 }
 
+.lesson-flashcard #atlas-card-flip {
+  margin-inline: auto;
+  max-inline-size: calc(var(--lesson-card-height) * 0.74);
+}
+
 .lesson-card-face {
-  min-block-size: clamp(13rem, 33dvh, 19rem);
+  min-block-size: var(--lesson-card-height);
 }
 
 .lesson-card-face > span {
@@ -56,11 +62,6 @@
 }
 
 @media (max-width: 480px) {
-  .lesson-flashcard #atlas-card-flip {
-    margin-inline: auto;
-    max-inline-size: clamp(12.75rem, 58vw, 14.25rem);
-  }
-
   .lesson-flash-actions {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
@@ -83,7 +84,6 @@
   }
 
   .lesson-card-face {
-    min-block-size: clamp(16rem, 41dvh, 18rem);
     padding-inline: 0.875rem;
   }
 
@@ -110,12 +110,17 @@
 }
 
 @media (max-width: 359px) {
+  .lesson-flashcard {
+    gap: 0.375rem;
+  }
+
   .lesson-card-trim {
-    justify-content: flex-end;
+    align-items: center;
   }
 
   .lesson-card-trim > :first-child {
-    display: none;
+    font-size: 0.5625rem;
+    letter-spacing: 0.09em;
   }
 }
 
@@ -123,15 +128,6 @@
   [data-learning-stage="flashcards"],
   .lesson-flashcard {
     max-inline-size: none;
-  }
-
-  .lesson-flashcard #atlas-card-flip {
-    max-inline-size: 26rem;
-    margin-inline: auto;
-  }
-
-  .lesson-card-face {
-    min-block-size: clamp(14rem, calc(100dvh - 32rem), 26.25rem);
   }
 
   .lesson-flash-actions {
@@ -149,5 +145,23 @@
 
   .lesson-flash-actions #flashcard-next {
     grid-column: 3;
+  }
+}
+
+.lesson-flash-details {
+  max-inline-size: 38rem;
+  inline-size: 100%;
+  margin-inline: auto;
+}
+
+.lesson-flash-details summary {
+  min-block-size: 2.75rem;
+  display: flex;
+  align-items: center;
+}
+
+@media (max-width: 359px) and (max-height: 640px) {
+  .lesson-flash-details summary {
+    min-block-size: 2.5rem;
   }
 }

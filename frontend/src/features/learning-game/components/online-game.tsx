@@ -267,7 +267,7 @@ export function OnlineGame({
           {view.phase !== "complete" && <GameProgressView progress={view} />}
           {localTraining && <TrainingNotice flow={localTraining} />}
           {localTraining?.session ? (
-            <TrainingStage flow={localTraining} />
+            <TrainingStage flow={localTraining} view={view} />
           ) : (
             <GameStage phase={view.phase} done={view.done} total={gameProgress(view).stageTotal}>
               {matching ? (

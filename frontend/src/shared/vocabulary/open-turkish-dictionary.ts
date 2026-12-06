@@ -1,3 +1,4 @@
+import type { LessonDictionaryContext } from "@yds-atlas/shared";
 import { z } from "zod";
 import { apiRequest } from "@/shared/api/api-client";
 
@@ -39,6 +40,24 @@ export async function lookupOpenTurkishDictionary(
     await apiRequest<unknown>(
       "/api/dictionary/turkish?" + query.toString(),
       { method: "GET", signal, cache: "no-store" },
+      userId,
+    ),
+  );
+}
+
+export type LessonContextLookup = (
+  word: string,
+  signal: AbortSignal,
+) => Promise<OpenTurkishDictionary>;
+export async function lookupLessonTurkish(
+  input: LessonDictionaryContext,
+  userId: string,
+  signal: AbortSignal,
+) {
+  return openTurkishDictionarySchema.parse(
+    await apiRequest<unknown>(
+      "/api/dictionary/turkish/context",
+      { method: "POST", body: JSON.stringify(input), signal, cache: "no-store" },
       userId,
     ),
   );

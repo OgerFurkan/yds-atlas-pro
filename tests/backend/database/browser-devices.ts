@@ -11,6 +11,7 @@ export async function verifyDevices(
   credentials: { email: string; password: string },
   owner: string,
   practice: { word: string; meaning: string }[],
+  outsiderToken: string,
 ) {
   const result = await runBrowser<{ sessionId: string }>(
     directory,
@@ -21,6 +22,7 @@ export async function verifyDevices(
       credentials,
       owner,
       practice,
+      outsiderToken,
     },
   );
   return result.sessionId;

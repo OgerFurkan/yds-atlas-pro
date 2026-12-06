@@ -316,7 +316,44 @@ test.skipIf(!adminUrl || !writerUrl)(
       ATLAS_FEEDBACK_LEXICON_ENABLED: "true",
       ATLAS_MATCH_TIMING: "true",
     });
-    const app = createApp(config, { assessmentWriter });
+    const app = createApp(config, {
+      assessmentWriter,
+      publicDictionaryFetch: Object.assign(
+        async (input: string | URL | Request) => {
+          const word = new URL(input instanceof Request ? input.url : input).pathname
+            .split("/")
+            .at(-1);
+          if (word !== "harbor" && word !== "acquire") return Response.json({}, { status: 404 });
+          return Response.json({
+            word,
+            entries: [
+              {
+                language: { code: "en" },
+                partOfSpeech: word === "harbor" ? "noun" : "verb",
+                senses: [
+                  {
+                    translations: [
+                      {
+                        language: { code: "tr" },
+                        word: word === "harbor" ? "liman" : "elde etmek",
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+            source: {
+              url: "https://en.wiktionary.org/wiki/" + word,
+              license: {
+                name: "CC BY-SA 4.0",
+                url: "https://creativecommons.org/licenses/by-sa/4.0/",
+              },
+            },
+          });
+        },
+        { preconnect: () => {} },
+      ),
+    });
     function api(path: string, init: RequestInit) {
       const signal = init.signal ?? AbortSignal.timeout(20_000);
       return app(new Request("http://127.0.0.1" + path, { ...init, signal }));
@@ -442,11 +479,12 @@ test.skipIf(!adminUrl || !writerUrl)(
             meaning,
             input: {
               meanings: [meaning],
+              alternatives: index === 19 ? ["compass"] : [],
               partOfSpeech: "Noun",
               cefr: "B2",
               usageNote: "Sentetik çalışma.",
               examples: Array.from({ length: 5 }, (_, example) => ({
-                sentence: `Marker ${index} includes ${word} and acquire in sentence ${example}.`,
+                sentence: `Marker ${index} includes ${word} and acquire, harbor, compass in sentence ${example}.`,
                 translation: `${meaning} örneği ${example}.`,
                 difficulty: ["easy", "easy", "medium", "yds", "yds"][example],
                 translationFocus: [meaning],
@@ -464,6 +502,7 @@ test.skipIf(!adminUrl || !writerUrl)(
           learner.credentials,
           learner.id,
           practice.map(({ word, meaning }) => ({ word, meaning })),
+          b.token,
         );
         const [record] = await pg`
           select l.scores, s.completed_at is not null as finished, s.snapshot->>'saved' as saved,

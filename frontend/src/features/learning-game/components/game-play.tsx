@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { Badge } from "@/shared/ui/badge";
 import { Card, CardContent } from "@/shared/ui/card";
+import type { LessonContextLookup } from "@/shared/vocabulary/open-turkish-dictionary";
 import { currentWord, groupWords, isFinal } from "../model/game-engine";
 import { type Confidence, type GameSession, phaseLabels } from "../model/game-session";
 import { FlashcardPanel } from "./flashcard-panel";
@@ -23,6 +24,7 @@ export function GamePlay({
   onMatchRetry,
   onMatchNext,
   onlineTraining = false,
+  lessonLookup,
   busy = false,
 }: {
   session: GameSession;
@@ -36,6 +38,7 @@ export function GamePlay({
   onMatchRetry: () => void;
   onMatchNext: () => void;
   onlineTraining?: boolean;
+  lessonLookup?: LessonContextLookup;
   busy?: boolean;
 }) {
   const word = currentWord(session);
@@ -62,6 +65,7 @@ export function GamePlay({
         />
       ) : (
         <QuizPanel
+          lessonLookup={lessonLookup}
           session={session}
           onAnswer={onAnswer}
           onConfidence={onConfidence}

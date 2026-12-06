@@ -144,3 +144,21 @@ export type OnlineView = {
     pairs?: true;
   };
 };
+
+export const lessonDictionaryContextSchema = z.strictObject({
+  session: z.uuid(),
+  revision: z.number().int().min(1).max(2147483647),
+  steps: z.array(trainingActionSchema).max(maxTrainingBatchSize),
+  question: z.strictObject({
+    phase: z.enum(["context", "final-context"]),
+    wordId: z.uuid(),
+    group: z.number().int().min(0).max(99),
+    done: z.number().int().min(0).max(100),
+    attempt: z.number().int().min(0).max(2147483647),
+  }),
+  word: z
+    .string()
+    .max(45)
+    .regex(/^[a-z]+(?:[-'][a-z]+)*$/),
+});
+export type LessonDictionaryContext = z.infer<typeof lessonDictionaryContextSchema>;

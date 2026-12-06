@@ -37,12 +37,14 @@ export function WordExample({
   compact = false,
   allowDuringGame = false,
   preferPersonal = true,
+  single = false,
 }: {
   word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "examples">;
   example: Example;
   compact?: boolean;
   allowDuringGame?: boolean;
   preferPersonal?: boolean;
+  single?: boolean;
 }) {
   const seed = getStarterWord(word.word)?.examples.find(
     (item) => item.sentence === example.sentence,
@@ -69,7 +71,7 @@ export function WordExample({
       <div className="flex justify-between gap-2 text-xs font-semibold tracking-wide text-atlas-muted">
         <span lang="en">EXAMPLE SENTENCE</span>
         <span>
-          {ordinal > 0 && `${ordinal} / ${word.examples.length}`}
+          {!single && ordinal > 0 && `${ordinal} / ${word.examples.length}`}
           {example.difficulty &&
             " · " + { easy: "Kolay", medium: "Orta", yds: "YDS" }[example.difficulty]}
         </span>

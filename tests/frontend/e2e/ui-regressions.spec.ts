@@ -71,7 +71,8 @@ test("pronunciation guide points to the button and advances only when listening 
   );
   await expect(page.locator(".driver-popover-title")).toHaveText("Oyun rehberi · 7/27");
   await expect(page.locator(".driver-popover[data-guide-step=next-card]")).toBeVisible();
-  await expect(page.locator(".lesson-flashcard #word-example")).toHaveCount(0);
+  await expect(page.locator(".lesson-flashcard #word-example")).toHaveCount(1);
+  await expect(page.locator(".lesson-flashcard #word-example")).toBeHidden();
 });
 
 test("a speech failure stays on the guide step with an explicit accessible fallback", async ({

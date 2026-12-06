@@ -188,7 +188,13 @@ test("daily task survives reload, shows translated cards and automatically saves
   await page.getByRole("button", { name: "Kartı çevir ve anlamı göster" }).click();
   const card = page.locator(".lesson-flashcard");
   await expect(card.locator("#word-information")).toHaveAttribute("aria-hidden", "false");
-  await expect(card.locator("details, #word-example, [data-testid=sentence-word]")).toHaveCount(0);
+  await expect(card.locator(".lesson-flash-details")).toHaveCount(1);
+  await expect(card.locator("#word-example")).toBeHidden();
+  await card.locator("summary").click();
+  await expect(card.locator("#word-example")).toBeVisible();
+  await expect(card.locator("#word-example [data-testid=sentence-word]").first()).toBeVisible();
+  await expect(card.locator("summary")).toHaveCount(1);
+  await card.locator("summary").click();
   await expect(page.getByRole("button", { name: "UK telaffuzunu dinle" })).toBeVisible();
   await page.screenshot({
     path: test.info().outputPath(`card-${test.info().project.name}.png`),

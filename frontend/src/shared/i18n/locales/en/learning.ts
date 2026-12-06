@@ -133,6 +133,7 @@ export const enLearning = {
     undefinedType: "Part of speech not specified",
     turkishMeaning: "Turkish meaning",
     meaningMissing: "Meaning not added yet",
+    wordUsage: "Usage and example",
     usageNote: "Usage note",
     matchingTitle: "Match the meanings",
     matchingDescription:

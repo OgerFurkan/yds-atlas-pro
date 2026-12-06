@@ -130,6 +130,7 @@ export const trLearning = {
     undefinedType: "Tür belirtilmedi",
     turkishMeaning: "Türkçe anlamı",
     meaningMissing: "Anlam henüz eklenmedi",
+    wordUsage: "Kullanım ve örnek",
     usageNote: "Kullanım notu",
     matchingTitle: "Anlamları birbirine bağla",
     matchingDescription:

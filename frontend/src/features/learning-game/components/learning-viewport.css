@@ -473,3 +473,70 @@
     row-gap: 0.25rem;
   }
 }
+
+.lesson-confidence[data-confidence="hard"] {
+  --confidence-border: #c97b72;
+  --confidence-text: #8e302b;
+  --confidence-bg: #fff2ee;
+  --confidence-on: #fbd7d2;
+}
+.lesson-confidence[data-confidence="normal"] {
+  --confidence-border: #ae8c40;
+  --confidence-text: #735011;
+  --confidence-bg: #fffae8;
+  --confidence-on: #fbe6aa;
+}
+.lesson-confidence[data-confidence="easy"] {
+  --confidence-border: #6a9d88;
+  --confidence-text: #185943;
+  --confidence-bg: #effaf4;
+  --confidence-on: #c5edd8;
+}
+html[data-theme="dark"] .lesson-confidence[data-confidence="hard"] {
+  --confidence-border: #b76e68;
+  --confidence-text: #ffb4ac;
+  --confidence-bg: #342224;
+  --confidence-on: #553231;
+}
+html[data-theme="dark"] .lesson-confidence[data-confidence="normal"] {
+  --confidence-border: #ac8748;
+  --confidence-text: #f3cf85;
+  --confidence-bg: #30281a;
+  --confidence-on: #534122;
+}
+html[data-theme="dark"] .lesson-confidence[data-confidence="easy"] {
+  --confidence-border: #619982;
+  --confidence-text: #a6e4c9;
+  --confidence-bg: #1b302b;
+  --confidence-on: #294c3f;
+}
+.lesson-confidence[data-confidence] {
+  border-color: var(--confidence-border);
+  color: var(--confidence-text);
+  background-color: var(--confidence-bg);
+}
+.lesson-confidence[data-confidence]:is(:hover:not(:disabled), [aria-pressed="true"]) {
+  background-color: var(--confidence-on);
+}
+.lesson-confidence[data-confidence][aria-pressed="true"] {
+  border-color: var(--confidence-text);
+  box-shadow: inset 0 0 0 1px var(--confidence-text);
+}
+.lesson-confidence[data-confidence]:focus-visible {
+  outline: 2px solid var(--confidence-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 359px) and (max-height: 640px) {
+  [data-learning-stage="final-context"] .lesson-quiz {
+    gap: 0.375rem;
+  }
+  [data-learning-stage="final-context"] #question-sentence h2 {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  [data-learning-stage="final-context"] #question-sentence > p,
+  [data-learning-stage="final-context"] #answer-confidence legend {
+    margin-block-end: 0.25rem;
+  }
+}

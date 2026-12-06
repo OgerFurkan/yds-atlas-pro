@@ -1,7 +1,11 @@
 import { advance, isFinal, makeQuestion, recordAnswer, setConfidence } from "./game-engine";
 import type { GameSession } from "./learning-game";
 import { continueMatching, retryMatching, selectMatching } from "./matching-engine";
-import type { TrainingAction, TrainingSnapshot } from "./online-assessment";
+import type {
+  LessonDictionaryContext,
+  TrainingAction,
+  TrainingSnapshot,
+} from "./online-assessment";
 
 export function isTrainingPhase(
   phase: GameSession["phase"],
@@ -64,4 +68,19 @@ export function applyTrainingAction(state: GameSession, action: TrainingAction):
     return state;
   const ready = { ...state, matching: { ...board, selectedLeft: null, selectedRight: null } };
   return selectMatching(selectMatching(ready, "left", left), "right", right);
+}
+
+export function lessonContextQuestion(
+  state: GameSession,
+): LessonDictionaryContext["question"] | undefined {
+  const { phase, groupIndex, stageCompleted, queue, attempts, dailyFinal } = state;
+  const wordId = queue[0];
+  if (!dailyFinal || !wordId || (phase !== "context" && phase !== "final-context")) return;
+  return {
+    phase,
+    wordId,
+    group: groupIndex,
+    done: stageCompleted,
+    attempt: attempts[`${phase}:${wordId}`] ?? 0,
+  };
 }

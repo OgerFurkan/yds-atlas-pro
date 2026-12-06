@@ -1,5 +1,6 @@
 import type { OnlineLesson } from "@yds-atlas/shared";
-import { ArrowRight } from "lucide-react";
+import { usableExamples } from "@yds-atlas/shared/game-engine";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { FlashcardBack, FlashcardFront } from "@/features/learning-game/components/flashcard-faces";
 import { useCardFlip } from "@/features/learning-game/hooks/use-card-flip";
@@ -7,10 +8,11 @@ import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import { WordCredit } from "@/shared/ui/word-credit";
+import { WordExample } from "@/shared/vocabulary/word-example";
 import "./flashcard.css";
 
 interface FlashcardPanelProps {
-  word: OnlineLesson;
+  word: OnlineLesson & { alternatives?: string[] };
   busy?: boolean;
   onNext: () => void;
   onFlip?: (back: boolean) => void;
@@ -25,6 +27,11 @@ export function FlashcardPanel(props: FlashcardPanelProps) {
 function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPanelProps) {
   const { t } = useTranslation();
   const { back, revealed, turning, flip, finishTurn } = useCardFlip({ onFlip });
+  const examples = word.alternatives
+    ? usableExamples({ word: word.word, alternatives: word.alternatives, examples: word.examples })
+    : word.examples;
+  const example = examples.find((item) => item.sentence.trim() && item.translation.trim());
+  const note = word.usageNote?.trim();
 
   return (
     <div className="lesson-flashcard w-full min-w-0">
@@ -83,7 +90,23 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         </Button>
       </div>
 
-      {revealed && word.attribution && <WordCredit credit={word.attribution} />}
+      {revealed && (note || example || word.attribution) && (
+        <details className="lesson-flash-details group rounded-xl border border-border bg-card px-3">
+          <summary className="cursor-pointer list-none justify-between gap-2 text-sm font-semibold text-atlas-blue [&::-webkit-details-marker]:hidden">
+            {t("game.wordUsage")}
+            <ChevronDown aria-hidden="true" size={16} className="group-open:rotate-180" />
+          </summary>
+          <div className="space-y-2 border-t border-border py-3">
+            {note && <p className="wrap-break-word text-sm text-muted-foreground">{note}</p>}
+            {example && (
+              <div id="word-example">
+                <WordExample word={word} example={example} compact allowDuringGame single />
+              </div>
+            )}
+            {word.attribution && <WordCredit credit={word.attribution} />}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

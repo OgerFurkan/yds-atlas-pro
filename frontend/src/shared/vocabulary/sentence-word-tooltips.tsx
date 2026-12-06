@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
 } from "react";
+import type { LessonContextLookup } from "./open-turkish-dictionary";
 import {
   nearbyPhrases,
   normalizeTooltipWord,
@@ -34,6 +35,7 @@ type Props = {
   allowDuringGame?: boolean;
   preferPersonal?: boolean;
   contextOnly?: boolean;
+  lessonLookup?: LessonContextLookup;
   renderAction?: (
     entry: Pick<LexiconPreview, "word" | "meanings" | "partOfSpeech" | "attribution">,
   ) => ReactNode;
@@ -43,7 +45,13 @@ export function SentenceWordTooltips(props: Props) {
   const ctx = useContext(VocabularyContext);
   return (
     <SentenceTokens
-      key={JSON.stringify([ctx.owner, ctx.lookup, props.contextOnly, props.text])}
+      key={JSON.stringify([
+        ctx.owner,
+        ctx.lookup,
+        props.contextOnly,
+        Boolean(props.lessonLookup),
+        props.text,
+      ])}
       {...props}
     />
   );
@@ -54,6 +62,7 @@ function SentenceTokens({
   allowDuringGame = false,
   preferPersonal = false,
   contextOnly = false,
+  lessonLookup,
   renderAction,
   highlight,
 }: Props) {
@@ -75,7 +84,7 @@ function SentenceTokens({
   const { select } = ctx;
   const interactive = ctx.enabled || allowDuringGame;
   // Signed-in cloze help must pass the existing exact-word server guard.
-  const guarded = contextOnly && !!ctx.owner;
+  const guarded = !!lessonLookup || (contextOnly && !!ctx.owner);
   const poolLookup = interactive && !guarded && ctx.lookup;
   const lookup = poolLookup || (interactive && guarded);
   const open = interactive && !!ctx.active?.startsWith(prefix);
@@ -135,6 +144,7 @@ function SentenceTokens({
       : [],
     ctx.owner,
     lookupAttempt,
+    lessonLookup,
   );
   function isTarget(token: string, position: number) {
     const span = target?.match;
@@ -188,7 +198,7 @@ function SentenceTokens({
         return;
       if (active) close();
     }
-    if (!interactive)
+    if (!interactive || (lessonLookup && !/^[a-z]+(?:[-'][a-z]+)*$/.test(token)))
       return (
         <span key={part.offset} data-headword={focus} className="atlas-sentence-word">
           {part.text}

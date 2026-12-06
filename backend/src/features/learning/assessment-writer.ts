@@ -1,14 +1,16 @@
 import { readFileSync } from "node:fs";
-import type { GameSession } from "@yds-atlas/shared";
+import type { GameSession, LessonDictionaryContext } from "@yds-atlas/shared";
 import { SQL } from "bun";
 import { databaseError, HttpError } from "../../shared/errors";
 import type { RequestContext } from "../../shared/supabase";
 import { invalidAssessment } from "./assessment-scoring";
+import { readLessonContext } from "./lesson-dictionary-context";
 import { onlineAssessment } from "./online-assessment";
 
 type AssessmentResult = { scores: { id: string; score: number }[]; practiceOnly: boolean };
 export type AssessmentWriter = {
   ping?(): Promise<boolean>;
+  dictionaryContext?(userId: string, input: LessonDictionaryContext): Promise<void>;
   online?(request: Request, path: string, ctx: RequestContext): Promise<unknown>;
   save(userId: string, snapshot: GameSession, revision: number, ranked: boolean): Promise<number>;
   complete(userId: string, id: string, revision: number): Promise<AssessmentResult>;
@@ -77,6 +79,14 @@ export function createAssessmentWriter(
       const db = connection();
       try {
         return await onlineAssessment(request, path, ctx, db);
+      } catch (error) {
+        if (error instanceof Error && "errno" in error) assessmentDatabaseError(error);
+        throw error;
+      }
+    },
+    async dictionaryContext(owner, input) {
+      try {
+        await readLessonContext(connection(), owner, input);
       } catch (error) {
         if (error instanceof Error && "errno" in error) assessmentDatabaseError(error);
         throw error;

@@ -1,7 +1,13 @@
+import { maxTrainingBatchSize, type OnlineView } from "@yds-atlas/shared";
 import { makeQuestion } from "@yds-atlas/shared/game-engine";
+import { lessonContextQuestion } from "@yds-atlas/shared/training-engine";
+import { useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { getStorageScope } from "@/shared/lib/storage-scope";
 import { Button } from "@/shared/ui/button";
+import { lookupLessonTurkish } from "@/shared/vocabulary/open-turkish-dictionary";
 import type { useTrainingFlow } from "../hooks/use-training-flow";
+import { readTrainingJournal } from "../model/training-journal";
 import { GamePlay } from "./game-play";
 
 type Flow = ReturnType<typeof useTrainingFlow>;
@@ -30,9 +36,33 @@ export function TrainingNotice({ flow }: { flow: Flow }) {
   ) : null;
 }
 
-export function TrainingStage({ flow }: { flow: Flow }) {
+export function TrainingStage({
+  flow,
+  view,
+}: {
+  flow: Flow;
+  view: Pick<OnlineView, "id" | "revision">;
+}) {
   const { t } = useTranslation();
   const session = flow.session;
+  const { id, revision } = view;
+  const lessonLookup = useCallback(
+    (word: string, signal: AbortSignal) => {
+      const owner = getStorageScope();
+      const question = session && lessonContextQuestion(session);
+      if (!owner || !question) return Promise.reject(new Error("Dictionary context unavailable"));
+      const journal = readTrainingJournal(owner, id);
+      const steps = journal?.steps ?? [];
+      if (journal?.cancel || steps.length > maxTrainingBatchSize)
+        return Promise.reject(new Error("Dictionary context unavailable"));
+      return lookupLessonTurkish(
+        { session: id, revision: journal?.revision ?? revision, steps, question, word },
+        owner,
+        signal,
+      );
+    },
+    [session, id, revision],
+  );
   if (!session) return null;
   if (session.phase === "complete")
     return (
@@ -46,6 +76,7 @@ export function TrainingStage({ flow }: { flow: Flow }) {
     <GamePlay
       session={session}
       onlineTraining
+      lessonLookup={lessonLookup}
       busy={
         flow.awaitingFinal ||
         flow.cancelling ||

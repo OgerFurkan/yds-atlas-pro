@@ -20,7 +20,7 @@ export function shuffle<T>(items: readonly T[]): T[] {
   return result;
 }
 
-function wordPattern(word: WordEntry) {
+function wordPattern(word: Pick<WordEntry, "word" | "alternatives">) {
   const alternatives = [word.word, ...word.alternatives]
     .filter(Boolean)
     .sort((a, b) => b.length - a.length)
@@ -32,7 +32,7 @@ export function studyCloze(word: WordEntry, sentence: string) {
   return sentence.replace(wordPattern(word), "$1________");
 }
 
-export function usableExamples(word: WordEntry) {
+export function usableExamples(word: Pick<WordEntry, "word" | "alternatives" | "examples">) {
   const pattern = wordPattern(word);
   return word.examples.filter((example) => pattern.test(example.sentence));
 }

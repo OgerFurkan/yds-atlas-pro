@@ -85,7 +85,12 @@ test("Flashcard back retains its paper style in dark theme and keeps examples ou
     await expect(next).toHaveText("Sonraki kelime", { useInnerText: true });
     await expect(next).toBeInViewport({ ratio: 1 });
   }
-  await expect(page.locator(".lesson-flashcard").locator("details, #word-example")).toHaveCount(0);
+  const detail = page.locator(".lesson-flash-details");
+  await expect(detail.locator("#word-example")).toHaveCount(1);
+  await expect(detail.locator("#word-example")).toBeHidden();
+  await detail.locator("summary").click();
+  await expect(detail.locator("#word-example")).toBeVisible();
+  await expect(detail.locator("li")).toHaveCount(0);
 });
 
 test("Daily target choice stays readable in dark mode and Atlas appears in the plan hero", async ({

@@ -1,5 +1,8 @@
 # Güncel çalışma durumu
 
+- **6 Aralık 2026 · STEP 2 öğrenme düzeltmeleri.** Hatırlama seçenekleri kırmızı, amber ve yeşil durumlarını yeniden kullanır. Keşfet kartı portre oranında, iki yüzü aynı geometride açılır. Kart çevrildiğinde kullanım notu ve mevcut tek örnek çevirisiyle açılabilir. Cevap açıklaması ilgili tek örneği gösterir. Beş seviyeli içerik kütüphanede kalır.
+- Puanlı kişisel derste, sunucu sahipliği ve görünür bağlam kelimesini doğruladığında cevap öncesi ve sonrası sözlük açılır. Yazılmamış yerel adımlar salt okunur doğrulama için işlenir. Korunan hedefler, şıklar ve gizli sınav kuralları geçerlidir. Manuel kabul, GitHub CI ve STAGING bu aday için bekliyor.
+
 - **6 Aralık 2026 · STEP 2 ekran yüksekliği.** Öğrenme aşamaları kullanılabilir ekran yüksekliğine göre sıkılaşır. Keşfet kartı kelime, tür, seviye ve anlamı gösterir. Seslendirme ve sonraki kelime yan yana yer alır. Kullanım notları ve örnekler, kütüphane ve cevap açıklamasından erişilebilir. Sonuçta ana eylem ayrıntılardan önce gelir. Sohbet açıcısı dar ekranda oyun gezinmesine yerleşir. Masaüstü oyun düzeninde geri bildirim, soru ve ilerleme kontrollerinin konumunu değiştirmez. Uzun içerik doğal biçimde kaydırılabilir.
 
 - **6 Aralık 2026 · STEP 2 çalışma deneyimi.** Öğrenme ekranında arka plan onayları sayfayı yukarı taşımıyor. Soru ve seçenekler cevap sonrasında yerinde kalıyor. Hatırlama ve Devam için ayrılan alan korunuyor, anlam ve örnekler aşağıda isteğe bağlı açılıyor. Hesaplı puansız bağlam sorusu yalnız mevcut sunucu denetimli tek kelime sözlüğünü kullanır. Çevrimiçi değerlendirmedeki cevap öncesi sözlük sınırı sürüyor.

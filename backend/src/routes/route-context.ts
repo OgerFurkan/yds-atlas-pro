@@ -21,6 +21,7 @@ export type Dependencies = {
   generateNamed?: typeof generateNamedWordsWithDictionary;
   generateChat?: typeof generateChatReply;
   consumeQuota?: (userId: string) => Promise<boolean>;
+  publicDictionaryFetch?: typeof fetch;
   generateTiered?: typeof generateTieredSentences;
   assessmentWriter?: AssessmentWriter;
   readiness?: () => Promise<Readiness>;

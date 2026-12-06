@@ -7,7 +7,7 @@ import { loopbackBrowser } from "../../../frontend/config/playwright/loopback.ts
 const loadBrowser = createRequire(new URL("../../../frontend/package.json", import.meta.url));
 let input = "";
 for await (const part of process.stdin) input += part;
-const { origin, credentials, owner, practice, report } = JSON.parse(input);
+const { origin, credentials, owner, practice, outsiderToken, report } = JSON.parse(input);
 const address = new URL(origin);
 assert.match(origin, /^http:\/\/127\.0\.0\.1:\d{1,5}\/$/);
 assert.ok(Number(address.port) >= 1024);
@@ -330,17 +330,36 @@ async function playAssessment(page, second) {
   let finalExamplesChecked = false;
   let finalContexts = 0;
   let finalOffline = false;
+  const lookupPath = "/api/dictionary/turkish/context";
+  const promptWord = () => board().locator('#question-sentence [data-word="harbor"]');
+  const definition = page.getByRole("dialog", { name: "Kelime bilgisi" });
+  let provedLookup;
+  async function lookupFromPrompt(action) {
+    const received = page.waitForResponse((r) => new URL(r.url()).pathname === lookupPath);
+    await action(promptWord());
+    const reply = await received;
+    assert.equal(reply.status(), 200, "Scoped dictionary lookup must authorize the visible token");
+    await definition.getByText("liman", { exact: true }).first().waitFor();
+    const req = reply.request();
+    const headers = await req.allHeaders();
+    const body = req.postDataJSON();
+    await promptWord().press("Escape");
+    await definition.waitFor({ state: "hidden" });
+    return { body, headers: { authorization: headers.authorization } };
+  }
+  const lookup = (body, headers) =>
+    page.request.post(new URL(lookupPath, origin).href, { data: body, headers });
 
-  async function fiveExamples() {
+  async function singleExample() {
     const explanation = board().locator("#answer-explanation > summary");
     if (!(await board().locator("#answer-explanation[open]").count())) {
       await explanation.click();
     }
-    const details = board()
-      .locator("summary")
-      .filter({ hasText: /5 seviyeli/i });
-    await details.click();
-    assert.equal(await board().locator("details[open] li").count(), 5);
+    const contents = board().locator("#answer-explanation[open]");
+    assert.equal(await contents.locator("summary").count(), 1);
+    assert.equal(await contents.locator("li").count(), 0);
+    assert.equal(await contents.getByText("EXAMPLE SENTENCE", { exact: true }).count(), 1);
+    assert.match(await contents.textContent(), /örneği/);
   }
 
   const section = page.locator("section[data-phase][data-group]");
@@ -352,9 +371,31 @@ async function playAssessment(page, second) {
   const finalRoute = `**${root}/${view.id}`;
   let captureFinal = false;
   let terminalCommand;
+  let holdFinalWrites = false;
+  let recoverForLookup = false;
+  const journalKey = "atlas-training-journal-v1/" + owner + "/" + view.id;
+  let continuedFinalWrites;
+  const finalWrites = new Promise((resolve) => {
+    continuedFinalWrites = resolve;
+  });
   await page.route(finalRoute, async (route) => {
     const req = route.request();
-    if (!captureFinal || req.method() !== "POST") return route.continue();
+    if (req.method() !== "POST") return route.continue();
+    if (holdFinalWrites) await finalWrites;
+    if (recoverForLookup && !captureFinal) {
+      const pending = await page.evaluate((key) => {
+        const raw = localStorage.getItem(key) ?? sessionStorage.getItem(key);
+        return raw ? JSON.parse(raw).steps.length : 0;
+      }, journalKey);
+      const reply = await route.fetch();
+      const remaining = pending - (req.postDataJSON().training?.length ?? 0);
+      if (reply.ok() && remaining > 0 && remaining < 48) {
+        holdFinalWrites = true;
+        recoverForLookup = false;
+      }
+      return route.fulfill({ response: reply });
+    }
+    if (!captureFinal) return route.continue();
     const command = req.postDataJSON().command;
     if (terminalCommand === command) return route.abort("failed");
     const reply = await route.fetch();
@@ -383,7 +424,20 @@ async function playAssessment(page, second) {
     }
     if (phase === "flashcards") {
       await byText("Kartı çevir ve anlamı göster").click();
-      assert.equal(await board().locator(".lesson-flashcard details, #word-example").count(), 0);
+      if (!examplesChecked) {
+        const detail = board().locator(".lesson-flash-details");
+        await detail.locator("#word-example").waitFor({ state: "attached" });
+        assert.equal(await detail.locator("#word-example").count(), 1);
+        assert.equal(await detail.locator("#word-example").isVisible(), false);
+        await detail.locator("summary").click();
+        await detail
+          .getByText(/Sentetik anlam.*örneği/)
+          .first()
+          .waitFor();
+        assert.equal(await detail.locator("summary").count(), 1);
+        await detail.locator("summary").click();
+        examplesChecked = true;
+      }
       await board().locator("#flashcard-next").click();
       continue;
     }
@@ -457,10 +511,44 @@ async function playAssessment(page, second) {
     }
     const options = board().locator("#question-choices button");
     const prompt = (await board().locator("#question-sentence h2").textContent()).trim();
-    assert.equal(
-      await board().locator("#question-sentence [data-testid=sentence-word]").count(),
-      0,
-    );
+    if (!phase.endsWith("context")) {
+      assert.equal(
+        await board().locator("#question-sentence [data-testid=sentence-word]").count(),
+        0,
+      );
+    }
+    const verifyContext = phase === "context" && !groupExamplesChecked;
+    const verifyFinal = phase === "final-context" && !finalExamplesChecked;
+    if (verifyFinal) {
+      // Reconnect, allowing enough of the offline journal to be written to fit
+      // one bounded dictionary request. Keep the remaining actions local.
+      recoverForLookup = true;
+      await page.context().setOffline(false);
+      await page.waitForFunction((key) => {
+        const raw = localStorage.getItem(key) ?? sessionStorage.getItem(key);
+        const pending = raw ? JSON.parse(raw).steps.length : 0;
+        return pending > 0 && pending < 48;
+      }, journalKey);
+      assert.ok(holdFinalWrites, "The visible final question must still be ahead of PostgreSQL");
+    }
+    if (verifyContext || verifyFinal) {
+      const { body, headers } = await lookupFromPrompt((word) =>
+        verifyContext ? word.hover() : word.focus(),
+      );
+      assert.equal(body.question.phase, phase);
+      if (verifyFinal)
+        assert.ok(body.steps.length > 0, "Final lookup should replay unacknowledged actions");
+      const denied = [
+        [body, { authorization: "Bearer " + outsiderToken }, 409],
+        [{ ...body, word: "airport" }, headers, 409],
+        [{ ...body, word: "near harbor" }, headers, 400],
+        [{ ...body, word: "compass" }, headers, 409],
+        [{ ...body, question: { ...body.question, wordId: crypto.randomUUID() } }, headers, 409],
+      ];
+      for (const [request, credentials, status] of denied)
+        assert.equal((await lookup(request, credentials)).status(), status);
+      provedLookup = { body, headers };
+    }
     const text = phase.endsWith("context")
       ? practice[Number(prompt.match(/^Marker (\d+)/)?.[1])].word
       : pairs.get(prompt);
@@ -469,7 +557,8 @@ async function playAssessment(page, second) {
       .filter({ has: page.getByText(text, { exact: true }) })
       .and(board().locator(".bg-emerald-50"))
       .waitFor();
-    if (!groupExamplesChecked && phase === "context") {
+    if (verifyContext || verifyFinal) await lookupFromPrompt((word) => word.focus());
+    if (verifyContext) {
       await board().locator("#answer-explanation > summary").click();
       const own = board().locator("#answer-explanation [data-headword=true]").first();
       await own.focus();
@@ -477,12 +566,11 @@ async function playAssessment(page, second) {
       assert.match(await definition.textContent(), /Sentetik anlam/);
       await own.press("Escape");
       await definition.waitFor({ state: "hidden" });
-      examplesChecked = true;
-      await fiveExamples();
+      await singleExample();
       groupExamplesChecked = true;
     }
-    if (!finalExamplesChecked && phase === "final-context") {
-      await fiveExamples();
+    if (verifyFinal) {
+      await singleExample();
       finalExamplesChecked = true;
     }
     if (phase.startsWith("final-")) await byText("Kolay hatırladım").click();
@@ -502,10 +590,17 @@ async function playAssessment(page, second) {
   assert.equal(deviceWhileOffline.results, undefined);
   assert.equal(finalContexts, 20);
   captureFinal = true;
+  holdFinalWrites = false;
+  continuedFinalWrites();
   await page.context().setOffline(false);
   for (let poll = 0; !stored && poll < 150; poll++)
     await new Promise((resolve) => setTimeout(resolve, 100));
   assert.equal(stored?.status, "complete");
+  assert.ok(provedLookup);
+  assert.equal((await lookup(provedLookup.body, provedLookup.headers)).status(), 409);
+  console.log(
+    "PASS scoped dictionary before and after context and final, unacknowledged journal, cached-token isolation, protected choices and terminal session",
+  );
   await page.unroute(finalRoute);
   holdCompletion?.();
   await page.emulateMedia({ reducedMotion: "no-preference" });

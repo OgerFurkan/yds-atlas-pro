@@ -1,3 +1,4 @@
+import { lessonDictionaryContextSchema, onlineCommandByteLimit } from "@yds-atlas/shared";
 import { z } from "zod";
 import {
   assertGameSafeDictionaryWord,
@@ -10,7 +11,7 @@ import {
   generateTieredSentences,
 } from "../features/feedback/tiered-sentence-generation";
 import { dictionaryWord, lookupPublicTurkish } from "../features/lexicon/public-turkish-dictionary";
-import { HttpError } from "../shared/errors";
+import { databaseError, HttpError } from "../shared/errors";
 import { readJson } from "../shared/http";
 import { type RouteContext, unmatchedRoute } from "./route-context";
 
@@ -20,6 +21,7 @@ export async function lexiconRoutes({
   ctx,
   config,
   dependencies,
+  assessmentWriter,
   beginAi,
 }: RouteContext) {
   let result: unknown;
@@ -50,7 +52,25 @@ export async function lexiconRoutes({
     const assertSafe = () =>
       word.includes(" ") ? assertNoActiveAssessment(ctx) : assertGameSafeDictionaryWord(ctx, word);
     await assertSafe();
-    result = await lookupPublicTurkish(word, ctx.userId);
+    result = await lookupPublicTurkish(word, ctx.userId, dependencies.publicDictionaryFetch);
+    await assertSafe();
+  } else if (path === "/api/dictionary/turkish/context" && request.method === "POST") {
+    const authorizeContext = assessmentWriter.dictionaryContext;
+    if (!config.ATLAS_FEEDBACK_LEXICON_ENABLED || !authorizeContext)
+      throw new HttpError(404, "Bağlam sözlüğü etkin değil.", "DICTIONARY_DISABLED");
+    const input = lessonDictionaryContextSchema.parse(
+      await readJson(request, onlineCommandByteLimit),
+    );
+    const assertSafe = () => authorizeContext(ctx.userId, input);
+    await assertSafe();
+    result = await lookupPublicTurkish(input.word, ctx.userId, dependencies.publicDictionaryFetch);
+    const live = await ctx.db.rpc("atlas_live_session");
+    if (
+      ["PT401", "PGRST301"].includes(live.error?.code ?? "") ||
+      (!live.error && live.data !== true)
+    )
+      throw new HttpError(401, "Oturum geçerli değil.", "UNAUTHENTICATED");
+    databaseError(live.error);
     await assertSafe();
   } else if (path === "/api/lexicon/examples/draft" && request.method === "POST") {
     if (!config.ATLAS_FEEDBACK_LEXICON_ENABLED)

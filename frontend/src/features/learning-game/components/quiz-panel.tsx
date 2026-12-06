@@ -1,8 +1,10 @@
 import type { OnlineLesson, WordExample } from "@yds-atlas/shared";
+import { lessonContextQuestion } from "@yds-atlas/shared/training-engine";
 import { ArrowRight, Brain, Check, CheckCircle2, XCircle, Zap } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/shared/lib/utils";
 import { Button } from "@/shared/ui/button";
+import type { LessonContextLookup } from "@/shared/vocabulary/open-turkish-dictionary";
 import { SentenceWordTooltips } from "@/shared/vocabulary/sentence-word-tooltips";
 import { isFinal, makeQuestion } from "../model/game-engine";
 import type { Confidence, GameSession } from "../model/game-session";
@@ -15,6 +17,7 @@ export function QuizPanel({
   onNext,
   busy,
   onlineTraining = false,
+  lessonLookup,
 }: {
   session: GameSession;
   onAnswer: (choice: string) => void;
@@ -22,6 +25,7 @@ export function QuizPanel({
   onNext: () => void;
   busy?: boolean;
   onlineTraining?: boolean;
+  lessonLookup?: LessonContextLookup;
 }) {
   const question = makeQuestion(session);
   if (!question) return null;
@@ -29,6 +33,7 @@ export function QuizPanel({
   const incorrect = question.choices.find((choice) => choice !== correct);
   return (
     <QuizView
+      key={context && lessonLookup ? JSON.stringify(lessonContextQuestion(session)) : undefined}
       context={context}
       prompt={context ? (question.sentence ?? "") : word.word}
       options={question.choices.map((text) => ({ id: text, text }))}
@@ -47,7 +52,8 @@ export function QuizPanel({
       canContinue={
         !isFinal(session) || !session.answer?.correct || session.answer.confidence !== null
       }
-      allowContextLookup={!onlineTraining}
+      allowContextLookup={!onlineTraining || Boolean(lessonLookup)}
+      lessonLookup={lessonLookup}
       busy={busy}
       onAnswer={onAnswer}
       onConfidence={onConfidence}
@@ -65,6 +71,7 @@ export function QuizView({
   confidenceEnabled,
   canContinue,
   allowContextLookup = false,
+  lessonLookup,
   busy = false,
   pendingChoice,
   onAnswer,
@@ -86,6 +93,7 @@ export function QuizView({
   confidenceEnabled: boolean;
   canContinue: boolean;
   allowContextLookup?: boolean;
+  lessonLookup?: LessonContextLookup;
   busy?: boolean;
   pendingChoice?: string;
   onAnswer: (id: string) => void;
@@ -110,7 +118,8 @@ export function QuizView({
               text={prompt}
               focusWord={feedback?.word}
               allowDuringGame
-              contextOnly={!feedback}
+              contextOnly={!feedback || !!(context && lessonLookup)}
+              lessonLookup={context ? lessonLookup : undefined}
             />
           ) : (
             <span lang="en">{prompt}</span>
@@ -190,11 +199,11 @@ export function QuizView({
             <div className="grid auto-rows-fr grid-cols-3 gap-2 sm:gap-3">
               {(
                 [
-                  [-10, Brain],
-                  [0, Check],
-                  [20, Zap],
+                  [-10, Brain, "hard"],
+                  [0, Check, "normal"],
+                  [20, Zap, "easy"],
                 ] as const
-              ).map(([value, Icon], index) => {
+              ).map(([value, Icon, tone], index) => {
                 const selected = feedback?.confidence === value;
                 const label = (t("game.confidence", { returnObjects: true }) as string[])[index];
                 const short = (t("game.confidenceCompact", { returnObjects: true }) as string[])[
@@ -206,20 +215,12 @@ export function QuizView({
                     disabled={busy || !feedback?.correct}
                     aria-pressed={selected}
                     aria-label={label}
+                    data-confidence={tone}
                     variant="outline"
-                    className={cn(
-                      "min-h-11 flex-col gap-1 whitespace-normal rounded-lg bg-muted/20 px-1 py-1.5 text-xs leading-tight sm:flex-row sm:gap-2 sm:px-2 sm:text-sm",
-                      selected
-                        ? "border-atlas-blue/50 bg-atlas-blue-pale text-atlas-navy"
-                        : "hover:border-atlas-blue/60 hover:bg-atlas-blue-pale/40",
-                    )}
+                    className="lesson-confidence min-h-11 flex-col gap-1 whitespace-normal rounded-lg px-1 py-1.5 text-xs leading-tight sm:flex-row sm:gap-2 sm:px-2 sm:text-sm"
                     onClick={() => onConfidence(value)}
                   >
-                    <Icon
-                      size={16}
-                      aria-hidden="true"
-                      className={selected ? "text-atlas-blue" : "text-muted-foreground"}
-                    />
+                    <Icon size={16} aria-hidden="true" />
                     <span className="lesson-confidence-full">{label}</span>
                     <span className="lesson-confidence-short" aria-hidden="true">
                       {short}

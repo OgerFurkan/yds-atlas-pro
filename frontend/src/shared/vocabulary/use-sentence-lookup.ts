@@ -1,7 +1,11 @@
 import { type LexiconPreview, lexiconPreview } from "@yds-atlas/shared";
 import { useEffect, useRef, useState } from "react";
 import { ApiError, apiRequest } from "@/shared/api/api-client";
-import { lookupOpenTurkishDictionary, type OpenTurkishDictionary } from "./open-turkish-dictionary";
+import {
+  type LessonContextLookup,
+  lookupOpenTurkishDictionary,
+  type OpenTurkishDictionary,
+} from "./open-turkish-dictionary";
 import { normalizeTooltipWord, type splitSentenceWords } from "./sentence-tooltip";
 
 type LookupState = "idle" | "loading" | "ready" | "error" | "unavailable" | "denied";
@@ -98,6 +102,7 @@ export function useOpenSentenceLookup(
   terms: readonly string[],
   owner: string | null,
   attempt: number,
+  lessonLookup?: LessonContextLookup,
 ) {
   const signature = terms.join("|");
   const key = JSON.stringify([owner, signature, attempt]);
@@ -108,16 +113,16 @@ export function useOpenSentenceLookup(
   }>();
   useEffect(() => {
     if (!owner || !signature) return;
+    const user = owner;
     const abort = new AbortController();
     async function lookup() {
       let latest: OpenTurkishDictionary | undefined;
       // Two adjacent pairs may be valid syntax. Only the provider's exact match is used.
       for (const word of signature.split("|")) {
-        const response = await lookupOpenTurkishDictionary(
-          word,
-          owner!,
-          AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]),
-        );
+        const signal = AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]);
+        const response = await (lessonLookup
+          ? lessonLookup(word, signal)
+          : lookupOpenTurkishDictionary(word, user, signal));
         if (response.word !== word) throw new Error("Unexpected dictionary entry.");
         latest = response;
         if (response.status !== "missing") break;
@@ -128,7 +133,7 @@ export function useOpenSentenceLookup(
       if (!abort.signal.aborted) setRecord({ signature: key, status: failure(error) });
     });
     return () => abort.abort();
-  }, [signature, owner, key]);
+  }, [signature, owner, key, lessonLookup]);
   return owner && signature
     ? record?.signature === key
       ? record

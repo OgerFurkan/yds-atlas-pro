@@ -1,9 +1,7 @@
 import type { WordExample as Example, OnlineLesson } from "@yds-atlas/shared";
 import { BookOpen, CheckCircle2, ChevronDown, XCircle } from "lucide-react";
 import { useTranslation } from "react-i18next";
-import { ATLAS_TIER_ORDER, hasAtlasTiers } from "@/features/word-library/model/tiered-examples";
 import { formatWordType } from "@/features/word-library/model/word-normalization";
-import { withOccurrenceKeys } from "@/shared/lib/occurrence-keys";
 import { cn } from "@/shared/lib/utils";
 import { PronunciationButtons } from "@/shared/ui/pronunciation-buttons";
 import { WordCredit } from "@/shared/ui/word-credit";
@@ -43,6 +41,9 @@ export function AnswerExplanation({
   solution: string;
 }) {
   const { t } = useTranslation();
+  const shownExample = example?.translation.trim()
+    ? example
+    : word.examples.find((item) => item.sentence.trim() && item.translation.trim());
   return (
     <details id="answer-explanation" className="group/explanation border-t border-border">
       <summary className="relative flex min-h-11 cursor-pointer list-none items-center justify-center px-7 text-sm font-semibold text-atlas-blue transition-colors hover:text-atlas-navy [&::-webkit-details-marker]:hidden">
@@ -86,31 +87,8 @@ export function AnswerExplanation({
           )}
         </div>
         {word.attribution && <WordCredit credit={word.attribution} />}
-        {example && <WordExample word={word} example={example} compact allowDuringGame />}
-        {hasAtlasTiers(word.examples) ? (
-          <details className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800">
-            <summary className="cursor-pointer font-semibold">
-              5 seviyeli örneği gör · 2 kolay / 1 orta / 2 YDS
-            </summary>
-            <ol className="mt-3 space-y-4">
-              {withOccurrenceKeys(word.examples.slice(0, 5), (example) => example.sentence).map(
-                ({ item, key }, index) => (
-                  <li key={key} className="border-t border-slate-100 pt-3">
-                    <span className="mb-2 block text-xs font-bold uppercase text-atlas-blue">
-                      {index + 1}. {ATLAS_TIER_ORDER[index]}
-                    </span>
-                    <WordExample word={word} example={item} compact allowDuringGame />
-                  </li>
-                ),
-              )}
-            </ol>
-          </details>
-        ) : (
-          <div className="rounded-xl border border-slate-200 bg-white p-3 text-sm text-slate-700">
-            Bu kelime eski cümle düzeninde. Oyun sırasında AI ile cümle oluşturulmaz. 2 kolay · 1
-            orta · 2 YDS örneklerini görev sonrası Kütüphane bölümünden “Eksik cümleleri 2/1/2
-            tamamla” seçeneğiyle, eski örneklerini silmeden ekleyebilirsin.
-          </div>
+        {shownExample && (
+          <WordExample word={word} example={shownExample} compact allowDuringGame single />
         )}
         <PronunciationButtons
           word={word.word}

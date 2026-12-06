@@ -30,7 +30,7 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
   const example = word.examples[0];
 
   return (
-    <div className="mx-auto w-full min-w-0 space-y-5">
+    <div className="lesson-flashcard mx-auto w-full min-w-0 space-y-4">
       <button
         id="atlas-card-flip"
         type="button"
@@ -64,23 +64,42 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
         </span>
       </button>
 
-      {revealed && (
-        <div className="w-full min-w-0 space-y-4">
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <PronunciationButtons
-              word={word.word}
-              uk={word.pronunciationUk}
-              us={word.pronunciationUs}
-              onComplete={onPronounce}
-            />
-          </div>
+      <div className="lesson-flash-actions flex min-h-11 flex-wrap items-center gap-x-2 gap-y-1">
+        {revealed && (
+          <PronunciationButtons
+            word={word.word}
+            uk={word.pronunciationUk}
+            us={word.pronunciationUs}
+            onComplete={onPronounce}
+          />
+        )}
+        <Button
+          id="flashcard-next"
+          className="ml-auto min-w-0 whitespace-normal"
+          disabled={busy || !revealed || turning}
+          onClick={onNext}
+        >
+          {t("game.nextWord")} <ArrowRight size={18} />
+        </Button>
+      </div>
 
+      {revealed && (
+        <div className="space-y-2 wrap-break-word">
+          {word.usageNote && (
+            <div className="rounded-lg border border-border p-2.5 text-sm">
+              <p className="font-semibold text-atlas-navy">{t("game.usageNote")}</p>
+              <p className="text-muted-foreground">{word.usageNote}</p>
+            </div>
+          )}
           {example && (
-            <div id="word-example" className="w-full min-w-0 wrap-break-word *:max-w-none">
+            <div
+              id="word-example"
+              className="w-full min-w-0 rounded-lg border border-border p-2.5 wrap-break-word *:max-w-none"
+            >
               <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500">
                 {t("game.context")}
               </p>
-              <WordExample word={word} example={example} allowDuringGame />
+              <WordExample word={word} example={example} compact allowDuringGame />
             </div>
           )}
           {word.attribution && <WordCredit credit={word.attribution} />}
@@ -105,15 +124,6 @@ function FlashcardCard({ word, busy, onNext, onFlip, onPronounce }: FlashcardPan
           )}
         </div>
       )}
-
-      <Button
-        id="flashcard-next"
-        className="flex w-full sm:ml-auto sm:w-auto"
-        disabled={busy || !revealed || turning}
-        onClick={onNext}
-      >
-        {t("game.nextWord")} <ArrowRight size={18} />
-      </Button>
     </div>
   );
 }

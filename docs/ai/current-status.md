@@ -1,5 +1,7 @@
 # Güncel çalışma durumu
 
+- **6 Aralık 2026 · STEP 2 ekran yüksekliği.** Öğrenme aşamaları kullanılabilir ekran yüksekliğine göre sıkılaşır. Kartta seslendirme ve sonraki kelime, sonuçta ana eylem ayrıntılardan önce gelir. Sohbet açıcısı oyun gezinmesine yerleşir. Uzun içerik doğal biçimde kaydırılabilir.
+
 - **6 Aralık 2026 · STEP 2 çalışma deneyimi.** Öğrenme ekranında arka plan onayları sayfayı yukarı taşımıyor. Soru ve seçenekler cevap sonrasında yerinde kalıyor. Hatırlama ve Devam için ayrılan alan korunuyor, anlam ve örnekler aşağıda isteğe bağlı açılıyor. Hesaplı puansız bağlam sorusu yalnız mevcut sunucu denetimli tek kelime sözlüğünü kullanır. Çevrimiçi değerlendirmedeki cevap öncesi sözlük sınırı sürüyor.
 
 - **6 Aralık 2026 · STEP 2 öğrenme kuyruğu.** LOCAL aday, sunucunun ilan ettiği 48 adım kapasitesini yalnız öğrenme kuyruğunda kullanır. Eski sunucuyla 16 adım uygulanır. Gövde sınırı 2.048 bayt ve tek sıralı, revision koşullu yazım sözleşmesi korunur. Geri dönüşte, revizyonu değişmiş büyük bir komutun makbuzu doğrulanana kadar yerel günlük saklanır. Dağıtım kapsam dışıdır.

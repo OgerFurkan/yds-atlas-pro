@@ -126,52 +126,50 @@ export function MatchingView({
   const hasSelection =
     !!draftChoice || left.some((item) => item.selected) || right.some((item) => item.selected);
   return (
-    <div id="matching-board" className={cn("space-y-5", practice && "space-y-2")}>
-      <div
-        id="matching-intro"
-        className={cn(
-          "space-y-2 text-center",
-          practice && "flex items-center justify-center gap-2 space-y-0",
-        )}
-      >
-        <span
+    <div id="matching-board" className={cn("lesson-matching space-y-4", practice && "space-y-2")}>
+      <div className="lesson-matching-header">
+        {" "}
+        <div
+          id="matching-intro"
           className={cn(
-            "mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-atlas-blue",
-            practice && "mx-0 size-8 rounded-lg",
+            "space-y-2 text-center",
+            practice && "flex items-center justify-center gap-2 space-y-0",
           )}
         >
-          <Languages size={practice ? 17 : 25} />
-        </span>
-        <h2
+          <span
+            className={cn(
+              "mx-auto grid size-12 place-items-center rounded-2xl bg-blue-50 text-atlas-blue",
+              practice && "mx-0 size-8 rounded-lg",
+            )}
+          >
+            <Languages size={practice ? 17 : 25} />
+          </span>
+          <h2
+            className={cn(
+              "text-2xl font-bold tracking-tight text-atlas-navy",
+              practice && "text-base",
+            )}
+          >
+            {t("game.matchingTitle")}
+          </h2>
+        </div>
+        <div
           className={cn(
-            "text-2xl font-bold tracking-tight text-atlas-navy",
-            practice && "text-base",
+            "lesson-matching-tally flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600",
+            practice && "rounded-lg px-3 py-1.5",
           )}
         >
-          {t("game.matchingTitle")}
-        </h2>
-        {!practice && (
-          <p className="mx-auto max-w-lg text-sm leading-6 text-slate-500">
-            {t("game.matchingDescription")}
-          </p>
-        )}
+          <span className="flex items-center gap-2">
+            <Link2 size={16} /> {t("game.matchingSet")}
+          </span>
+          <span>
+            {matchedCount} / {left.length} {t("game.matched")}
+          </span>
+        </div>
       </div>
       <div
         className={cn(
-          "flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-xs font-semibold text-slate-600",
-          practice && "rounded-lg px-3 py-1.5",
-        )}
-      >
-        <span className="flex items-center gap-2">
-          <Link2 size={16} /> {t("game.matchingSet")}
-        </span>
-        <span>
-          {matchedCount} / {left.length} {t("game.matched")}
-        </span>
-      </div>
-      <div
-        className={cn(
-          "grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-8",
+          "lesson-matching-grid grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-8",
           practice && "gap-x-2 gap-y-1.5 sm:gap-x-3",
         )}
       >
@@ -241,6 +239,7 @@ export function MatchingView({
       </div>
       <div
         id="matching-feedback"
+        data-complete={complete}
         role="status"
         aria-live="polite"
         className={cn(
@@ -256,16 +255,18 @@ export function MatchingView({
         {complete ? (
           <>
             <CheckCheck size={23} />
-            <div>
+            <div className="min-w-0 flex-1">
               <strong className="block">{t("game.allMatched")}</strong>
-              <span className="text-xs">
-                {practice
-                  ? t("library.daily.manage.reviewBoardComplete")
-                  : moreWords
-                    ? t("game.nextWords")
-                    : t("game.recallMeaning")}
-              </span>
             </div>
+            <Button
+              id="matching-next"
+              className="ml-auto min-w-0 whitespace-normal"
+              disabled={busy}
+              onClick={onNext}
+            >
+              {nextLabel ?? (moreWords ? t("game.nextMatching") : t("game.toMeaning"))}
+              <ArrowRight size={17} />
+            </Button>
           </>
         ) : feedback === true ? (
           <>
@@ -324,16 +325,18 @@ export function MatchingView({
           )}
         </p>
       )}
-      {complete && (
-        <Button
-          id="matching-next"
-          className="w-full sm:ml-auto sm:flex sm:w-auto"
-          disabled={busy}
-          onClick={onNext}
-        >
-          {nextLabel ?? (moreWords ? t("game.nextMatching") : t("game.toMeaning"))}
-          <ArrowRight size={17} />
-        </Button>
+      {(complete || !practice) && (
+        <p className="mx-auto max-w-lg text-center text-sm leading-snug text-muted-foreground">
+          {t(
+            complete
+              ? practice
+                ? "library.daily.manage.reviewBoardComplete"
+                : moreWords
+                  ? "game.nextWords"
+                  : "game.recallMeaning"
+              : "game.matchingDescription",
+          )}
+        </p>
       )}
     </div>
   );

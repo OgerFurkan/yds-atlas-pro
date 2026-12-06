@@ -446,9 +446,18 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
   await page.getByRole("button", { name: "Start goal" }).click();
   await page.getByRole("button", { name: "Start daily task" }).click();
 
+  const flip = page.locator("#atlas-card-flip");
+  const nextWord = page.locator("#flashcard-next");
+  await expect(page.locator("header .atlas-chat-launcher")).toBeVisible();
+  await expect(flip).toBeInViewport({ ratio: 1 });
   for (let index = 0; index < 5; index++) {
-    await page.locator("#atlas-card-flip").click();
-    await page.locator("#flashcard-next").click();
+    await flip.click();
+    if (index === 0) {
+      await expect(nextWord).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#pronunciation-uk")).toBeInViewport({ ratio: 1 });
+      await expect(page.locator("#pronunciation-us")).toBeInViewport({ ratio: 1 });
+    }
+    await nextWord.click();
   }
   const matching = page.locator("#matching-board");
   const leftWords = matching.locator('[data-matching-side="left"]');
@@ -458,7 +467,9 @@ test("dark answer feedback keeps red and green states readable", async ({ page }
     await matching.getByText(term.trim(), { exact: true }).click();
     await matching.getByText("Feedback meaning " + index, { exact: true }).click();
   }
-  await page.locator("#matching-next").click();
+  const nextSet = page.locator("#matching-next");
+  await expect(nextSet).toBeInViewport({ ratio: 1 });
+  await nextSet.click();
   const exampleMeaning = async () => {
     const text = await page.locator("#question-sentence h2").innerText();
     return "Feedback meaning " + text.match(/\d+$/)![0];

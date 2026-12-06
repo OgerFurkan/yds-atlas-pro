@@ -47,7 +47,7 @@ export function LocalGamePlay({
   const word = currentWord(session);
   const attempt = session.attempts[`${session.phase}:${word?.id}`] ?? 0;
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-5">
+    <div className="lesson-viewport mx-auto w-full max-w-4xl space-y-4">
       {session.tutorial ? (
         <div className="flex flex-wrap items-center gap-3 rounded-xl border border-orange-200 bg-orange-50 p-4">
           <GraduationCap size={23} className="text-orange-600" />
@@ -64,7 +64,7 @@ export function LocalGamePlay({
           </Button>
         </div>
       ) : (
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="lesson-toolbar flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <Button id="game-exit" size="sm" variant="ghost" onClick={onBack}>
               <ArrowLeft size={16} /> {t("nav.home")}

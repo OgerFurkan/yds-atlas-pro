@@ -119,8 +119,8 @@ export function GameResultsView({
     },
   ];
   return (
-    <section className="mx-auto max-w-4xl space-y-6">
-      <div className="rounded-3xl border border-border bg-card px-5 py-8 text-center sm:p-10">
+    <section className="lesson-viewport lesson-results mx-auto max-w-4xl space-y-4">
+      <div className="lesson-results-summary rounded-3xl border border-border bg-card px-4 py-5 text-center sm:p-7">
         <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-orange-50 text-orange-500">
           <Trophy size={34} />
         </span>
@@ -166,6 +166,12 @@ export function GameResultsView({
             )}
           </p>
         )}
+      </div>
+      <div className="flex justify-center">
+        <Button disabled={saving || (!tutorial && !saved)} onClick={onBack}>
+          {tutorial ? <BookOpen size={17} /> : <ArrowRight size={17} />}
+          {backLabel ?? (tutorial ? t("game.prepareOwn") : t("game.prepareNew"))}
+        </Button>
       </div>
       {!tutorial && (
         <div className="grid items-start gap-4 md:grid-cols-3">
@@ -235,12 +241,6 @@ export function GameResultsView({
           </Button>
         </div>
       )}
-      <div className="flex justify-center">
-        <Button disabled={saving || (!tutorial && !saved)} onClick={onBack}>
-          {tutorial ? <BookOpen size={17} /> : <ArrowRight size={17} />}
-          {backLabel ?? (tutorial ? t("game.prepareOwn") : t("game.prepareNew"))}
-        </Button>
-      </div>
     </section>
   );
 }

@@ -9,7 +9,7 @@ import {
   Settings2,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { AtlasLogo } from "@/shared/brand/atlas-logo";
 import { useAppPreferences } from "@/shared/hooks/use-app-preferences";
@@ -20,6 +20,7 @@ import { LearningMenu } from "./learning-menu";
 export type AppScreen = "home" | "library" | "game" | "login" | "inspector" | "control-center";
 interface AppHeaderProps {
   screen: AppScreen;
+  studyCoachSlot?: ReactNode;
   onNavigate: (screen: AppScreen) => void;
   onOpenAccount: () => void;
   onOpenPlan: () => void;
@@ -31,6 +32,7 @@ interface AppHeaderProps {
 }
 export function AppHeader({
   screen,
+  studyCoachSlot,
   onNavigate,
   onOpenAccount,
   onOpenPlan,
@@ -189,6 +191,7 @@ export function AppHeader({
           </Button>
         </nav>
         <div className="flex shrink-0 items-center gap-1 md:ml-auto md:min-h-14 xl:min-h-16">
+          {studyCoachSlot}
           <AnimatedThemeToggler
             label={t("nav.toggleTheme")}
             getTheme={() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light")}

@@ -9,6 +9,7 @@ import { type Confidence, type GameSession, phaseLabels } from "../model/game-se
 import { FlashcardPanel } from "./flashcard-panel";
 import { MatchingPanel } from "./matching-panel";
 import { QuizPanel } from "./quiz-panel";
+import "./learning-viewport.css";
 
 export function GamePlay({
   session,
@@ -87,14 +88,19 @@ export function GameStage({
   const { t } = useTranslation();
   const question = phase.endsWith("meaning") || phase.endsWith("context");
   return (
-    <div className="space-y-4">
+    <div className="space-y-2" data-learning-stage={phase}>
       <Card className="overflow-hidden border-border shadow-sm">
-        <CardContent className={cn("p-4", question ? "space-y-2 sm:p-5" : "space-y-5 sm:p-7")}>
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        <CardContent
+          className={cn(
+            "lesson-stage-content p-4",
+            question ? "space-y-2 sm:p-5" : "space-y-4 sm:p-6",
+          )}
+        >
+          <div className="lesson-stage-meta flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
             <Badge variant="secondary">
               {t(`game.phases.${phase}`, { defaultValue: phaseLabels[phase] })}
             </Badge>
-            <span className="text-sm text-muted-foreground">
+            <span className="lesson-stage-count text-sm text-muted-foreground">
               {t("game.stageCompleted", { done, total })}
             </span>
           </div>
@@ -102,7 +108,7 @@ export function GameStage({
         </CardContent>
       </Card>
       {!question && (
-        <p className="text-center text-xs leading-6 text-muted-foreground">
+        <p className="lesson-stage-hint text-center text-xs leading-6 text-muted-foreground">
           {t(phase === "flashcards" ? "game.flashcardStageHint" : "game.questionStageHint")}
         </p>
       )}

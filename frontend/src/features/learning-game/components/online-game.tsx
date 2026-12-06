@@ -178,7 +178,7 @@ export function OnlineGame({
 
   return (
     <section
-      className="mx-auto w-full max-w-4xl space-y-5"
+      className="lesson-viewport mx-auto w-full max-w-4xl space-y-4"
       aria-busy={busy && !captureWhileBusy}
       data-phase={view.phase}
       data-pending-action={pendingAction?.kind}
@@ -207,7 +207,7 @@ export function OnlineGame({
         </div>
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="lesson-toolbar flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
             <h1 className="text-sm font-semibold text-foreground">
               {view.day
                 ? t("library.daily.manage.dayGameTitle", { day: view.day })

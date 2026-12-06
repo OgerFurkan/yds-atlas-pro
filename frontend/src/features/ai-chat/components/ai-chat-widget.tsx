@@ -17,10 +17,12 @@ import { ChatComposer } from "./chat-composer";
 import { ChatHeader } from "./chat-header";
 import { ChatLauncher } from "./chat-launcher";
 import { ChatTranscript } from "./chat-transcript";
+import { CoachPortrait } from "./coach-portrait";
 import "./coach-dock.css";
 
 export function AiChatWidget({
   onLogin,
+  inlineLauncher,
   assessmentActive,
   draftConflict = false,
   assessmentPending = false,
@@ -32,6 +34,7 @@ export function AiChatWidget({
   owner,
 }: {
   onLogin: () => void;
+  inlineLauncher?: HTMLElement | null;
   assessmentActive: boolean;
   draftConflict?: boolean;
   assessmentPending?: boolean;
@@ -113,6 +116,14 @@ export function AiChatWidget({
     window.addEventListener("keydown", closeOnEscape);
     return () => window.removeEventListener("keydown", closeOnEscape);
   }, [open, menuOpen, close]);
+
+  function openCoach() {
+    setServerBlocked(false);
+    setMenuOpen(false);
+    setPanelMounted(true);
+    setOpen(true);
+    onOpenChange?.(true);
+  }
 
   return createPortal(
     <div
@@ -207,20 +218,31 @@ export function AiChatWidget({
           />
         </section>
       )}
-      {!open && (
-        <ChatLauncher
-          launcherRef={launcherRef}
-          panelId={panelId}
-          placement={placement}
-          onOpen={() => {
-            setServerBlocked(false);
-            setMenuOpen(false);
-            setPanelMounted(true);
-            setOpen(true);
-            onOpenChange?.(true);
-          }}
-        />
-      )}
+      {inlineLauncher
+        ? createPortal(
+            <Button
+              ref={launcherRef}
+              className={`atlas-chat-launcher atlas-chat-launcher--inline ${mobileChatVisible ? "" : "hidden chat-wide:inline-flex"}`}
+              variant="outline"
+              size="icon"
+              aria-haspopup="dialog"
+              aria-controls={panelId}
+              aria-expanded={open}
+              aria-label={t("chat.launcher")}
+              onClick={() => (open ? close() : openCoach())}
+            >
+              <CoachPortrait className="atlas-chat-portrait" />
+            </Button>,
+            inlineLauncher,
+          )
+        : !open && (
+            <ChatLauncher
+              launcherRef={launcherRef}
+              panelId={panelId}
+              placement={placement}
+              onOpen={openCoach}
+            />
+          )}
     </div>,
     document.body,
   );

@@ -93,6 +93,7 @@ export function AppWorkspace({
   const [accountOpen, setAccountOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const { screen, navigate } = useHashScreen();
+  const [studyCoachSlot, setStudyCoachSlot] = useState<HTMLSpanElement | null>(null);
   const onlineOwner = initial?.onlineProtocol === 1 ? auth.user?.id : undefined;
   const assessment = useOnlineAssessment(onlineOwner, true, screen === "game");
   const responsive = useResponsiveStudy(assessment, onlineOwner, library.words);
@@ -158,6 +159,9 @@ export function AppWorkspace({
             !!auth.user && INSPECTOR_UI_ENABLED && screen !== "game" && !inspectorBlocked
           }
           screen={screen}
+          studyCoachSlot={
+            screen === "game" ? <span className="contents" ref={setStudyCoachSlot} /> : undefined
+          }
           planActive={screen === "library" && libraryView === "plan"}
           onOpenPlan={openLibraryPlan}
           onNavigate={(nextScreen) => {
@@ -176,7 +180,9 @@ export function AppWorkspace({
           className={
             screen === "home"
               ? "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 pt-3 pb-8 sm:px-7 sm:pt-6 lg:px-10"
-              : "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-9 lg:px-10"
+              : screen === "game"
+                ? "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-3 py-2 sm:px-7 sm:py-3 lg:px-10"
+                : "mx-auto atlas-shell-width w-full min-w-0 flex-1 px-4 py-6 sm:px-7 sm:py-9 lg:px-10"
           }
         >
           {draftBlocked && (
@@ -330,6 +336,7 @@ export function AppWorkspace({
         <AiChatWidget
           owner={auth.user?.id ?? null}
           onLogin={onLogin}
+          inlineLauncher={screen === "game" ? studyCoachSlot : null}
           assessmentActive={coachBlocked}
           assessmentPending={assessmentPending}
           onOpenChange={(open) => open && void online.refresh()}

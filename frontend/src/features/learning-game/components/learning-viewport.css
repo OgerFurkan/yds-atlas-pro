@@ -1,0 +1,406 @@
+/* The lesson can grow with its copy. Height changes spacing, never the scroll container. */
+.lesson-viewport {
+  --lesson-gap: clamp(0.375rem, 1.4dvh, 1rem);
+  --lesson-card-height: clamp(14.5rem, 39dvh, 22rem);
+  row-gap: var(--lesson-gap);
+  display: flex;
+  flex-direction: column;
+}
+.lesson-viewport > :not([hidden]) {
+  margin-block: 0;
+}
+.lesson-card-face {
+  min-block-size: var(--lesson-card-height);
+}
+.lesson-card-face > span {
+  min-inline-size: 0;
+}
+.lesson-flash-actions button {
+  min-height: 2.75rem;
+}
+.lesson-matching-grid button {
+  min-width: 0;
+}
+.lesson-results-summary > :first-child {
+  margin-block-start: 0;
+}
+.lesson-results-summary > p:empty {
+  display: none;
+}
+
+@media (max-height: 900px) {
+  .lesson-stage-content {
+    padding: var(--lesson-gap);
+    row-gap: var(--lesson-gap);
+  }
+  .lesson-stage-content > :not([hidden]),
+  .lesson-progress > :not([hidden]) {
+    margin-block: 0;
+  }
+  .lesson-stage-content,
+  .lesson-progress {
+    display: grid;
+    min-width: 0;
+  }
+  .lesson-progress {
+    gap: 0.375rem;
+  }
+  .lesson-progress [data-slot="stepper"] {
+    padding: 0.25rem;
+  }
+  .lesson-progress [data-slot="stepper-item"] {
+    flex-direction: row;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.125rem;
+  }
+  .lesson-progress [data-slot="stepper-indicator"] {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  .lesson-progress .lesson-final-steps li {
+    padding-block: 0.25rem;
+  }
+  .lesson-stage-hint {
+    margin-block: 0.125rem 0;
+    line-height: 1.25;
+  }
+  .lesson-matching > :not([hidden]) {
+    margin-block: 0;
+  }
+  .lesson-matching {
+    display: grid;
+    gap: 0.375rem;
+  }
+  .lesson-matching #matching-intro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    margin: 0;
+  }
+  .lesson-matching #matching-intro > :not([hidden]) {
+    margin: 0;
+  }
+  .lesson-matching #matching-intro > span {
+    width: 1.75rem;
+    height: 1.75rem;
+  }
+  .lesson-matching #matching-intro svg {
+    width: 1rem;
+    height: 1rem;
+  }
+  .lesson-matching #matching-intro h2 {
+    font-size: 1rem;
+  }
+  .lesson-matching .lesson-matching-tally {
+    padding-block: 0.25rem;
+  }
+  .lesson-matching .lesson-matching-grid {
+    row-gap: 0.3125rem;
+  }
+  .lesson-matching .lesson-matching-grid button {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+  }
+  .lesson-matching #matching-feedback {
+    min-height: 2.75rem;
+    gap: 0.375rem;
+    padding: 0.25rem 0.5rem;
+  }
+  .lesson-matching #matching-feedback > svg {
+    flex: none;
+    width: 1rem;
+    height: 1rem;
+  }
+  .lesson-results-summary > :is(h1, p, [data-slot="badge"]) {
+    margin-block-start: 0.5rem;
+  }
+}
+@media (max-height: 760px) {
+  .lesson-viewport {
+    --lesson-gap: 0.375rem;
+  }
+  header.atlas-header[data-screen="game"] > div:first-child {
+    min-height: 3.5rem;
+  }
+  .lesson-toolbar > :last-child {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.25rem;
+  }
+  .lesson-progress .lesson-step-label {
+    font-size: 0.625rem;
+  }
+  .lesson-quiz {
+    display: grid;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .lesson-quiz > :not([hidden]),
+  .lesson-quiz #question-actions > :not([hidden]) {
+    margin-block: 0;
+  }
+  .lesson-quiz #question-actions {
+    display: grid;
+    gap: 0.375rem;
+    padding-block-start: 0.375rem;
+  }
+  .lesson-quiz #question-sentence {
+    padding-block: 0.25rem;
+  }
+  .lesson-quiz #question-choices {
+    gap: 0.375rem;
+  }
+  .lesson-quiz #question-choices button {
+    min-height: 2.75rem;
+    padding-block: 0.25rem;
+  }
+  .lesson-card-face {
+    padding-block: 0.625rem;
+  }
+  .lesson-card-front-copy {
+    padding-block: 0.5rem;
+    gap: 0.5rem;
+  }
+  .lesson-card-back-term {
+    margin-block-start: 0.375rem;
+    gap: 0.25rem;
+  }
+  .lesson-card-divider {
+    margin-block: 0.375rem;
+  }
+  .lesson-card-back-copy {
+    gap: 0.25rem;
+  }
+  .lesson-card-trim {
+    margin-block-start: 0.375rem;
+    padding-block-start: 0.375rem;
+  }
+  .lesson-results-summary > :first-child {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+  .lesson-results-summary > :first-child svg {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+  .lesson-results-summary h1 {
+    font-size: clamp(1.5rem, 5vw, 2.5rem);
+  }
+  .lesson-results-summary > p {
+    line-height: 1.4;
+  }
+}
+@media (max-width: 480px) {
+  .lesson-progress [data-slot="stepper-item"]:not([data-state="active"]) .lesson-step-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+    white-space: nowrap;
+  }
+  .lesson-progress [data-slot="stepper-item"][data-state="active"] {
+    flex: 1;
+  }
+  .lesson-progress [data-slot="stepper"] {
+    grid-auto-columns: minmax(1.5rem, auto);
+  }
+  .lesson-flash-actions #word-pronunciation button {
+    min-width: 2.75rem;
+    padding-inline: 0.375rem;
+  }
+  .lesson-flash-actions #word-pronunciation button span {
+    display: none;
+  }
+  .lesson-flash-actions #flashcard-next {
+    padding-inline: 0.625rem;
+  }
+}
+@media (max-width: 359px) {
+  header.atlas-header[data-screen="game"] > div:first-child {
+    flex-wrap: wrap;
+    padding-inline: 0.5rem;
+    gap: 0.25rem;
+  }
+  header.atlas-header[data-screen="game"] .atlas-header__brand {
+    gap: 0.25rem;
+  }
+  /* Two columns remain legible at this width. Longer options still expand their grid row. */
+  .lesson-quiz #question-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .lesson-progress [data-slot="stepper-item"][data-state="active"] {
+    padding-inline: 0.25rem;
+  }
+}
+
+.lesson-progress-short-final {
+  display: none;
+}
+@media (max-height: 760px) {
+  .lesson-progress .lesson-progress-meta {
+    flex-wrap: nowrap;
+    gap: 0.25rem;
+  }
+  .lesson-progress-meta > :last-child {
+    flex-shrink: 0;
+  }
+  .lesson-stage-meta {
+    row-gap: 0.125rem;
+  }
+  .lesson-stage-count {
+    font-size: 0.75rem;
+  }
+  .lesson-matching-grid button {
+    padding-inline: 0.375rem;
+    gap: 0.25rem;
+  }
+}
+@media (max-height: 720px) and (max-width: 480px) {
+  .lesson-progress-full-final {
+    display: none;
+  }
+  .lesson-progress-short-final {
+    display: inline;
+  }
+  .lesson-progress .lesson-final-steps {
+    font-size: 0.6875rem;
+  }
+  .lesson-progress .lesson-final-steps li {
+    padding-inline: 0.125rem;
+  }
+  .lesson-stage-meta:has(+ .lesson-matching) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .lesson-matching #matching-feedback[data-complete="true"] {
+    flex-wrap: nowrap;
+  }
+  .lesson-matching #matching-feedback button {
+    padding-inline: 0.5rem;
+  }
+  .lesson-matching #matching-feedback[data-complete="true"] button {
+    max-inline-size: 50%;
+  }
+  .lesson-matching-grid button svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+  .lesson-flashcard {
+    display: grid;
+    gap: 0.5rem;
+  }
+  .lesson-flashcard > :not([hidden]) {
+    margin-block: 0;
+  }
+  .lesson-flash-actions #flashcard-next {
+    gap: 0.25rem;
+    font-size: 0.8125rem;
+  }
+  .lesson-quiz #question-choices button {
+    gap: 0.375rem;
+    padding-inline: 0.375rem;
+  }
+}
+@media (max-height: 640px) and (max-width: 480px) {
+  .lesson-viewport {
+    --lesson-card-height: clamp(13rem, 40dvh, 17rem);
+  }
+  .lesson-stage-meta [data-slot="badge"] {
+    font-size: 0.6875rem;
+  }
+  .lesson-progress-word-count {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .lesson-matching #matching-intro > span {
+    width: 1.125rem;
+    height: 1.125rem;
+  }
+  .lesson-card-face {
+    padding-inline: 0.75rem;
+  }
+  .lesson-card-trim {
+    padding-block-start: 0.25rem;
+  }
+  .lesson-card-trim > :last-child {
+    padding-block: 0.25rem;
+  }
+}
+
+.lesson-matching-header {
+  display: grid;
+  gap: var(--lesson-gap, 0.5rem);
+}
+.lesson-confidence-short {
+  display: none;
+}
+@media (max-height: 640px) and (max-width: 480px) {
+  .lesson-matching-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .lesson-matching #matching-intro {
+    justify-content: start;
+    text-align: left;
+  }
+  .lesson-matching #matching-intro > span {
+    margin: 0;
+  }
+  .lesson-matching #matching-intro h2 {
+    font-size: 0.8125rem;
+  }
+  .lesson-matching-tally {
+    padding-inline: 0.5rem;
+    white-space: nowrap;
+  }
+  .lesson-matching-tally > :first-child {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+}
+@media (max-height: 640px) and (max-width: 359px) {
+  .lesson-progress .lesson-final-steps {
+    display: flex;
+  }
+  .lesson-progress .lesson-final-steps li {
+    padding-inline: 0.5rem;
+  }
+  .lesson-final-steps [aria-current="step"] {
+    flex: 1;
+  }
+  .lesson-final-steps li:not([aria-current]) .lesson-final-step-label,
+  [data-learning-stage^="final-"] .lesson-stage-meta {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  .lesson-confidence-full {
+    display: none;
+  }
+  .lesson-confidence-short {
+    display: inline;
+  }
+  .lesson-quiz #answer-confidence button {
+    flex-direction: row;
+    gap: 0.25rem;
+  }
+  .lesson-matching-grid button {
+    padding-inline: 0.25rem;
+    font-size: 0.8125rem;
+  }
+}

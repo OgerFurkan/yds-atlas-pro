@@ -94,7 +94,7 @@ export function QuizView({
 }) {
   const { t } = useTranslation();
   return (
-    <div className="space-y-3 sm:space-y-4">
+    <div className="lesson-quiz space-y-3 sm:space-y-4">
       <div id="question-sentence" className="py-2 text-center sm:py-3">
         <p className="mb-1.5 text-sm text-muted-foreground">
           {context ? t("game.contextQuestion") : t("game.meaningQuestion")}
@@ -196,11 +196,16 @@ export function QuizView({
                 ] as const
               ).map(([value, Icon], index) => {
                 const selected = feedback?.confidence === value;
+                const label = (t("game.confidence", { returnObjects: true }) as string[])[index];
+                const short = (t("game.confidenceCompact", { returnObjects: true }) as string[])[
+                  index
+                ];
                 return (
                   <Button
                     key={value}
                     disabled={busy || !feedback?.correct}
                     aria-pressed={selected}
+                    aria-label={label}
                     variant="outline"
                     className={cn(
                       "min-h-11 flex-col gap-1 whitespace-normal rounded-lg bg-muted/20 px-1 py-1.5 text-xs leading-tight sm:flex-row sm:gap-2 sm:px-2 sm:text-sm",
@@ -215,8 +220,9 @@ export function QuizView({
                       aria-hidden="true"
                       className={selected ? "text-atlas-blue" : "text-muted-foreground"}
                     />
-                    <span>
-                      {(t("game.confidence", { returnObjects: true }) as string[])[index]}
+                    <span className="lesson-confidence-full">{label}</span>
+                    <span className="lesson-confidence-short" aria-hidden="true">
+                      {short}
                     </span>
                   </Button>
                 );

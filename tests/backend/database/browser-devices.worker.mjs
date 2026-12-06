@@ -333,7 +333,9 @@ async function playAssessment(page, second) {
 
   async function fiveExamples() {
     const explanation = board().locator("#answer-explanation > summary");
-    if (await explanation.count()) await explanation.click();
+    if (!(await board().locator("#answer-explanation[open]").count())) {
+      await explanation.click();
+    }
     const details = board()
       .locator("summary")
       .filter({ hasText: /5 seviyeli/i });
@@ -381,17 +383,7 @@ async function playAssessment(page, second) {
     }
     if (phase === "flashcards") {
       await byText("Kartı çevir ve anlamı göster").click();
-      if (!examplesChecked) {
-        const lesson = board().locator("#word-example");
-        const own = lesson.locator("[data-headword=true]").first();
-        await own.focus();
-        const definition = page.getByRole("dialog", { name: "Kelime bilgisi" });
-        assert.match(await definition.textContent(), /Sentetik anlam/);
-        await own.press("Escape");
-        await definition.waitFor({ state: "hidden" });
-        await fiveExamples();
-        examplesChecked = true;
-      }
+      assert.equal(await board().locator(".lesson-flashcard details, #word-example").count(), 0);
       await board().locator("#flashcard-next").click();
       continue;
     }
@@ -478,6 +470,14 @@ async function playAssessment(page, second) {
       .and(board().locator(".bg-emerald-50"))
       .waitFor();
     if (!groupExamplesChecked && phase === "context") {
+      await board().locator("#answer-explanation > summary").click();
+      const own = board().locator("#answer-explanation [data-headword=true]").first();
+      await own.focus();
+      const definition = page.getByRole("dialog", { name: "Kelime bilgisi" });
+      assert.match(await definition.textContent(), /Sentetik anlam/);
+      await own.press("Escape");
+      await definition.waitFor({ state: "hidden" });
+      examplesChecked = true;
       await fiveExamples();
       groupExamplesChecked = true;
     }

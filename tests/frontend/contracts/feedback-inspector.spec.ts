@@ -785,8 +785,32 @@ test("guest revealed sentence stays local and cannot read privileged content", a
   await page.getByRole("button", { name: "Hedefe Başla" }).click();
   await page.getByRole("button", { name: "Günlük göreve başla", exact: true }).click();
   await expect(page.getByTestId("sentence-word-definition")).toHaveCount(0);
-  await page.getByRole("button", { name: "Kartı çevir ve anlamı göster" }).click();
-  await page.locator('#word-example [data-testid="sentence-word"]').first().click();
+  for (let index = 0; index < 5; index++) {
+    await page.getByRole("button", { name: "Kartı çevir ve anlamı göster" }).click();
+    await expect(page.locator(".lesson-flashcard [data-testid=sentence-word]")).toHaveCount(0);
+    await page.locator("#flashcard-next").click();
+  }
+  await page.locator("#matching-board, #question-choices").waitFor();
+  const matching = page.locator("#matching-board");
+  if (await matching.isVisible()) {
+    const left = matching.locator('[data-matching-side="left"]');
+    for (const term of await left.allTextContents()) {
+      const word = readyDayWords.find(
+        (item) => item.word.toLowerCase() === term.trim().toLowerCase(),
+      )!;
+      await left.getByText(term.trim(), { exact: true }).click();
+      await matching.getByText(word.meanings[0], { exact: true }).click();
+    }
+    await page.locator("#matching-next").click();
+  }
+  const term = (await page.locator("#question-sentence h2").textContent())!.trim();
+  const word = readyDayWords.find((item) => item.word.toLowerCase() === term.toLowerCase())!;
+  await page.locator("#question-choices").getByText(word.meanings[0], { exact: true }).click();
+  await page.locator("#answer-explanation > summary").click();
+  await page
+    .locator('#answer-explanation [data-testid="sentence-word"][data-headword="false"]')
+    .first()
+    .click();
   await expect(page.getByTestId("sentence-word-definition")).toContainText("giriş yap");
   expect(seen.filter((r) => /lexicon|control/.test(r.path))).toEqual([]);
 });

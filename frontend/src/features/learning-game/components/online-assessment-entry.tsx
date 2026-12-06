@@ -5,6 +5,7 @@ import type { useResponsiveStudy } from "../hooks/use-responsive-study";
 import type { useTrainingFlow } from "../hooks/use-training-flow";
 import type { LearningGamePageProps } from "../model/learning-task";
 import { OnlineGame } from "./online-game";
+import { TrainingNotice } from "./training-stage";
 
 export function OnlineAssessmentEntry({
   online,
@@ -37,6 +38,7 @@ export function OnlineAssessmentEntry({
           done: local.stageCompleted,
         }
       : authoritative;
+  if (training?.problem === "receipt") return <TrainingNotice flow={training} />;
   if (error)
     return (
       <section className="mx-auto max-w-xl space-y-4 rounded-2xl border border-border bg-card p-5 sm:p-7">

@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test";
 import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
 import { SQL } from "bun";
 import { createApp } from "../../../backend/src/app";
 import { readConfig } from "../../../backend/src/config/env";
@@ -23,6 +24,7 @@ import { dayStudyFallbackWords } from "../../frontend/fixtures/day-study-words";
 import { verifyDevices } from "./browser-devices";
 import { verifyControlCenter } from "./control-center-acceptance";
 import { verifyLearningMvp } from "./learning-mvp-fixture";
+import { verifyLearningQueue } from "./learning-queue-fixture";
 import { verifyStudyDayEntry } from "./study-entry-fixture";
 
 const host = "127.0.0.1";
@@ -324,6 +326,33 @@ test.skipIf(!adminUrl || !writerUrl)(
       expect(await (await api("/api/ready", {})).json()).toEqual({ status: "ready" });
       const [a, b] = await Promise.all([localAccount(), localAccount()]);
       if (!serviceKey) throw new Error("Synthetic service key required");
+      if (process.env.ATLAS_QUEUE_BENCHMARK === "1") {
+        const legacyModule = process.env.ATLAS_QUEUE_LEGACY_APP;
+        const webLegacy = process.env.ATLAS_QUEUE_WEB_LEGACY;
+        const webCandidate = process.env.ATLAS_ISOLATED_WEB_BUILD;
+        if (!legacyModule || !webLegacy || !webCandidate)
+          throw new Error("Queue fixture inputs missing");
+        const { createApp: createLegacyApp } = (await import(legacyModule)) as {
+          createApp: typeof createApp;
+        };
+        const { createAssessmentWriter: createLegacyWriter } = (await import(
+          join(dirname(legacyModule), "features/learning/assessment-writer.ts")
+        )) as { createAssessmentWriter: typeof createAssessmentWriter };
+        const legacyWriter = createLegacyWriter(serviceUrl);
+        check = "paired Chromium training queue";
+        try {
+          await verifyLearningQueue(
+            pg,
+            gateway.url.href,
+            { app, web: webCandidate },
+            { app: createLegacyApp(config, { assessmentWriter: legacyWriter }), web: webLegacy },
+            [a, b],
+          );
+        } finally {
+          await legacyWriter.close();
+        }
+        return;
+      }
       if (process.env.ATLAS_ISOLATED_WEB_BUILD && !removalOnly) {
         if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY !== "1") {
           const [learner, outsider] = await Promise.all([localAccount(), localAccount()]);

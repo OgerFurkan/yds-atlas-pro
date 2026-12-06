@@ -1,5 +1,7 @@
 # Güncel çalışma durumu
 
+- **6 Aralık 2026 · STEP 2 öğrenme kuyruğu.** LOCAL aday, sunucunun ilan ettiği 48 adım kapasitesini yalnız öğrenme kuyruğunda kullanır. Eski sunucuyla 16 adım uygulanır. Gövde sınırı 2.048 bayt ve tek sıralı, revision koşullu yazım sözleşmesi korunur. Geri dönüşte, revizyonu değişmiş büyük bir komutun makbuzu doğrulanana kadar yerel günlük saklanır. Dağıtım kapsam dışıdır.
+
 ## 6 Aralık 2026 · Fast Track Server Optimization
 
 - Başlangıç STAGING frontend d010078, backend 8269a971, batch API p95 2.203,4 ms, resmi onay 5,25 sn ve oyun içi zorunlu ağ beklemesi 0. Altı eşleştirilmiş istekte Auth ve oturum ile uygulama dışı sürenin toplamı 548–858 ms. Bu küçük örneklem hedefin önündeki tabanı gösterir. Bölge gecikmesinin saf ölçümü değildir.

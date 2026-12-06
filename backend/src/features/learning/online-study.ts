@@ -1,4 +1,10 @@
-import type { GameSession, OnlineCommand, OnlineView, TrainingSnapshot } from "@yds-atlas/shared";
+import {
+  type GameSession,
+  maxTrainingBatchSize,
+  type OnlineCommand,
+  type OnlineView,
+  type TrainingSnapshot,
+} from "@yds-atlas/shared";
 import { advance, makeQuestion, recordAnswer } from "@yds-atlas/shared/game-engine";
 import {
   applyTrainingAction,
@@ -49,7 +55,10 @@ export function projectStudyView(
   accepted?: ReadonlyMap<string, number>,
   mode: StudyProjectionMode = "resume",
 ): OnlineView {
-  const view = onlineView(id, rev, status, state, accepted);
+  const view: OnlineView = {
+    ...onlineView(id, rev, status, state, accepted),
+    trainingBatchLimit: maxTrainingBatchSize,
+  };
   if (status !== "active") return view;
   if (mode === "resume" && state.trainingSeed && isLessonPhase(state.phase, state.dailyFinal)) {
     const training: TrainingSnapshot = {

@@ -14,7 +14,9 @@ import {
   maxTrainingPending,
   prepareTrainingCommand,
   readTrainingJournal,
+  resumeTrainingJournal,
   type TrainingJournal,
+  trainingLimit,
   writeTrainingJournal,
 } from "../model/training-journal";
 import type { useOnlineAssessment } from "./use-online-assessment";
@@ -25,9 +27,10 @@ type Flow = {
   base?: GameSession;
   dailyFinal?: true;
   journal: TrainingJournal;
+  batchLimit: number;
   recovering?: true;
 };
-type Problem = "network" | "conflict" | "storage";
+type Problem = "network" | "conflict" | "receipt" | "storage";
 const batchDelayMs = 420;
 
 export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, owner?: string) {
@@ -75,7 +78,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     if (!current() || !value || blocked.current || inFlight.current) return;
     const journal = value.journal;
     if (!journal.steps.length && !journal.sent && !journal.cancel) return;
-    const command = prepareTrainingCommand(journal);
+    const command = prepareTrainingCommand(journal, value.batchLimit);
     if (!journal.sent && !persist(value, { ...journal, sent: command })) return;
 
     inFlight.current = true;
@@ -94,7 +97,8 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
         rejected.status !== 429
       ) {
         blocked.current = true;
-        setProblem("conflict");
+        const expanded = (command.training?.length ?? 0) > trainingBatchSize;
+        setProblem(expanded && rejected.code === "VALIDATION_ERROR" ? "receipt" : "conflict");
       } else {
         setProblem("network");
         if (retried.current !== command.command) {
@@ -149,6 +153,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     const rest = steps.slice(sent);
     if (!persist(value, { revision: confirmed.revision, steps: rest, cancel })) return;
     value.base = base;
+    value.batchLimit = trainingLimit(confirmed);
     value.recovering = undefined;
     scheduleFlush(value);
   }
@@ -178,13 +183,22 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
     )
       return;
     try {
-      const journal = readTrainingJournal(owner, view.id) ?? { revision: view.revision, steps: [] };
+      const stored = readTrainingJournal(owner, view.id) ?? { revision: view.revision, steps: [] };
+      const batchLimit = trainingLimit(view);
+      const journal = resumeTrainingJournal(stored, view.revision, batchLimit);
+      if (!journal) {
+        // Leave the original journal intact for a backend that can verify its receipt.
+        blocked.current = true;
+        setProblem("receipt");
+        return;
+      }
+      if (problem === "receipt") setProblem(undefined);
       const replay = journal.sent?.training?.length ?? (journal.sent ? 1 : 0);
       const recovering = journal.sent && view.revision === journal.revision + replay;
       const snapshot = view.dailyFinalSnapshot ?? view.training;
       if (!snapshot) {
         if (recovering) {
-          flow.current = { id: view.id, journal, recovering: true };
+          flow.current = { id: view.id, journal, batchLimit, recovering: true };
           finalReached.current = true;
           setAwaitingFinal(true);
           void flush();
@@ -201,6 +215,7 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
         base,
         dailyFinal: snapshot.dailyFinal,
         journal,
+        batchLimit,
         ...(recovering && { recovering: true as const }),
       };
       if ((journal.revision !== view.revision && !recovering) || !seed) {
@@ -305,6 +320,12 @@ export function useTrainingFlow(online: ReturnType<typeof useOnlineAssessment>, 
   }
 
   async function retry() {
+    if (problem === "receipt") {
+      flow.current = undefined;
+      blocked.current = false;
+      await online.refresh();
+      return;
+    }
     if (!blocked.current) return flush();
     const value = flow.current;
     if (!owner || !value) return;

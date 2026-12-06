@@ -34,6 +34,8 @@ const studyActionSchema = z.union([
   z.strictObject({ kind: z.literal("choose"), token: choiceToken }),
 ]);
 export const trainingBatchSize = 16;
+export const maxTrainingBatchSize = 48;
+export const onlineCommandByteLimit = 2048;
 export const trainingActionSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("next") }),
   z.strictObject({ kind: z.literal("retry") }),
@@ -45,7 +47,7 @@ export const trainingActionSchema = z.discriminatedUnion("kind", [
     right: z.number().int().min(0).max(4),
   }),
 ]);
-export const trainingBatchSchema = z.array(trainingActionSchema).min(1).max(trainingBatchSize);
+export const trainingBatchSchema = z.array(trainingActionSchema).min(1).max(maxTrainingBatchSize);
 export type TrainingAction = z.infer<typeof trainingActionSchema>;
 export type TrainingSnapshot = Pick<
   GameSession,
@@ -133,6 +135,7 @@ export type OnlineView = {
   results?: { word: string; meaning: string; score: number | null }[];
   training?: TrainingSnapshot;
   dailyFinalSnapshot?: TrainingSnapshot;
+  trainingBatchLimit?: typeof maxTrainingBatchSize;
   studyKey?: string;
   study?: {
     cards?: OnlineView[];

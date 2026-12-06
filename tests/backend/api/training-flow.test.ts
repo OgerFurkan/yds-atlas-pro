@@ -9,6 +9,7 @@ import {
   resultScore,
 } from "../../../packages/shared/src/game-engine";
 import {
+  maxTrainingBatchSize,
   onlineCommandSchema,
   type TrainingAction,
 } from "../../../packages/shared/src/online-assessment";
@@ -88,7 +89,7 @@ describe("independent training flow", () => {
     expect(() =>
       aggregate(
         1,
-        Array.from({ length: 17 }, () => ({ kind: "next" })),
+        Array.from({ length: maxTrainingBatchSize + 1 }, () => ({ kind: "next" })),
       ),
     ).toThrow();
     expect(() =>

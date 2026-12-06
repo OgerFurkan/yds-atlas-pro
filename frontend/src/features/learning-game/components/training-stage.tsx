@@ -14,7 +14,7 @@ export function TrainingNotice({ flow }: { flow: Flow }) {
         role="status"
         className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground"
       >
-        <p>{t(`game.trainingSync.${flow.problem}`)}</p>
+        <p>{t(`game.trainingSync.${flow.problem === "receipt" ? "conflict" : flow.problem}`)}</p>
         {flow.problem !== "storage" && (
           <Button size="sm" variant="outline" onClick={() => void flow.retry()}>
             {t(`game.trainingSync.${flow.problem === "conflict" ? "current" : "retry"}`)}

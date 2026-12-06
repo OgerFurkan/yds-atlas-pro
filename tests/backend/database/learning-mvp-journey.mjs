@@ -113,7 +113,7 @@ export async function playRanked(
   page,
   deck,
   words,
-  { challenge, disconnect, afterResume, uniformConfidence },
+  { challenge, disconnect, afterResume, uniformConfidence, paceMs = 0 },
 ) {
   const measure = [];
   const section = page.locator("section[data-phase][data-group]");
@@ -128,8 +128,10 @@ export async function playRanked(
   const flashcards = new Map();
   const confidenceCounts = [0, 0, 0];
   const finalStarted = new Set();
-  const click = (button, phase, kind, expected) =>
-    measuredClick(page, button, measure, phase, kind, expected);
+  const click = async (button, phase, kind, expected) => {
+    if (paceMs) await new Promise((resolve) => setTimeout(resolve, paceMs));
+    await measuredClick(page, button, measure, phase, kind, expected);
+  };
   for (let i = 0; i < 520; i++) {
     const phase = await section.getAttribute("data-phase");
     const group = Number(await section.getAttribute("data-group"));

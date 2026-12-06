@@ -1,6 +1,8 @@
 import {
   type GameSession,
+  maxTrainingBatchSize,
   type OnlineCommand,
+  type OnlineView,
   onlineCommandSchema,
   type TrainingAction,
   trainingActionSchema,
@@ -18,7 +20,20 @@ const journalSchema = z.strictObject({
 });
 export type TrainingJournal = z.infer<typeof journalSchema>;
 
-export function prepareTrainingCommand(journal: TrainingJournal): OnlineCommand {
+export function trainingLimit(view: Pick<OnlineView, "trainingBatchLimit">) {
+  return view.trainingBatchLimit === maxTrainingBatchSize
+    ? maxTrainingBatchSize
+    : trainingBatchSize;
+}
+
+export function resumeTrainingJournal(journal: TrainingJournal, revision: number, limit: number) {
+  if ((journal.sent?.training?.length ?? 0) <= limit) return journal;
+  // An older backend cannot verify an oversized receipt. Repack only if the
+  // authoritative revision still allows the original write.
+  return journal.revision === revision ? { ...journal, sent: undefined } : undefined;
+}
+
+export function prepareTrainingCommand(journal: TrainingJournal, limit: number): OnlineCommand {
   if (journal.sent) return journal.sent;
   const identity = { command: crypto.randomUUID(), revision: journal.revision };
   return journal.cancel
@@ -26,7 +41,7 @@ export function prepareTrainingCommand(journal: TrainingJournal): OnlineCommand 
     : {
         ...identity,
         action: { kind: "next" },
-        training: journal.steps.slice(0, trainingBatchSize),
+        training: journal.steps.slice(0, limit),
       };
 }
 

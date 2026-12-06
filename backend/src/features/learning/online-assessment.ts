@@ -4,6 +4,7 @@ import {
   gameSessionSchema,
   type OnlineCommand,
   type OnlineView,
+  onlineCommandByteLimit,
   onlineCommandSchema,
   onlineStartSchema,
 } from "@yds-atlas/shared";
@@ -256,7 +257,9 @@ export async function onlineAssessment(
   if (request.method !== "GET" && request.method !== "POST")
     throw new HttpError(405, "İşlem desteklenmiyor.");
   const cmd =
-    request.method === "POST" ? onlineCommandSchema.parse(await readJson(request, 2048)) : null;
+    request.method === "POST"
+      ? onlineCommandSchema.parse(await readJson(request, onlineCommandByteLimit))
+      : null;
   if (
     cmd &&
     (cmd.action.kind === "next" ||

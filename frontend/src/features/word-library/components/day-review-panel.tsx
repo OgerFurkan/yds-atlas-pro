@@ -78,6 +78,7 @@ export function DayReviewPanel({
           row-gap: .9rem;
         }
         #day-review #matching-board > * { margin-block-start: 0; }
+        #day-review .lesson-matching-header { display: contents; }
         #day-review #matching-intro {
           grid-column: 1;
           grid-row: 1;
@@ -101,7 +102,7 @@ export function DayReviewPanel({
           font-weight: 700;
           line-height: 1.3;
         }
-        #day-review #matching-board > div:nth-child(2) {
+        #day-review .lesson-matching-tally {
           grid-column: 2;
           grid-row: 1;
           display: flex;
@@ -114,8 +115,8 @@ export function DayReviewPanel({
           box-shadow: none;
           min-height: 0;
         }
-        #day-review #matching-board > div:nth-child(2) > span:first-child { display: none; }
-        #day-review #matching-board > div:nth-child(2) > span:last-child {
+        #day-review .lesson-matching-tally > span:first-child { display: none; }
+        #day-review .lesson-matching-tally > span:last-child {
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -129,13 +130,13 @@ export function DayReviewPanel({
           font-weight: 800;
           font-variant-numeric: tabular-nums;
         }
-        #day-review #matching-board > div:nth-child(3),
-        #day-review #matching-board > div:nth-child(4),
-        #day-review #matching-board > button { grid-column: 1 / -1; }
-        #day-review #matching-board > div:nth-child(3) { column-gap:.85rem; row-gap:.65rem; }
+        #day-review .lesson-matching-grid,
+        #day-review #matching-feedback,
+        #day-review #matching-board > p { grid-column: 1 / -1; }
+        #day-review .lesson-matching-grid { column-gap:.85rem; row-gap:.65rem; }
         @media (max-width: 420px) {
           #day-review #matching-intro h2 { font-size: .88rem; }
-          #day-review #matching-board > div:nth-child(2) > span:last-child { font-size: .69rem; padding: .45rem .5rem; }
+          #day-review .lesson-matching-tally > span:last-child { font-size: .69rem; padding: .45rem .5rem; }
         }
         #day-review #matching-board [data-matching-side] { min-height: 3.15rem; border-radius: .8rem; border-width:1px; box-shadow:none; font-size:.875rem; padding:.75rem .9rem; background:var(--color-card); color:var(--color-card-foreground); border-color:var(--color-border); }
         #day-review #matching-board [data-matching-side]:hover:not(:disabled) { background:var(--color-accent); border-color:var(--color-ring); transform:translateY(-1px); }

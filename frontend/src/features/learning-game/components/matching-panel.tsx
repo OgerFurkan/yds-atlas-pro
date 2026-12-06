@@ -128,7 +128,6 @@ export function MatchingView({
   return (
     <div id="matching-board" className={cn("lesson-matching space-y-4", practice && "space-y-2")}>
       <div className="lesson-matching-header">
-        {" "}
         <div
           id="matching-intro"
           className={cn(

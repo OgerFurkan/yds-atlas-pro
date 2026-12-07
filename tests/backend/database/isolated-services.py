@@ -74,7 +74,8 @@ class Forward(socketserver.BaseRequestHandler):
             if p.poll() is None:p.terminate()
             p.wait(timeout=5)
 
-def run(include_restore=True, allocate_ports=False, restore_only=False, plan_conflicts_only=False):
+def run(include_restore=True, allocate_ports=False, restore_only=False, plan_conflicts_only=False,
+        word_deletion_ledger=None):
     endpoint()
     tag="atlas-2b-"+uuid.uuid4().hex
     print("LOCAL run",tag,flush=True)
@@ -122,11 +123,16 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
         wait("GoTrue",lambda:ready(9999,"/health"))
         sql("""create or replace function auth.uid() returns uuid language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),(nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub'))::uuid$$;""")
         for file in sorted((ROOT/"supabase/migrations").glob("*.sql")):
+            if (word_deletion_ledger == 18 and file.name > "20261202093340_discovery_curator_and_account_export.sql"
+                    and not file.name.endswith("_atlas_atomic_word_deletion.sql")):
+                continue
             if file.name.endswith("_control_and_session_gate.sql"):
                 sql((Path(__file__).parent/"legacy-tooltip.fixture.sql").read_text(encoding="utf-8"))
             print("Apply",file.name,flush=True)
             migration=file.read_text(encoding="utf-8-sig")
-            if file.name.endswith("_atlas_atomic_day_removal.sql"):
+            day_removal = file.name.endswith("_atlas_atomic_day_removal.sql")
+            word_removal = file.name.endswith("_atlas_atomic_word_deletion.sql")
+            if day_removal or word_removal:
                 # Match the hosted ownership boundary without giving the deploy role superuser.
                 sql("""alter schema public owner to postgres;
                 alter schema atlas_account owner to postgres;
@@ -147,12 +153,14 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
                     error=result.stderr.decode(errors="replace").splitlines()
                     raise RuntimeError(next((line for line in error if line.startswith("ERROR:")),
                         "Day removal DDL exited without a PostgreSQL error"))
-                actual=sql("""select bool_and(not rolcanlogin and not rolbypassrls and not rolsuper
+                role_filter = "'atlas_day_remover','atlas_day_removal_guard'" if day_removal else "'atlas_word_remover'"
+                role_count = 2 if day_removal else 1
+                actual=sql(f"""select bool_and(not rolcanlogin and not rolbypassrls and not rolsuper
                     and not pg_has_role('postgres', oid, 'SET') and not pg_has_role('postgres', oid, 'USAGE'))
-                    and count(*)=2 from pg_roles where rolname in ('atlas_day_remover','atlas_day_removal_guard');""")
+                    and count(*)={role_count} from pg_roles where rolname in ({role_filter});""")
                 if actual != "t":
-                    raise RuntimeError("Day removal role ownership boundary did not close")
-                print("PASS migration as non-superuser with temporary SET only",flush=True)
+                    raise RuntimeError("Removal role ownership boundary did not close")
+                print(f"PASS {file.name} as non-superuser with temporary SET only",flush=True)
             else:
                 sql(migration)
         sql(f"alter role atlas_assessment_api password '{pw}'")
@@ -163,6 +171,8 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
         env={**os.environ,**{f"ATLAS_ISOLATED_{name}_PORT":str(port) for name,port in ports.items()},
              "ATLAS_ISOLATED_TEST_ADMIN_URL":f"postgres://supabase_admin:{pw}@127.0.0.1:{ports['DB']}/postgres",
              "ATLAS_ISOLATED_TEST_WRITER_URL":f"postgres://atlas_assessment_api:{pw}@127.0.0.1:{ports['DB']}/postgres"}
+        if word_deletion_ledger:
+            env["ATLAS_ISOLATED_WORD_DELETION_ONLY"] = "1"
         def b64(data):return base64.urlsafe_b64encode(data).rstrip(b"=")
         parts=b".".join(b64(json.dumps(v).encode()) for v in [{"alg":"HS256","typ":"JWT"},{"role":"service_role","exp":int(time.time())+600}])
         env["ATLAS_ISOLATED_SERVICE_KEY"]=(parts+b"."+b64(hmac.new(jwt.encode(),parts,hashlib.sha256).digest())).decode()
@@ -189,6 +199,8 @@ if __name__=="__main__":
     p.add_argument("--restore-only", action="store_true", help="Run the isolated restore regression only")
     p.add_argument("--allocate-ports", action="store_true", help="Reserve disposable loopback ports for service contracts")
     p.add_argument("--plan-conflicts-only", action="store_true", help="Run the targeted account plan service regressions")
+    p.add_argument("--word-deletion-ledger", type=int, choices=[18,22],
+                   help="Run targeted word deletion contracts on a disposable ledger baseline")
     args=p.parse_args()
     if args.restore_only and (args.skip_restore or args.cleanup_stopped):
         p.error("--restore-only requires an isolated restore run")
@@ -196,6 +208,9 @@ if __name__=="__main__":
         p.error("--allocate-ports cannot be used for cleanup")
     if args.plan_conflicts_only and (args.restore_only or args.cleanup_stopped):
         p.error("--plan-conflicts-only requires an isolated service run")
+    if args.word_deletion_ledger and (args.restore_only or args.cleanup_stopped or args.plan_conflicts_only):
+        p.error("--word-deletion-ledger requires its own isolated service run")
     if args.cleanup_stopped:cleanup(args.cleanup_stopped)
-    else:run(include_restore=not (args.skip_restore or args.plan_conflicts_only), allocate_ports=args.allocate_ports,
-             restore_only=args.restore_only, plan_conflicts_only=args.plan_conflicts_only)
+    else:run(include_restore=not (args.skip_restore or args.plan_conflicts_only or args.word_deletion_ledger),
+             allocate_ports=args.allocate_ports, restore_only=args.restore_only,
+             plan_conflicts_only=args.plan_conflicts_only, word_deletion_ledger=args.word_deletion_ledger)

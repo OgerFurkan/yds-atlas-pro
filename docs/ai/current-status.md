@@ -1,5 +1,7 @@
 # Güncel çalışma durumu
 
+- **7 Aralık 2026 · STEP 1 atomik kelime silme.** LOCAL aday 1–500 kayıt için sürümlü silme isteği kullanır. PostgreSQL canlı oturum, hesap, açık görev ve silinen satır sayısını aynı işlemde doğrular. Doğrudan tablo silme yetkisi kaldırılır. Merkezi test, ledger 18/22 uyumu ve yayıma ilişkin sonuçlar güncel LATEST teslimindedir. Uzak yayın yetkisi açık değildir.
+
 - **6 Aralık 2026 · STEP 2 öğrenme düzeltmeleri.** Hatırlama seçenekleri kırmızı, amber ve yeşil durumlarını yeniden kullanır. Keşfet kartı portre oranında, iki yüzü aynı geometride açılır. Kart çevrildiğinde kullanım notu ve mevcut tek örnek çevirisiyle açılabilir. Cevap açıklaması ilgili tek örneği gösterir. Beş seviyeli içerik kütüphanede kalır.
 - Puanlı kişisel derste, sunucu sahipliği ve görünür bağlam kelimesini doğruladığında cevap öncesi ve sonrası sözlük açılır. Yazılmamış yerel adımlar salt okunur doğrulama için işlenir. Korunan hedefler, şıklar ve gizli sınav kuralları geçerlidir. Manuel kabul, GitHub CI ve STAGING bu aday için bekliyor.
 

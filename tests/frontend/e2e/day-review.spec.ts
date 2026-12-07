@@ -392,3 +392,34 @@ test("mobile review presents accessible 4-pair board and keeps the round size", 
     true,
   );
 });
+
+test("library deletes 500 or fewer guest words and refuses 501 without truncation", async ({
+  page,
+}) => {
+  await page.addInitScript(({ key, words }) => localStorage.setItem(key, JSON.stringify(words)), {
+    key: wordsKey,
+    words: fixture(501),
+  });
+  await page.goto("/#library");
+  const selected = page.getByRole("button", { name: "Seçilenleri sil" });
+  const count = () =>
+    page.evaluate((key) => JSON.parse(localStorage.getItem(key) ?? "[]").length, wordsKey);
+  await page.getByRole("checkbox", { name: "Görünen tüm kelimeleri seç" }).click();
+  await expect(
+    page.getByRole("status").filter({ hasText: "Tek seferde en fazla 500 kelime" }),
+  ).toBeVisible();
+  await expect(selected).toBeDisabled();
+  expect(await count()).toBe(501);
+
+  const kept = page.getByRole("checkbox", { name: "Word0 kelimesini seç" });
+  await kept.click();
+  await expect(selected).toBeEnabled();
+  page.once("dialog", (dialog) => dialog.accept());
+  await selected.click();
+  await expect.poll(count).toBe(1);
+
+  await kept.click();
+  page.once("dialog", (dialog) => dialog.accept());
+  await selected.click();
+  await expect.poll(count).toBe(0);
+});

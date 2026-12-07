@@ -3,14 +3,19 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { PGlite } from "@electric-sql/pglite";
 
-const db = new PGlite();
+const db = new PGlite({
+  username: "supabase_admin",
+  initDbStartParams: ["--username=supabase_admin"],
+});
 const alice = "11111111-1111-4111-8111-111111111111";
 const bob = "22222222-2222-4222-8222-222222222222";
 const wordId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const taskId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const dayRemovalMigration = "20261203160714_atlas_atomic_day_removal.sql";
+const wordRemovalMigration = "20261207120000_atlas_atomic_word_deletion.sql";
 beforeAll(async () => {
   await db.exec(
-    "create role authenticator; create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,not_after timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$; grant usage on schema auth to authenticated,anon,service_role;",
+    "create role postgres superuser; create role authenticator; create role anon; create role authenticated; create role service_role bypassrls; create schema auth; create table auth.users(id uuid primary key); create table auth.sessions(id uuid primary key,user_id uuid references auth.users on delete cascade,not_after timestamptz); create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$; grant usage on schema auth to authenticated,anon,service_role;",
   );
   const migrations = new URL("../../../supabase/migrations/", import.meta.url);
   // Apply every migration in timestamp order so the test database matches production.
@@ -19,15 +24,48 @@ beforeAll(async () => {
     .sort()) {
     if (name.endsWith("_account_data_foundation.sql")) {
       const fixture = new URL("./profile-privileges.fixture.sql", import.meta.url);
-      await db.exec("begin");
+      await db.exec("begin; alter table public.profiles owner to postgres;");
       try {
         await db.exec(await Bun.file(fixture).text());
       } finally {
-        await db.exec("rollback");
+        // PGlite can retain the last session authorization after rolling back this fixture.
+        await db.exec("rollback; set session authorization supabase_admin;");
       }
     }
-    const migration = await Bun.file(new URL(name, migrations)).text();
-    await db.exec(migration.replace(/^\uFEFF/, ""));
+    const migration = (await Bun.file(new URL(name, migrations)).text()).replace(/^\uFEFF/, "");
+    if (name === dayRemovalMigration) {
+      // Match the ownership and grant boundaries in the real services fixture.
+      await db.exec(`
+        alter schema public owner to postgres;
+        alter schema atlas_account owner to postgres;
+        alter table public.words owner to postgres;
+        alter table public.learning_sessions owner to postgres;
+        alter table atlas_account.plans owner to postgres;
+        alter table atlas_account.library_versions owner to postgres;
+        alter table atlas_account.online_assessments owner to postgres;
+        grant usage on schema auth to postgres;
+        grant references on auth.users to postgres;
+        grant execute on function public.atlas_live_session() to postgres with grant option;
+        alter role postgres nosuperuser createrole;
+      `);
+    }
+    if (name === dayRemovalMigration || name === wordRemovalMigration) {
+      await db.exec("set role postgres");
+      try {
+        expect(
+          (
+            await db.query(
+              "select current_user as role, rolsuper from pg_roles where rolname=current_user",
+            )
+          ).rows,
+        ).toEqual([{ role: "postgres", rolsuper: false }]);
+        await db.exec(migration);
+      } finally {
+        await db.exec("reset role");
+      }
+    } else {
+      await db.exec(migration);
+    }
   }
 }, 60_000);
 beforeEach(async () => {
@@ -55,6 +93,8 @@ async function asUser<T>(id: string, work: () => Promise<T>) {
       id,
       JSON.stringify({
         sub: id,
+        role: "authenticated",
+        is_anonymous: false,
         session_id: id,
         amr: [{ method: "password", timestamp: Math.floor(Date.now() / 1000) }],
       }),
@@ -65,6 +105,22 @@ async function asUser<T>(id: string, work: () => Promise<T>) {
   } finally {
     await db.exec("reset role");
   }
+}
+
+async function deletionTarget(id: string) {
+  const { rows } = await db.query<{ id: string; updatedAt: string }>(
+    `select id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"
+      from public.words where id=$1`,
+    [id],
+  );
+  assert.equal(rows.length, 1);
+  return rows[0];
+}
+
+function deleteWords(...items: { id: string; updatedAt: string }[]) {
+  return db.query("select public.atlas_delete_words($1::jsonb) as deleted", [
+    JSON.stringify(items),
+  ]);
 }
 
 async function asWriter<T>(work: () => Promise<T>) {
@@ -196,12 +252,19 @@ describe("Postgres ownership, atomicity and quotas", () => {
         .then((q) => q.rows[0].page);
     await asUser(alice, async () => {
       for (const mutation of [
-        "insert into public.words(user_id,word) values(auth.uid(),'New')",
-        "update public.words set word='Updated' where word='New'",
-        "delete from public.words where word='Updated'",
+        () => db.exec("insert into public.words(user_id,word) values(auth.uid(),'New')"),
+        () => db.exec("update public.words set word='Updated' where word='New'"),
+        async () => {
+          const { rows } = await db.query<{ id: string }>(
+            "select id from public.words where word='Updated'",
+          );
+          expect((await deleteWords(await deletionTarget(rows[0].id))).rows).toEqual([
+            { deleted: 1 },
+          ]);
+        },
       ]) {
         const first = await page(null, null, null);
-        await db.exec(mutation);
+        await mutation();
         const end = first.rows.at(-1);
         assert(end);
         await expect(page(first.revision, end.updated_at, end.id)).rejects.toMatchObject({
@@ -270,7 +333,12 @@ describe("Postgres ownership, atomicity and quotas", () => {
       expect(exported.rows[0].words.find((row) => row.id === wordId)?.content.srs).toEqual({
         interval: 12,
       });
-      await db.query("delete from public.words where id=$1", [wordId]);
+      const target = await deletionTarget(wordId);
+      await expect(
+        db.query("delete from public.words where id=$1", [wordId]),
+      ).rejects.toMatchObject({ code: "42501" });
+      expect((await deleteWords(target)).rows).toEqual([{ deleted: 1 }]);
+      await expect(deleteWords(target)).rejects.toMatchObject({ code: "PT409" });
       expect((await db.query("select public.atlas_read_plan()->>'revision' r")).rows).toEqual([
         { r: "3" },
       ]);
@@ -471,6 +539,7 @@ describe("Postgres ownership, atomicity and quotas", () => {
       }
     }
     const reviewed: Record<string, { args: string; count: number; role: string }> = {
+      atlas_delete_words: { args: "jsonb", count: 1, role: "authenticated" },
       atlas_discovery_answer: { args: "date,text,integer", count: 3, role: "authenticated" },
       atlas_discovery_document: { args: "date,boolean", count: 2, role: "service_role" },
       atlas_discovery_job: { args: "date,integer,text,uuid", count: 4, role: "service_role" },
@@ -532,11 +601,17 @@ describe("Postgres ownership, atomicity and quotas", () => {
       }
     }
     const privateGuards = await db.query<{ safe: boolean }>(`
-      select count(*)=2 and bool_and(not (r.rolcanlogin or r.rolsuper or r.rolbypassrls))
+      select count(*)=3 and bool_and(not (r.rolcanlogin or r.rolsuper or r.rolbypassrls))
         and bool_and(not has_schema_privilege(r.oid, 'auth', 'USAGE')) as safe
-      from pg_roles r where rolname in ('atlas_day_remover','atlas_day_removal_guard')
+      from pg_roles r where rolname in ('atlas_day_remover','atlas_day_removal_guard','atlas_word_remover')
     `);
     expect(privateGuards.rows[0].safe).toBe(true);
+    expect(
+      (
+        await db.query(`select pg_has_role('postgres','atlas_word_remover','SET') as can_set,
+                             pg_has_role('postgres','atlas_word_remover','USAGE') as can_use`)
+      ).rows,
+    ).toEqual([{ can_set: false, can_use: false }]);
     for (const role of ["anon", "authenticated", "service_role", "atlas_assessment_api"]) {
       const { rows } = await db.query<{ guard: boolean; receipts: boolean; claims: boolean }>(
         `select has_function_privilege($1, 'atlas_account.guard_day_removal_start()', 'EXECUTE') as guard,
@@ -545,6 +620,15 @@ describe("Postgres ownership, atomicity and quotas", () => {
         [role],
       );
       expect(rows[0]).toEqual({ guard: false, receipts: false, claims: false });
+      expect(
+        (
+          await db.query(
+            `select has_function_privilege($1,'atlas_account.guard_word_removal_start()','EXECUTE') as guard,
+                  has_table_privilege($1,'public.words','DELETE') as direct_delete`,
+            [role],
+          )
+        ).rows,
+      ).toEqual([{ guard: false, direct_delete: false }]);
     }
   });
   test("durable tooltip SQL is service-only, atomic and fencing-token protected", async () => {
@@ -620,15 +704,17 @@ describe("Postgres ownership, atomicity and quotas", () => {
     });
   });
   test("another user's words cannot be selected, updated, deleted or reassigned", async () => {
+    const ownedByAlice = await deletionTarget(wordId);
     await asUser(bob, async () => {
       expect((await db.query("select * from public.words")).rows).toHaveLength(0);
       expect(
         (await db.query("update public.words set word='Steal' where id=$1 returning id", [wordId]))
           .rows,
       ).toHaveLength(0);
-      expect(
-        (await db.query("delete from public.words where id=$1 returning id", [wordId])).rows,
-      ).toHaveLength(0);
+      await expect(
+        db.query("delete from public.words where id=$1 returning id", [wordId]),
+      ).rejects.toMatchObject({ code: "42501" });
+      await expect(deleteWords(ownedByAlice)).rejects.toMatchObject({ code: "PT409" });
       await expect(
         db.query("insert into public.words(user_id,word) values($1,'Steal')", [alice]),
       ).rejects.toThrow();

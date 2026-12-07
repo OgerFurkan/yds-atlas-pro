@@ -21,7 +21,7 @@ import {
 } from "../../../packages/shared/src/index";
 import { loopbackPort } from "../../../scripts/quality/browser-config";
 import { dayStudyFallbackWords } from "../../frontend/fixtures/day-study-words";
-import { verifyDevices } from "./browser-devices";
+import { runBrowser, verifyDevices } from "./browser-devices";
 import { verifyControlCenter } from "./control-center-acceptance";
 import { verifyLearningMvp } from "./learning-mvp-fixture";
 import { verifyLearningQueue } from "./learning-queue-fixture";
@@ -390,7 +390,11 @@ test.skipIf(!adminUrl || !writerUrl)(
         }
         return;
       }
-      if (process.env.ATLAS_ISOLATED_WEB_BUILD && !removalOnly) {
+      if (
+        process.env.ATLAS_ISOLATED_WEB_BUILD &&
+        !removalOnly &&
+        process.env.ATLAS_ISOLATED_WORD_DELETION_ONLY !== "1"
+      ) {
         if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY !== "1") {
           const [learner, outsider] = await Promise.all([localAccount(), localAccount()]);
           const unexpectedAi = () => {
@@ -468,8 +472,12 @@ test.skipIf(!adminUrl || !writerUrl)(
         );
         if (process.env.ATLAS_ISOLATED_STUDY_ENTRY_ONLY === "1") return;
       }
-      await verifyControlCenter(gateway.url.href, a, b, serviceKey);
-      if (process.env.ATLAS_ISOLATED_WEB_BUILD) {
+      if (process.env.ATLAS_ISOLATED_WORD_DELETION_ONLY !== "1")
+        await verifyControlCenter(gateway.url.href, a, b, serviceKey);
+      if (
+        process.env.ATLAS_ISOLATED_WEB_BUILD &&
+        process.env.ATLAS_ISOLATED_WORD_DELETION_ONLY !== "1"
+      ) {
         const learner = await localAccount();
         const practice = Array.from({ length: 20 }, (_, index) => {
           const word = "Atlasword" + String.fromCharCode(97 + index);
@@ -547,6 +555,12 @@ test.skipIf(!adminUrl || !writerUrl)(
         const word = wordEntrySchema.parse(await response.json());
         expect(word.score).toBe(0);
         return word;
+      }
+      async function removeFixtureWord(id: string) {
+        // Set up a missing word for learning integrity assertions during the learning fixture.
+        const deleted =
+          await pg`delete from public.words where id=${id}::uuid and user_id=${a.id}::uuid returning id`;
+        expect(deleted).toEqual([{ id }]);
       }
       const first = await create("Evaluate", a.token);
       const other = await create("Measure", b.token);
@@ -638,10 +652,179 @@ test.skipIf(!adminUrl || !writerUrl)(
       const secondTab = wordEntrySchema.parse(await updated.json());
       expect(secondTab.score).toBe(0);
       expect((await api("/api/account/goal", json("PUT", { goal: 10 }, a.token))).status).toBe(200);
+      check = "versioned word deletion";
+      const deleteBatch = (items: unknown, token = a.token) =>
+        api("/api/words/bulk", json("DELETE", items, token));
+      const removeOne = (id: string, version: string, token = a.token) =>
+        api("/api/words/" + id, json("DELETE", undefined, token, version));
+      async function deletionConflict(response: Response) {
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ code: "WORD_DELETE_CONFLICT" });
+      }
+      const legacy = await deleteBatch([first.id]);
+      expect(legacy.status).toBe(428);
+      expect((await api("/api/words/" + first.id, json("DELETE", undefined, a.token))).status).toBe(
+        428,
+      );
+      await deletionConflict(await removeOne(first.id, first.updatedAt));
+      await deletionConflict(await removeOne(first.id, secondTab.updatedAt, b.token));
+      await deletionConflict(await removeOne(crypto.randomUUID(), first.updatedAt));
+      const direct = await fetch(
+        rest + "/words?id=eq." + first.id,
+        json("DELETE", undefined, a.token),
+      );
+      expect(direct.status).toBe(403);
+      const previousWordApp = process.env.ATLAS_ISOLATED_PREVIOUS_WORD_APP;
+      if (previousWordApp) {
+        const { createApp: createPreviousApp } = (await import(previousWordApp)) as {
+          createApp: typeof createApp;
+        };
+        const previous = createPreviousApp(config, { assessmentWriter });
+        const response = await previous(
+          new Request("http://127.0.0.1/api/words/bulk", json("DELETE", [first.id], a.token)),
+        );
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({ code: "WORD_DELETE_UNAVAILABLE" });
+        expect(
+          (
+            await previous(
+              new Request("http://127.0.0.1/api/words", json("GET", undefined, a.token)),
+            )
+          ).status,
+        ).toBe(200);
+        console.log("PASS exact previous backend rollback on the hardened database");
+      }
+
+      const batch = await pg`insert into public.words(user_id,word)
+        select ${a.id}::uuid, ${"DeleteFixture" + suffix} || i from generate_series(1,500) i
+        returning id, to_char(updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt"`;
+      const own = batch as { id: string; updatedAt: string }[];
+      let [single] = await pg`select id, to_char(updated_at at time zone 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt" from public.words where id=${imported.id}::uuid`;
+      const planned = [own[0].id, own[1].id];
+      const savePlan = await api(
+        "/api/account/plan",
+        json(
+          "PUT",
+          {
+            owner: a.id,
+            revision: 0,
+            command: crypto.randomUUID(),
+            plan: { size: 10, groups: [{ day: 1, words: [planned[0]] }], exclusions: [planned[1]] },
+          },
+          a.token,
+        ),
+      );
+      expect(savePlan.status).toBe(200);
+      async function snapshot() {
+        const [row] = await pg`select
+          (select jsonb_agg(to_jsonb(w) order by id) from public.words w where user_id=${a.id}::uuid) as words,
+          (select to_jsonb(p) from atlas_account.plans p where user_id=${a.id}::uuid) as plan,
+          (select revision from atlas_account.library_versions where user_id=${a.id}::uuid) as library,
+          (select jsonb_agg(to_jsonb(r)) from public.learning_results r where user_id=${a.id}::uuid) as history`;
+        return row;
+      }
+      const before = await snapshot();
+      expect((await deleteBatch([...own, single])).status).toBe(422);
+      expect((await deleteBatch([own[0], own[0]])).status).toBe(422);
+      for (const item of [
+        { id: other.id, updatedAt: other.updatedAt },
+        { id: crypto.randomUUID(), updatedAt: first.updatedAt },
+        { id: first.id, updatedAt: first.updatedAt },
+      ])
+        await deletionConflict(await deleteBatch([own[0], item]));
+      expect(await snapshot()).toEqual(before);
+
+      const observer = new SQL(localDatabase(adminUrl, "supabase_admin"), options);
+      let racingDelete: Promise<Response> | undefined;
+      try {
+        await pg.begin(async (tx) => {
+          await tx`update public.words set content = content || '{"usageNote":"Concurrent edit"}'::jsonb
+            where id=${single.id}::uuid`;
+          racingDelete = deleteBatch([own[0], single]);
+          for (let attempt = 0; attempt < 50; attempt++) {
+            const [state] = await observer`select exists(select from pg_stat_activity
+              where wait_event_type='Lock' and query like '%atlas_delete_words%') as waiting`;
+            if (state.waiting) return;
+            await Bun.sleep(30);
+          }
+          throw new Error("The concurrent deletion did not wait on the uncommitted edit");
+        });
+        if (!racingDelete) throw new Error("Concurrent delete was not sent");
+        await deletionConflict(await racingDelete);
+      } finally {
+        await observer.close();
+      }
+      const afterRace = await snapshot();
+      expect(afterRace.plan).toEqual(before.plan);
+      expect(afterRace.history).toEqual(before.history);
+      expect(afterRace.words).toHaveLength(before.words.length);
       expect(
-        (await api("/api/words/" + imported.id, json("DELETE", undefined, a.token))).status,
-      ).toBe(200);
-      console.log("PASS legitimate PUT, delete and daily goal");
+        afterRace.words.find(({ id }: { id: string }) => id === single.id).content.usageNote,
+      ).toBe("Concurrent edit");
+      expect(BigInt(afterRace.library)).toBe(BigInt(before.library) + 1n);
+      [single] = await pg`select id, to_char(updated_at at time zone 'UTC',
+        'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as "updatedAt" from public.words where id=${single.id}::uuid`;
+
+      const singleResult = await removeOne(single.id, single.updatedAt);
+      expect(singleResult.status).toBe(200);
+      expect(await singleResult.json()).toEqual({ deleted: 1 });
+      await deletionConflict(await removeOne(single.id, single.updatedAt));
+      const bulkResult = await deleteBatch(own);
+      expect(bulkResult.status).toBe(200);
+      expect(await bulkResult.json()).toEqual({ deleted: 500 });
+      await deletionConflict(await deleteBatch(own));
+      const after = await snapshot();
+      expect(after.words).toHaveLength(1);
+      expect(after.words[0].id).toBe(first.id);
+      expect(after.plan.revision).toBe(before.plan.revision + 1);
+      expect(after.plan.document).toEqual({
+        size: 10,
+        groups: [{ day: 1, words: [] }],
+        exclusions: [],
+      });
+      expect(after.history).toEqual(before.history);
+      const [remainingOther] =
+        await pg`select id, score from public.words where id=${other.id}::uuid`;
+      expect(remainingOther).toEqual({ id: other.id, score: 0 });
+      const rpc = (items: unknown, token?: string) =>
+        fetch(rest + "/rpc/atlas_delete_words", json("POST", { p_items: items }, token));
+      expect((await rpc([own[0]])).ok).toBe(false);
+      expect((await rpc([{ id: other.id, updatedAt: other.updatedAt }], a.token)).status).toBe(409);
+      expect((await rpc([...own, single], a.token)).ok).toBe(false);
+      const staleTask = start([{ ...secondTab, id: single.id }]);
+      const saveStaleTask = async () =>
+        await writerA`select public.atlas_store_learning_session(${a.id}::uuid, ${staleTask.id}::uuid,
+          ${{ ...staleTask, tutorial: false }}::jsonb, 0, false)`;
+      await expect(saveStaleTask()).rejects.toMatchObject({ errno: "PT409" });
+      if (process.env.ATLAS_ISOLATED_WEB_BUILD) {
+        const browserWord = await create("BrowserDelete", a.token);
+        const browserWordTwo = await create("BrowserDeleteTwo", a.token);
+        const browserSingle = await create("BrowserSingleDelete", a.token);
+        await runBrowser(
+          process.env.ATLAS_ISOLATED_WEB_BUILD,
+          gateway.url.href,
+          app,
+          "./deletion-safety.worker.mjs",
+          {
+            credentials: a.credentials,
+            words: [browserWord.word, browserWordTwo.word],
+            single: browserSingle.word,
+          },
+        );
+        const [remaining] = await pg`select count(*)::int as count from public.words
+          where user_id=${a.id}::uuid`;
+        expect(remaining.count).toBe(1);
+        console.log(
+          "PASS Chromium account single and bulk delete with reload and verified PostgreSQL rows",
+        );
+      }
+      console.log(
+        "PASS word deletion: 1/500/501, counts, repeat, isolation, conflict rollback, in-flight edit and plan references",
+      );
+      if (process.env.ATLAS_ISOLATED_WORD_DELETION_ONLY === "1") return;
+      // Later fixture stages independently create their own plan.
+      await pg`delete from atlas_account.plans where user_id=${a.id}::uuid`;
 
       function start(words: WordEntry[]): GameSession {
         return {
@@ -773,9 +956,10 @@ test.skipIf(!adminUrl || !writerUrl)(
           )
         ).status,
       ).toBe(200);
-      expect(
-        (await api("/api/words/" + removed.id, json("DELETE", undefined, device))).status,
-      ).toBe(200);
+      const duringStudy = await removeOne(removed.id, removed.updatedAt, device);
+      expect(duringStudy.status).toBe(409);
+      expect(await duringStudy.json()).toMatchObject({ code: "WORD_DELETE_ACTIVE" });
+      await removeFixtureWord(removed.id);
       const [afterRevision] =
         await pg`select updated_at::text as value from public.words where id=${revised.id}::uuid`;
       expect(afterRevision.value).not.toBe(beforeRevision.value);
@@ -942,9 +1126,7 @@ test.skipIf(!adminUrl || !writerUrl)(
       const [written] =
         await pg`select scores from public.learning_results where session_id=${view.id}::uuid`;
       expect(written.scores).toEqual([{ id: first.id, score: 88 }]);
-      expect(
-        (await api("/api/words/" + revised.id, json("DELETE", undefined, device))).status,
-      ).toBe(200);
+      await removeFixtureWord(revised.id);
 
       check = "online cancellation and expiry";
       const additional = await create("Resume", a.token);
@@ -1021,9 +1203,7 @@ test.skipIf(!adminUrl || !writerUrl)(
       });
       const [remaining] = await pg`select score from public.words where id=${additional.id}::uuid`;
       expect(remaining.score).toBe(0);
-      expect(
-        (await api("/api/words/" + additional.id, json("DELETE", undefined, a.token))).status,
-      ).toBe(200);
+      await removeFixtureWord(additional.id);
 
       check = "scored day restudy is ready, assigned and counted once";
       const owned = input("Restudy");

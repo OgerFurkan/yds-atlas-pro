@@ -1,4 +1,4 @@
-import type { WordEntry, WordInput } from "@yds-atlas/shared";
+import { MAX_BULK_WORD_DELETIONS, type WordEntry, type WordInput } from "@yds-atlas/shared";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { WordAddMode } from "@/features/word-library/model/manual-word-import";
@@ -180,8 +180,17 @@ export function useLibraryMutations({
     setFormOpen(true);
   }
 
+  function confirmDeletion(count: number, message: string) {
+    if (!count) return false;
+    if (count > MAX_BULK_WORD_DELETIONS) {
+      onNotify.error(t("library.deleteLimit", { limit: MAX_BULK_WORD_DELETIONS }));
+      return false;
+    }
+    return window.confirm(message);
+  }
+
   async function deleteWord(word: WordEntry) {
-    if (!window.confirm(t("library.confirmDelete", { word: word.word }))) return;
+    if (!confirmDeletion(1, t("library.confirmDelete", { word: word.word }))) return;
     try {
       await onRemove(word.id);
       selection.remove(word.id);
@@ -193,8 +202,10 @@ export function useLibraryMutations({
 
   async function deleteSelection() {
     if (
-      !selection.selectedIds.length ||
-      !window.confirm(t("library.confirmDeleteSelected", { count: selection.selectedIds.length }))
+      !confirmDeletion(
+        selection.selectedIds.length,
+        t("library.confirmDeleteSelected", { count: selection.selectedIds.length }),
+      )
     )
       return;
     try {
@@ -207,7 +218,7 @@ export function useLibraryMutations({
   }
 
   async function deleteAll() {
-    if (!words.length || !window.confirm(t("library.confirmDeleteAll"))) return;
+    if (!confirmDeletion(words.length, t("library.confirmDeleteAll"))) return;
     try {
       await onRemoveMany(words.map((word) => word.id));
       selection.clear();

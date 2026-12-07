@@ -7,6 +7,7 @@ import {
 } from "@yds-atlas/shared";
 import { enrichWordInput } from "@yds-atlas/shared/starter-vocabulary";
 import { ApiError, accountRequest } from "@/shared/api/api-client";
+import i18n from "@/shared/i18n/i18n";
 import { WordEditConflict, type WordRepository } from "./word-repository";
 export function remoteWordRepository(userId: string): WordRepository {
   const call = accountRequest(userId);
@@ -95,8 +96,23 @@ export function remoteWordRepository(userId: string): WordRepository {
         body: JSON.stringify(inputs.map(enrichWordInput)),
       });
     },
-    async removeMany(ids) {
-      await call("/api/words/bulk", { method: "DELETE", body: JSON.stringify(ids) });
+    async removeMany(ids, versions) {
+      try {
+        const result = await call<{ deleted: number }>("/api/words/bulk", {
+          method: "DELETE",
+          body: JSON.stringify(versions),
+        });
+        if (result.deleted !== ids.length)
+          throw new Error(i18n.t("library.deleteResultUnconfirmed"));
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "WORD_DELETE_CONFLICT")
+          throw new Error(i18n.t("library.deleteConflict"));
+        if (error instanceof ApiError && error.code === "WORD_DELETE_ACTIVE")
+          throw new Error(i18n.t("library.deleteActive"));
+        if (error instanceof ApiError && error.code === "WORD_DELETE_UNAVAILABLE")
+          throw new Error(i18n.t("library.accountDeleteUnavailable"));
+        throw error;
+      }
     },
   };
 }

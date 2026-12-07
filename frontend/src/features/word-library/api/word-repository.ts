@@ -1,4 +1,4 @@
-import type { WordEdit, WordEntry, WordInput } from "@yds-atlas/shared";
+import type { WordDeletion, WordEdit, WordEntry, WordInput } from "@yds-atlas/shared";
 
 export class WordEditConflict extends Error {
   constructor() {
@@ -27,5 +27,5 @@ export interface WordRepository {
   ): Result<WordEntry>;
   edit(patch: WordEdit, id: string, expectedUpdatedAt: string): Result<WordEntry>;
   addMany(inputs: WordInput[]): Result<{ added: number; duplicates: number }>;
-  removeMany(ids: string[]): Result<void>;
+  removeMany(ids: string[], versions: WordDeletion[]): Result<void>;
 }

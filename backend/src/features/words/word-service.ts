@@ -1,6 +1,7 @@
 import {
   mergeWordEdit,
   type WordCursor,
+  type WordDeletion,
   type WordEdit,
   type WordEntry,
   type WordInput,
@@ -18,6 +19,30 @@ type WordRow = {
   created_at: string;
   updated_at: string;
 };
+
+export async function deleteWords(ctx: RequestContext, items: WordDeletion[]) {
+  if (new Set(items.map(({ id }) => id.toLowerCase())).size !== items.length)
+    throw new HttpError(422, "Silinecek kelime listesi geçersiz.", "INVALID_WORD_DELETION");
+  const { data, error } = await ctx.db.rpc("atlas_delete_words", { p_items: items });
+  if (error?.code === "PT409")
+    throw new HttpError(
+      409,
+      "Silinecek kelimeler değişti. Güncel listeyi kontrol edip yeniden dene.",
+      "WORD_DELETE_CONFLICT",
+    );
+  if (error?.code === "PT422")
+    throw new HttpError(409, "Önce açık çalışmayı tamamla veya iptal et.", "WORD_DELETE_ACTIVE");
+  if (error?.code === "PGRST202")
+    throw new HttpError(
+      503,
+      "Hesapta kelime silme şu anda kullanılamıyor.",
+      "WORD_DELETE_UNAVAILABLE",
+    );
+  databaseError(error);
+  if (data !== items.length)
+    throw new HttpError(503, "Silme sonucu doğrulanamadı.", "WORD_DELETE_UNCONFIRMED");
+  return { deleted: data };
+}
 export function normalizeInput(input: WordInput) {
   const { score: _score, ...content } = wordInputSchema.parse(input);
   return { ...content, word: normalizeHeadword(content.word) };
@@ -269,9 +294,4 @@ export async function importWords(ctx: RequestContext, inputs: WordInput[]) {
   const { data, error } = await ctx.db.rpc("import_words", { p_words: inputs.map(normalizeInput) });
   databaseError(error);
   return data as { added: number; duplicates: number };
-}
-export async function deleteWords(ctx: RequestContext, ids: string[]) {
-  const { error } = await ctx.db.from("words").delete().in("id", ids);
-  databaseError(error);
-  return { deleted: true };
 }

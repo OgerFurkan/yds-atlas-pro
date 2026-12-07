@@ -154,19 +154,29 @@ export function useWordLibrary(repository: WordRepository = localWordRepository)
     return result;
   }
   async function removeMany(ids: string[], beforeRemove?: () => void) {
-    await write(() => {
-      if (repository === localWordRepository) {
-        const expected = new Map(words.map((word) => [word.id, word.updatedAt]));
-        const current = new Map(
-          localWordRepository.list().map((word) => [word.id, word.updatedAt]),
-        );
-        if (ids.some((id) => !expected.has(id) || expected.get(id) !== current.get(id)))
-          throw new Error("Silinecek kelimeler değişti. Güncel listeyi kontrol edip yeniden dene.");
-      }
-      beforeRemove?.();
-      return repository.removeMany(ids);
+    const expected = new Map(words.map((word) => [word.id, word.updatedAt]));
+    const versions = ids.map((id) => {
+      const updatedAt = expected.get(id);
+      if (!updatedAt) throw new Error("Kelime değişti. Kütüphaneyi yenile ve tekrar dene.");
+      return { id, updatedAt };
     });
-    await sync();
+    try {
+      await write(() => {
+        if (repository === localWordRepository) {
+          const current = new Map(
+            localWordRepository.list().map((word) => [word.id, word.updatedAt]),
+          );
+          if (ids.some((id) => !expected.has(id) || expected.get(id) !== current.get(id)))
+            throw new Error(
+              "Silinecek kelimeler değişti. Güncel listeyi kontrol edip yeniden dene.",
+            );
+        }
+        beforeRemove?.();
+        return repository.removeMany(ids, versions);
+      });
+    } finally {
+      await sync();
+    }
   }
   async function applyScores(session: GameSession) {
     if (repository !== localWordRepository)

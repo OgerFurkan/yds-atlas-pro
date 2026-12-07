@@ -111,3 +111,12 @@ export function getWordGroup(score: number): WordGroup {
   if (score < 80) return "review";
   return "learned";
 }
+
+export const MAX_BULK_WORD_DELETIONS = 500;
+export const wordDeletionSchema = z
+  .object({
+    id: z.uuid(),
+    updatedAt: z.iso.datetime({ precision: 3 }),
+  })
+  .strict();
+export type WordDeletion = z.infer<typeof wordDeletionSchema>;

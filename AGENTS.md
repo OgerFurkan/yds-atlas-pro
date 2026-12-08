@@ -5,6 +5,7 @@ Türkçe YDS/YÖKDİL kelime öğrenme ürünü. Mevcut [marka varlıklarını](
 ## Çalışma
 
 - Önce [güncel durum](docs/ai/current-status.md) ve göreve özel kaynakları oku. Tarihsel raporları yalnız ilgili kanıt gerektiğinde aç. Çalışma sonunda güncel durumu bir kez güncelle.
+- Değişen akışları [Atlas Flow Registry](scripts/quality/flow-registry.json) ile eşleştir. Exact kabulü ve yayın onayını [mühendislik kılavuzundaki](docs/architecture/engineering-workflow.md) ayrı kapılarda doğrula.
 - Aynı sohbet içinde yalnız değişen ya da görev için gerekli kaynakları oku. Tamamlanmış analizleri gereksiz yere tekrarlama.
 - İzinli işleri tek pakette tamamla. Belirsiz kaynakları ve önceki değişiklikleri koru. Uzak veya geri alınamaz işlemlerde ürün sahibinin geçerli yetkisini doğrula.
 - Her görevde bağımsız inceleme için gerekli teslim dosyalarını tek ZIP olarak sun ve doğrudan dosya bağlantısını ver. Windows’ta hedef, `[Environment]::GetFolderPath('DesktopDirectory')` ile bulunan Masaüstü altındaki `YDS-Atlas-Teslimler/` klasörüdür. Gizli değerleri, tokenları, parolaları, API anahtarlarını ve gerçek .env dosyalarını ZIP'e ekleme.

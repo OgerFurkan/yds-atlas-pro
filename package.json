@@ -34,6 +34,7 @@
     "quality:quick": "node scripts/quality/run.mjs quick",
     "quality:local": "node scripts/quality/run.mjs local",
     "quality:services": "node scripts/quality/run.mjs services",
+    "quality:advisories": "node scripts/quality/run.mjs advisories",
     "quality:release": "node scripts/quality/run.mjs release"
   },
   "devDependencies": {

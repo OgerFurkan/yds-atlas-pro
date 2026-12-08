@@ -11,24 +11,39 @@ import re
 import secrets
 import socket
 import socketserver
+import signal
+import stat
 import subprocess as sp
 import threading
 import time
 import uuid
 
 ROOT = Path(__file__).resolve().parents[3]
-CLI = ["docker", "--context", "desktop-linux"]
+CLI = ["docker", "--context", "desktop-linux" if os.name == "nt" else "default"]
+DOCKER_ENV = {name: value for name, value in os.environ.items()
+              if not name.upper().startswith(("DOCKER_", "CONTAINER_"))}
 IMAGES = {"": "postgres:17.11", "-auth": "supabase/gotrue:v2.197.0", "-rest": "postgrest/postgrest:v16.5"}
 
 def docker(*args, stdin=None):
-    p=sp.run(CLI+list(args),input=stdin,capture_output=True,timeout=60)
+    p=sp.run(CLI+list(args),input=stdin,capture_output=True,timeout=60,env=DOCKER_ENV)
     if p.returncode:
         raise RuntimeError("Docker "+args[0]+" failed")  # never log environment or connection strings
     return p.stdout.decode().strip()
 
 def endpoint():
-    if not __debug__ or docker("context","inspect","--format","{{.Endpoints.docker.Host}}")!="npipe:////./pipe/dockerDesktopLinuxEngine":
-        raise RuntimeError("Verified LOCAL Docker and enabled fixture assertions required")
+    host = docker("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")
+    if os.name == "nt":
+        valid = host == "npipe:////./pipe/dockerDesktopLinuxEngine"
+    else:
+        # The same disposable harness runs on Linux only with the standard root-owned local socket.
+        try:
+            socket_info = Path("/var/run/docker.sock").lstat()
+            valid = (os.name == "posix" and host == "unix:///var/run/docker.sock"
+                     and stat.S_ISSOCK(socket_info.st_mode) and socket_info.st_uid == 0)
+        except OSError:
+            valid = False
+    if not __debug__ or not valid or docker("info", "--format", "{{.OSType}}") != "linux":
+        raise RuntimeError("Verified LOCAL Linux Docker and enabled fixture assertions required")
 
 def cleanup(tag,active=False):
     endpoint()
@@ -45,6 +60,9 @@ def cleanup(tag,active=False):
             if not active:raise RuntimeError("Stopped runs only")
             docker("stop","-t","4",ident)
         docker("rm",ident)
+    if docker("ps", "-aq", "--filter", "label=atlas.test="+tag):
+        raise RuntimeError("Fixture resources remain after scoped cleanup")
+    print("PASS class=services_cleanup", flush=True)
 
 class Relay(socketserver.ThreadingTCPServer):
     # Keep the loopback backlog large enough for the concurrent REST contract checks.
@@ -57,7 +75,7 @@ class Forward(socketserver.BaseRequestHandler):
         cmd = (f"exec 3<>/dev/tcp/127.0.0.1/{self.server.target} 4<&0 || exit 1; "
                "cat <&3 & reader=$!; cat <&4 >&3 & writer=$!; "
                'wait -n "$reader" "$writer"; kill "$reader" "$writer" 2>/dev/null || true; wait')
-        p=sp.Popen(CLI+["exec","-i",self.server.tag,"bash","-c",cmd],stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,bufsize=0)
+        p=sp.Popen(CLI+["exec","-i",self.server.tag,"bash","-c",cmd],stdin=sp.PIPE,stdout=sp.PIPE,stderr=sp.DEVNULL,bufsize=0,env=DOCKER_ENV)
         def upload():
             try:
                 while chunk:=self.request.recv(65536):p.stdin.write(chunk)
@@ -80,6 +98,9 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
     tag="atlas-2b-"+uuid.uuid4().hex
     print("LOCAL run",tag,flush=True)
     pins={s:docker("image","inspect","--format","{{.Id}}",img) for s,img in IMAGES.items()}
+    if any(not re.fullmatch(r"sha256:[0-9a-f]{64}", identity) for identity in pins.values()):
+        raise RuntimeError("Existing image identities are unavailable; no downloads permitted")
+    print("Fixture images", json.dumps(pins, sort_keys=True), flush=True)
     pw=secrets.token_hex(24);jwt=secrets.token_hex(48)
     servers=[]
     started=[]
@@ -96,7 +117,7 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
             except RuntimeError:
                 suffix={"GoTrue":"-auth","PostgREST schema cache":"-rest"}.get(name,"")
                 if docker("inspect","--format","{{.State.Status}}",tag+suffix)=="exited":
-                    proc=sp.run(CLI+["logs","--tail","3",tag+suffix],capture_output=True,text=True)
+                    proc=sp.run(CLI+["logs","--tail","3",tag+suffix],capture_output=True,text=True,env=DOCKER_ENV)
                     print((proc.stdout+proc.stderr).replace(pw,"[synthetic]").replace(jwt,"[synthetic]")[-1300:],flush=True)
                     raise RuntimeError(name+" exited during startup")
                 time.sleep(.4)
@@ -147,7 +168,7 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
                 alter role postgres nosuperuser createrole;""")
                 result=sp.run(CLI+["exec","-i",tag,"psql","-U","supabase_admin","-d","postgres",
                     "-XqAt","-v","ON_ERROR_STOP=1","-v","VERBOSITY=terse"],
-                    input=("set session authorization postgres;\n"+migration).encode(),capture_output=True)
+                    input=("set session authorization postgres;\n"+migration).encode(),capture_output=True,env=DOCKER_ENV)
                 if result.returncode:
                     # This fixture applies only fixed SQL to synthetic data.
                     error=result.stderr.decode(errors="replace").splitlines()
@@ -193,6 +214,9 @@ def run(include_restore=True, allocate_ports=False, restore_only=False, plan_con
         cleanup(tag,active=True)
 
 if __name__=="__main__":
+    def cancel(signum, frame):
+        raise KeyboardInterrupt("Isolated service run interrupted")
+    signal.signal(signal.SIGTERM, cancel)
     p=argparse.ArgumentParser()
     p.add_argument("--cleanup-stopped",metavar="RUN_ID")
     p.add_argument("--skip-restore", action="store_true", help="Run service contracts without repeating the separate archive rehearsal")

@@ -396,3 +396,7 @@ Gelecekteki tarihsel teslimleri aynı özel arşivde kategoriye göre sakla. Ona
 Hedefli kapanışta Inspector'ın 21 Türkçe hata mesajı satırı UTF-8 olarak düzeltildi. Arşivde 58 dosyanın özeti ve 30 temizlik hedefinin kaldırıldığı doğrulandı. 8 Bun ve 37 Node testi, backend typecheck, backend lint, tam Biome ve git diff --check geçti. Güncel kaynak için bütünleşik release koşusu Step 6 LOCAL kabulünde yapılacak.
 
 Önceki release fingerprint'i `8664fccc0e3fea8f3f3240a9837b58d8b425601b49408ed9b18a3e9d059a6c30`. Koşu sonrası yalnız bu kanıt ve güncel durum belgesi değişti.
+
+## Atlas Flow Registry
+
+[Akış, etki ve exact makbuz sözleşmesi](engineering-workflow.md) mevcut runner profillerine uygulanır. Bağımsız bağımlılık denetimi `bun run quality:advisories` ile Recovery işlemlerinden ayrı çalışır.

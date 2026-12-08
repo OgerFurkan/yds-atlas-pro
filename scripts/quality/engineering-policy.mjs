@@ -98,6 +98,8 @@ export function workflowIssues(source, { atlasQuality = false } = {}) {
     const required = [
       "bun install --frozen-lockfile",
       "bun run quality:local --synthetic-schema --ci-browser-install",
+      "node scripts/quality/ci-fixture-images.mjs",
+      "bun run quality:services --synthetic-schema",
       "node scripts/quality/verify-ci.mjs",
     ];
     let previous = -1;
@@ -113,6 +115,16 @@ export function workflowIssues(source, { atlasQuality = false } = {}) {
         issues.push("required CI gate is missing, reordered or conditional");
       previous = index;
     }
+    const services = stages.find(
+      (step) => step.run === "bun run quality:services --synthetic-schema",
+    );
+    const verifier = stages.find((step) => step.run === "node scripts/quality/verify-ci.mjs");
+    const servicesReport = `\${{ runner.temp }}/atlas-services.json`;
+    if (
+      services?.env?.ATLAS_QUALITY_REPORT !== servicesReport ||
+      verifier?.env?.ATLAS_CI_SERVICES_REPORT !== servicesReport
+    )
+      issues.push("Linux services evidence must reach the required check");
     if (
       !gate ||
       gate.if !== undefined ||

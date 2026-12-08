@@ -21,6 +21,9 @@ Atlas Flow Registry `scripts/quality/flow-registry.json` içinde F01–F22 akı�
 
 ## CI ve 0 TL
 
+- WF-01B GitHub `test` kapısı Linux üzerinde salt test amaçlı üç digest-pinli imajı yükler ve disposable servis profiline ait temiz makbuzu zorunlu tutar. İmaj kimliği, çalıştırma denemesi, source tree, registry, bakım sonrası temizleme ve browser build kanıtı bağımsız olarak kontrol edilir. Gerçek sağlayıcı için imza ve yayın konfigürasyonu ayrı işletim sınırlarına bağlı kalır.
+
+
 CI restore cache anahtarı işletim sistemi, işlemci mimarisi, lockfile ve pinli çalışma zamanı girdilerini kapsar. Yalnız paket indirme cache’i saklanır. Her koşu frozen install yapar. PR cache’e yazmaz. Tarayıcı kurulumu pahalı kapılardan önce çalışan statik ve birim kapılarının arkasındadır. CI hızlı/başarılı süreleri WF-01B’de aynı kaynak ve kapsamla ölçülür. Yerel süre hosted CI p95 yerine geçmez.
 
 ## Test kanıtı ve teslim

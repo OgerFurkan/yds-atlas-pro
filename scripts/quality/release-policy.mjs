@@ -157,7 +157,8 @@ export function checkQuality(report, plan, must, mode, scope) {
     report.flow?.contract &&
     evidenceHash(report.flow.contract) === evidenceHash(scope) &&
     Array.isArray(report.steps), "QUALITY_PROVENANCE");
-  if (mode === "services") require(report.commit === plan.commit, "WRONG_COMMIT");
+  if (mode === "services")
+    require(report.commit === (plan.checkedCommit ?? plan.commit), "WRONG_COMMIT");
   const steps = new Map(report.steps.map((step) => [step.name, step]));
   require(steps.size === report.steps.length &&
     report.steps.every((s) => s.status === "PASS" && s.code === 0), "FAILED_OR_SKIPPED_GATE");

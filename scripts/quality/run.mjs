@@ -12,12 +12,22 @@ import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { stripVTControlCharacters } from "node:util";
+import { checkedSource } from "./checked-source.mjs";
+import {
+  baseline,
+  checkDiff,
+  executedMappings,
+  flowFile,
+  flowPreflight,
+  qualityMinimum,
+} from "./flow-policy.mjs";
 import {
   browserInventory,
   browserSummary,
   commandStatus,
   redact,
   safeSource,
+  sourceFingerprint,
   sourcePaths,
   syntheticEnv,
 } from "./run-policy.mjs";
@@ -25,11 +35,13 @@ import {
 const root = realpathSync(fileURLToPath(new URL("../../", import.meta.url)));
 const [profile, ...flags] = process.argv.slice(2);
 if (
-  !["quick", "local", "services", "release"].includes(profile) ||
-  flags.some((arg) => !["--synthetic-schema", "--online-advisories"].includes(arg))
+  !["quick", "local", "services", "release", "advisories"].includes(profile) ||
+  flags.some(
+    (arg) => !["--synthetic-schema", "--online-advisories", "--ci-browser-install"].includes(arg),
+  )
 )
   throw new Error(
-    "Usage: quality <quick|local|services|release> [--synthetic-schema] [--online-advisories]",
+    "Usage: quality <quick|local|services|release|advisories> [--synthetic-schema] [--online-advisories] [--ci-browser-install]",
   );
 const artifacts = join(root, ".artifacts", "quality");
 mkdirSync(artifacts, { recursive: true });
@@ -37,20 +49,16 @@ const temp = mkdtempSync(join(artifacts, "atlas-quality-"));
 const frontend = join(root, "frontend");
 const env = syntheticEnv(process.env);
 const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "utf8" }).trim();
-const hash = () => {
-  const h = createHash("sha256");
-  for (const name of sourcePaths(git("ls-files", "-z", "-co", "--exclude-standard").split("\0"))) {
-    const file = safeSource(root, name);
-    h.update(name).update("\0");
-    if (file) h.update(readFileSync(file));
-    h.update("\0");
-  }
-  return h.digest("hex");
-};
+const hash = () => sourceFingerprint(root, git);
 const fingerprint = hash();
 const info = {
+  version: 2,
   profile,
+  startedAt: new Date().toISOString(),
   commit: git("rev-parse", "HEAD"),
+  tree: git("rev-parse", "HEAD^{tree}"),
+  clean: git("status", "--porcelain", "--untracked-files=all") === "",
+  checkedBase: baseline,
   fingerprint,
   lockSha256: createHash("sha256")
     .update(readFileSync(join(root, "bun.lock")))
@@ -128,11 +136,20 @@ async function run(name, kind, executable, args = [], options = {}) {
     });
   });
   writeFileSync(join(temp, name + ".log"), redact(output));
-  let detail = timedOut ? "Command timed out." : undefined,
-    valid = true;
+  let detail = timedOut ? "Command timed out." : undefined;
+  let executed;
+  let caseExecutions;
+  let valid = true;
   if (options.validate && code === 0 && !timedOut) {
     try {
       detail = options.validate(output);
+      if (options.observed)
+        caseExecutions = executedMappings(flows, name, options.observed(output));
+      if (qualityMinimum[name]) {
+        executed = Number(detail.match(/^(\d+) passed\b/)?.[1]);
+        if (!(executed >= qualityMinimum[name]))
+          throw new Error("Execution count fell below the live baseline.");
+      }
     } catch (error) {
       valid = false;
       detail = error.message;
@@ -146,6 +163,8 @@ async function run(name, kind, executable, args = [], options = {}) {
     code: timedOut ? 124 : code || (valid ? 0 : 1),
     ms: Date.now() - start,
     detail,
+    ...(Number.isSafeInteger(executed) && { executed }),
+    ...(caseExecutions && { caseExecutions }),
   });
 }
 const node = process.execPath;
@@ -156,9 +175,8 @@ const quick = () =>
     run("typecheck-frontend", "static", node, ["scripts/quality/typecheck.mjs", "frontend"]),
     run("typecheck-backend", "static", node, ["scripts/quality/typecheck.mjs", "backend"]),
     bun("lint", "static", ["run", "lint"]),
-    run("repository-audit", "static", node, ["scripts/quality/repository-audit.mjs"]),
-    run("diff-check", "static", "git", ["diff", "--check", "HEAD"]),
   ]);
+const flows = JSON.parse(readFileSync(join(root, flowFile), "utf8"));
 const sqlFile = "tests/backend/database/postgres-ownership-and-atomicity.test.ts";
 const realFile = "tests/backend/database/isolated-score-security.test.ts";
 const files = sourcePaths(git("ls-files", "-z", "-co", "--exclude-standard").split("\0")).filter(
@@ -172,6 +190,17 @@ const unitFiles = files.filter(
     !/\.spec\.ts$/.test(file) &&
     ![sqlFile, realFile].includes(file),
 );
+const bunCases = (output) => {
+  const matches = [];
+  let file;
+  for (const line of stripVTControlCharacters(output).split(/\r?\n/)) {
+    const heading = /^(tests[\\/].+):$/.exec(line);
+    if (heading) file = heading[1].replaceAll("\\", "/");
+    const pass = /^\(pass\) (.+?)(?: \[\d+(?:\.\d+)?ms\])?$/.exec(line);
+    if (file && pass) matches.push({ file, title: pass[1] });
+  }
+  return matches;
+};
 const bunCount = (output, expected) => {
   const plain = stripVTControlCharacters(output);
   const passes = Number(plain.match(/^\s*(\d+) pass\s*$/m)?.[1]);
@@ -195,10 +224,12 @@ const unit = async () => {
   if (!unitFiles.length) throw new Error("No Bun tests discovered.");
   await bun("bun-tests", "synthetic", ["test", ...unitFiles.map((file) => "./" + file)], {
     validate: (output) => bunCount(output, unitFiles),
+    observed: bunCases,
   });
   if (flags.includes("--synthetic-schema"))
     await bun("pglite", "isolated-sql", ["test", "./" + sqlFile], {
       validate: (output) => bunCount(output, [sqlFile]),
+      observed: bunCases,
     });
   else block("pglite", "isolated-sql", "Loading migration SQL requires --synthetic-schema.");
 };
@@ -270,6 +301,10 @@ async function browser(name, config, vars) {
     timeout: 570_000,
     env: { ...common, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     validate: () => browserSummary(JSON.parse(readFileSync(output, "utf8")), name, inventory),
+    observed: () =>
+      [...browserInventory(JSON.parse(readFileSync(output, "utf8"))).values()]
+        .filter(({ test }) => test.status === "expected")
+        .map(({ test, title, file }) => ({ title, file, project: test.projectName || "default" })),
   });
 }
 async function browsers() {
@@ -309,7 +344,7 @@ async function services() {
       "isolated-services",
       "Loading migration SQL requires --synthetic-schema.",
     );
-  if (process.platform !== "win32")
+  if (!["win32", "linux"].includes(process.platform))
     return block(
       "real-services",
       "isolated-services",
@@ -319,7 +354,8 @@ async function services() {
   const web = await build("real-browser-build", "local-contract", { ATLAS_CLOUD_PORT: portNumber });
   if (web.status !== "PASS")
     return block("real-services", "isolated-services", "Real browser build failed.");
-  return run(
+  let fixtureImageIds;
+  const result = await run(
     "real-services",
     "isolated-services",
     "python",
@@ -331,8 +367,17 @@ async function services() {
     {
       env: { ATLAS_ISOLATED_WEB_BUILD: web.directory, ATLAS_ISOLATED_WEB_PORT: portNumber },
       timeout: 520_000,
+      observed: bunCases,
       validate: (output) => {
         const count = bunCount(output, [realFile]);
+        if ((output.match(/^PASS class=services_cleanup\r?$/gm) ?? []).length !== 1)
+          throw new Error("Isolated service cleanup was not verified.");
+        const imageData = JSON.parse(
+          output.match(/^Fixture images (\{[^\r\n]*\})\r?$/m)?.[1] ?? "null",
+        );
+        fixtureImageIds = ["", "-auth", "-rest"].map((key) => imageData?.[key]?.slice(7));
+        if (!fixtureImageIds.every((value) => /^[a-f0-9]{64}$/.test(value)))
+          throw new Error("Isolated image identities are missing.");
         if (
           profile === "release" &&
           !/^PASS class=restore_duration capture_ms=\d+ restore_acceptance_ms=\d+\r?$/m.test(output)
@@ -344,6 +389,8 @@ async function services() {
       },
     },
   );
+  if (result.status === "PASS") Object.assign(result, { cleanupVerified: true, fixtureImageIds });
+  return result;
 }
 const recovery = () =>
   run(
@@ -404,6 +451,29 @@ function recoveryImage() {
     },
   );
 }
+const advisories = () =>
+  run(
+    "dependency-advisories",
+    "online-advisories",
+    node,
+    [
+      "--use-system-ca",
+      "scripts/quality/registry-advisories.mjs",
+      "--receipt",
+      join(temp, "dependency-inventory.json"),
+    ],
+    {
+      timeout: 40_000,
+      blockedExit: 2,
+      validate: (output) => {
+        if (!/^0 advisories for [1-9]\d* locked public package names\.$/m.test(output))
+          throw new Error("Advisory inventory verification is missing.");
+        return output.trim().split("\n").at(-1);
+      },
+    },
+  );
+
+const passed = () => !interrupted && info.steps.every((step) => step.status === "PASS");
 try {
   const expected = JSON.parse(readFileSync(join(root, "package.json"), "utf8")).packageManager;
   const bunVersion = execFileSync("bun", ["--no-env-file", "--version"], {
@@ -411,6 +481,7 @@ try {
     env,
     encoding: "utf8",
   }).trim();
+  info.bun = bunVersion;
   const nodeVersion = readFileSync(join(root, ".node-version"), "utf8").trim();
   add({
     name: "runtime",
@@ -421,10 +492,33 @@ try {
     ms: 0,
     detail: `Node ${process.versions.node}, Bun ${bunVersion}`,
   });
-  if (info.steps[0].status === "PASS") {
-    if (profile !== "services") await quick();
-    if (info.steps.some((step) => step.name === "repository-audit" && step.status !== "PASS"))
+  if (passed()) {
+    const context = checkedSource(info, git, process.env);
+    info.checkedBase = context.base;
+    info.checkedHead = context.head;
+    info.sourceContext = context.kind;
+    if (context.runId) info.ciRun = { id: context.runId, attempt: context.attempt };
+    if (flags.includes("--ci-browser-install") && (context.kind === "local" || profile !== "local"))
+      throw new Error("Browser install is only part of the checked hosted CI recipe.");
+    checkDiff(root, context.base, env);
+    add({ name: "diff-check", kind: "static", status: "PASS", code: 0, ms: 0 });
+    info.flow = flowPreflight(root, git, context.base);
+    add({
+      name: "flow-preflight",
+      kind: "static",
+      status: "PASS",
+      code: 0,
+      ms: 0,
+      detail: `${info.flow.count} mapped cases`,
+    });
+    await run("repository-audit", "static", node, ["scripts/quality/repository-audit.mjs"]);
+    if (!passed())
       throw new Error("Repository audit must establish source trust before execution.");
+    if (profile === "advisories") await advisories();
+    if (["quick", "local", "release"].includes(profile)) await quick();
+    if (["local", "release"].includes(profile) && passed())
+      await bun("biome-repository", "static", ["run", "check"]);
+    if (!passed()) throw new Error("A required pre-browser quality step failed.");
     if (profile === "local" || profile === "release") {
       await Promise.all([
         unit(),
@@ -434,6 +528,7 @@ try {
           node,
           ["scripts/quality/node-inventory.mjs", join(temp, "node-executed.json"), ...nodeFiles],
           {
+            observed: () => JSON.parse(readFileSync(join(temp, "node-executed.json"), "utf8")),
             validate: (output) => {
               const count = Number(output.match(/# pass (\d+)/)?.[1]);
               if (!count || /# skipped [1-9]/.test(output))
@@ -445,20 +540,21 @@ try {
         recovery(),
       ]);
       if (hash() !== fingerprint) throw new Error("Source changed before browser tests.");
-      await browsers();
+      if (passed() && flags.includes("--ci-browser-install"))
+        await run(
+          "ci-browser-install",
+          "ci-toolchain",
+          node,
+          [playwright, "install", "--with-deps", "chromium"],
+          { cwd: frontend, timeout: 240_000 },
+        );
+      if (passed()) await browsers();
+      else block("browser-acceptance", "mock-browser", "Required earlier checks failed.");
     }
-    if (profile === "services" || profile === "release") await services();
+    if ((profile === "services" || profile === "release") && passed()) await services();
     if (profile === "release") {
       await recoveryImage();
-      await bun("biome-repository", "static", ["run", "check"]);
-      if (flags.includes("--online-advisories"))
-        await run(
-          "dependency-advisories",
-          "online-advisories",
-          node,
-          ["--use-system-ca", "scripts/quality/registry-advisories.mjs"],
-          { timeout: 40_000, blockedExit: 2 },
-        );
+      if (flags.includes("--online-advisories")) await advisories();
       else
         block(
           "dependency-advisories",
@@ -483,6 +579,7 @@ try {
     : interrupted || info.steps.some((step) => step.status === "BLOCKED")
       ? "BLOCKED"
       : "PASS";
+  info.finishedAt = new Date().toISOString();
   const report = JSON.stringify(info, null, 2) + "\n";
   writeFileSync(join(temp, "summary.json"), report);
   if (process.env.ATLAS_QUALITY_REPORT) {

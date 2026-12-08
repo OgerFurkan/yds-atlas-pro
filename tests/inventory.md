@@ -220,3 +220,7 @@ bun run test:coverage --coverage-reporter=lcov --coverage-dir (Join-Path ([Syste
 - `packages/shared/src/types/daily-word-group.ts`
 
 </details>
+
+## Yürütülebilir akış envanteri
+
+[Atlas Flow Registry](../scripts/quality/flow-registry.json) sabit akış ve test kimliklerini mevcut dosyalara ve başlıklara bağlar. Merkezi runner canlı tabandaki zorunlu testlerin silinmesini ve yürütme sayısı düşüşünü denetler.

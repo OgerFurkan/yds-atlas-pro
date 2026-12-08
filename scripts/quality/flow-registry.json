@@ -1,0 +1,847 @@
+[
+  {
+    "id": "F01",
+    "owner": "Frontend",
+    "risk": "R1",
+    "contract": "Açılış ve misafir",
+    "paths": ["frontend/src/features/dashboard/", "frontend/src/app/"],
+    "dependsOn": [],
+    "api": [],
+    "sql": [],
+    "tests": [
+      {
+        "id": "F01.01",
+        "file": "tests/frontend/e2e/ui-regressions.spec.ts",
+        "title": "appearance and language preferences persist and library cards stay distinct in dark mode",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "appearance and language preferences persist and library cards stay distinct in dark mode",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F01.02",
+        "file": "tests/frontend/e2e/ui-regressions.spec.ts",
+        "title": "a cold offline navigation cannot load the uncached web app",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "a cold offline navigation cannot load the uncached web app",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Fiziksel cihaz ve hosted misafir smoke."
+  },
+  {
+    "id": "F02",
+    "owner": "Auth",
+    "risk": "R3",
+    "contract": "Auth ve oturum",
+    "paths": [
+      "frontend/src/features/auth/",
+      "frontend/src/features/account/",
+      "backend/src/routes/account-routes.ts"
+    ],
+    "dependsOn": ["F19"],
+    "api": [
+      ["backend/src/routes/account-routes.ts", "/api/account"],
+      ["backend/src/routes/account-routes.ts", "/api/account/revoke"]
+    ],
+    "sql": [
+      ["supabase/migrations/20261126120000_control_and_session_gate.sql", "atlas_live_session"]
+    ],
+    "tests": [
+      {
+        "id": "F02.01",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      },
+      {
+        "id": "F02.02",
+        "file": "tests/backend/auth/supabase-auth-boundary.test.ts",
+        "title": "Supabase rejects a forged or expired bearer token before data access",
+        "gate": "bun-tests",
+        "assertion": "Supabase rejects a forged or expired bearer token before data access",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      }
+    ],
+    "gap": "Hosted revoke ve yeni exact iki tarayıcı."
+  },
+  {
+    "id": "F03",
+    "owner": "Library",
+    "risk": "R2",
+    "contract": "Kelime kütüphanesi",
+    "paths": [
+      "frontend/src/features/word-library/",
+      "backend/src/features/words/",
+      "backend/src/routes/words-routes.ts"
+    ],
+    "dependsOn": ["F02"],
+    "api": [["backend/src/routes/words-routes.ts", "/api/words"]],
+    "sql": [["supabase/migrations/20261129221500_word_page_conflict_sqlstate.sql", "PT409"]],
+    "tests": [
+      {
+        "id": "F03.01",
+        "file": "tests/frontend/e2e/learning-flow.spec.ts",
+        "title": "single and bulk imports normalize words, review spelling and skip duplicates",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "single and bulk imports normalize words, review spelling and skip duplicates",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F03.02",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "six confirmed legacy words auto-upgrade on opening the library, preserving examples and scores",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "six confirmed legacy words auto-upgrade on opening the library, preserving examples and scores",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Hosted cursor ve çok cihazlı düzenleme."
+  },
+  {
+    "id": "F04",
+    "owner": "Library / DB",
+    "risk": "R3",
+    "contract": "Atomik kelime silme",
+    "paths": [
+      "backend/src/features/words/",
+      "backend/src/routes/words-routes.ts",
+      "supabase/migrations/20261207120000_atlas_atomic_word_deletion.sql"
+    ],
+    "dependsOn": ["F02", "F03"],
+    "api": [["backend/src/routes/words-routes.ts", "/api/words/bulk"]],
+    "sql": [
+      ["supabase/migrations/20261207120000_atlas_atomic_word_deletion.sql", "atlas_delete_words"]
+    ],
+    "tests": [
+      {
+        "id": "F04.01",
+        "file": "tests/frontend/e2e/day-review.spec.ts",
+        "title": "library deletes 500 or fewer guest words and refuses 501 without truncation",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "library deletes 500 or fewer guest words and refuses 501 without truncation",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F04.02",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      }
+    ],
+    "gap": "Yeni exact hosted API ve DB testi ayrı izinli."
+  },
+  {
+    "id": "F05",
+    "owner": "Learning",
+    "risk": "R2",
+    "contract": "Gün planı",
+    "paths": [
+      "frontend/src/features/word-library/",
+      "backend/src/features/learning/",
+      "backend/src/routes/learning-routes.ts"
+    ],
+    "dependsOn": ["F02", "F03", "F04"],
+    "api": [
+      ["backend/src/routes/account-routes.ts", "/api/account/plan"],
+      ["backend/src/routes/account-routes.ts", "/api/account/plan/day-removal"]
+    ],
+    "sql": [
+      ["supabase/migrations/20261203160714_atlas_atomic_day_removal.sql", "guard_day_removal"]
+    ],
+    "tests": [
+      {
+        "id": "F05.01",
+        "file": "tests/frontend/e2e/day-review.spec.ts",
+        "title": "clearing a day survives reload while library words and scores stay in place",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "clearing a day survives reload while library words and scores stay in place",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F05.02",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated plan conflict preserves the plan across PostgREST, API and connection failures",
+        "gate": "real-services",
+        "assertion": "isolated plan conflict preserves the plan across PostgREST, API and connection failures",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      }
+    ],
+    "gap": "Hosted gün 60 ve PRE/PROD farklı şema."
+  },
+  {
+    "id": "F06",
+    "owner": "AI",
+    "risk": "R2",
+    "contract": "AI hazırlama",
+    "paths": [
+      "backend/src/features/ai/",
+      "backend/src/routes/ai-routes.ts",
+      "frontend/src/features/word-library/"
+    ],
+    "dependsOn": ["F03", "F19"],
+    "api": [
+      ["backend/src/routes/ai-routes.ts", "/api/ai/words/complete"],
+      ["backend/src/routes/ai-routes.ts", "/api/ai/words/enrich"]
+    ],
+    "sql": [["supabase/migrations/20261126160000_ai_usage_meter.sql", "usage"]],
+    "tests": [
+      {
+        "id": "F06.01",
+        "file": "tests/frontend/contracts/day-study.spec.ts",
+        "title": "day picker completes Hello, Hi and Consolidate after fresh AI health and retries only gaps",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "day picker completes Hello, Hi and Consolidate after fresh AI health and retries only gaps",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F06.02",
+        "file": "tests/frontend/contracts/day-study.spec.ts",
+        "title": "a 502 after saving one word leaves partial progress visible and retry opens the same day",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "a 502 after saving one word leaves partial progress visible and retry opens the same day",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Gerçek sağlayıcı ve kalite ayrı izinli."
+  },
+  {
+    "id": "F07",
+    "owner": "Learning",
+    "risk": "R2",
+    "contract": "Görev başlangıcı",
+    "paths": [
+      "frontend/src/features/learning-game/",
+      "backend/src/features/learning/",
+      "backend/src/routes/learning-routes.ts"
+    ],
+    "dependsOn": ["F02", "F03", "F05", "F06"],
+    "api": [["backend/src/routes/learning-routes.ts", "/api/learning/online"]],
+    "sql": [["supabase/migrations/20261126161000_online_assessment.sql", "online_assessments"]],
+    "tests": [
+      {
+        "id": "F07.01",
+        "file": "tests/frontend/contracts/day-study.spec.ts",
+        "title": "20 ready fixture words open a day session without AI and keep its identity after reload",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "20 ready fixture words open a day session without AI and keep its identity after reload",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F07.02",
+        "file": "tests/frontend/contracts/day-study.spec.ts",
+        "title": "day study picker keeps completed, custom and hard scopes distinct and fits the viewport",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "day study picker keeps completed, custom and hard scopes distinct and fits the viewport",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Gerçek hosted görev açılışı ve cold-start."
+  },
+  {
+    "id": "F08",
+    "owner": "Learning",
+    "risk": "R2",
+    "contract": "Eğitim fazları",
+    "paths": ["frontend/src/features/learning-game/", "backend/src/features/learning/"],
+    "dependsOn": ["F07"],
+    "api": [["backend/src/routes/learning-routes.ts", "/api/learning/online/"]],
+    "sql": [["supabase/migrations/20261126161000_online_assessment.sql", "online_assessments"]],
+    "tests": [
+      {
+        "id": "F08.01",
+        "file": "tests/frontend/e2e/learning-flow.spec.ts",
+        "title": "daily task survives reload, shows translated cards and automatically saves groups",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "daily task survives reload, shows translated cards and automatically saves groups",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F08.02",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "a signed-in account finishes local practice completely offline without recording a score",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "a signed-in account finishes local practice completely offline without recording a score",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Hosted tüm fazlar ve fiziksel dokunma."
+  },
+  {
+    "id": "F09",
+    "owner": "Learning / DB",
+    "risk": "R3",
+    "contract": "Puanlı final",
+    "paths": [
+      "frontend/src/features/learning-game/",
+      "backend/src/features/learning/",
+      "supabase/migrations/20261126173000_online_assessment_result_integrity.sql"
+    ],
+    "dependsOn": ["F02", "F08"],
+    "api": [["backend/src/routes/learning-routes.ts", "/api/learning/online/"]],
+    "sql": [
+      ["supabase/migrations/20261126173000_online_assessment_result_integrity.sql", "assessment"]
+    ],
+    "tests": [
+      {
+        "id": "F09.01",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "cloud assessment resumes, persists before completion, and restores measured scores",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "cloud assessment resumes, persists before completion, and restores measured scores",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F09.02",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      }
+    ],
+    "gap": "Exact hosted 20 kelime ve DB puan doğrulaması."
+  },
+  {
+    "id": "F10",
+    "owner": "Learning",
+    "risk": "R3",
+    "contract": "Devam ve bağlantı dönüşü",
+    "paths": ["frontend/src/features/learning-game/", "backend/src/features/learning/"],
+    "dependsOn": ["F07", "F09"],
+    "api": [
+      ["backend/src/routes/learning-routes.ts", "/api/learning/session"],
+      ["backend/src/routes/learning-routes.ts", "/api/learning/online/"]
+    ],
+    "sql": [["supabase/migrations/20261126161000_online_assessment.sql", "online_assessments"]],
+    "tests": [
+      {
+        "id": "F10.01",
+        "file": "tests/frontend/unit/training-journal-batch.test.ts",
+        "title": "advertised batches stay within the UTF-8 request limit and keep the remaining steps ordered",
+        "gate": "bun-tests",
+        "assertion": "advertised batches stay within the UTF-8 request limit and keep the remaining steps ordered",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F10.02",
+        "file": "tests/frontend/unit/post-online-command.test.ts",
+        "title": "a revision conflict is reconciled by the caller without trying the stale command again",
+        "gate": "bun-tests",
+        "assertion": "a revision conflict is reconciled by the caller without trying the stale command again",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F10.03",
+        "file": "tests/frontend/e2e/learning-flow.spec.ts",
+        "title": "discard confirmation preserves progress made in another tab on the same task",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "discard confirmation preserves progress made in another tab on the same task",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Hosted eski 16/yeni 48 ve tek final ACK."
+  },
+  {
+    "id": "F11",
+    "owner": "Learning",
+    "risk": "R2",
+    "contract": "Puansız tekrar",
+    "paths": ["frontend/src/features/learning-game/", "frontend/src/features/word-library/"],
+    "dependsOn": ["F05", "F08"],
+    "api": [["backend/src/routes/learning-routes.ts", "/api/learning/session"]],
+    "sql": [],
+    "tests": [
+      {
+        "id": "F11.01",
+        "file": "tests/frontend/e2e/day-review.spec.ts",
+        "title": "review is isolated from words, day assignments, progress and saved game",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "review is isolated from words, day assignments, progress and saved game",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F11.02",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "authenticated score-free day review sends no writes or Gemini request",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "authenticated score-free day review sends no writes or Gemini request",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Hosted SRS için uygun gerçek fixture."
+  },
+  {
+    "id": "F12",
+    "owner": "Learning / Dashboard",
+    "risk": "R2",
+    "contract": "Sonuç ve dashboard",
+    "paths": ["frontend/src/features/dashboard/", "frontend/src/features/learning-game/"],
+    "dependsOn": ["F09", "F11"],
+    "api": [
+      ["backend/src/routes/account-routes.ts", "/api/account/dashboard"],
+      ["backend/src/routes/account-routes.ts", "/api/account/goal"]
+    ],
+    "sql": [["supabase/migrations/20261202010000_dashboard_discovery.sql", "dashboard"]],
+    "tests": [
+      {
+        "id": "F12.01",
+        "file": "tests/frontend/e2e/ui-regressions.spec.ts",
+        "title": "daily goal paints no indicator at zero and keeps exact accessible progress",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "daily goal paints no indicator at zero and keeps exact accessible progress",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F12.02",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "cloud assessment resumes, persists before completion, and restores measured scores",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "cloud assessment resumes, persists before completion, and restores measured scores",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Hosted streak ve Europe/Istanbul günü."
+  },
+  {
+    "id": "F13",
+    "owner": "Lexicon",
+    "risk": "R3",
+    "contract": "Inspector, sözlük, ses",
+    "paths": [
+      "frontend/src/features/word-inspector/",
+      "backend/src/features/lexicon/",
+      "backend/src/features/feedback/",
+      "backend/src/routes/lexicon-routes.ts"
+    ],
+    "dependsOn": ["F08", "F09", "F19"],
+    "api": [
+      ["backend/src/routes/lexicon-routes.ts", "/api/lexicon/inspect"],
+      ["backend/src/routes/lexicon-routes.ts", "/api/dictionary/turkish/context"]
+    ],
+    "sql": [["supabase/migrations/20261120175000_atlas_tooltip_queue_pg17.sql", "tooltip"]],
+    "tests": [
+      {
+        "id": "F13.01",
+        "file": "tests/frontend/contracts/feedback-inspector.spec.ts",
+        "title": "active saved game denies Inspector without deleting progress or contacting Lexicon",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "active saved game denies Inspector without deleting progress or contacting Lexicon",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F13.02",
+        "file": "tests/frontend/e2e/daily-discovery.spec.ts",
+        "title": "both discovery cards share split listening, keyboard and accent preference",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "both discovery cards share split listening, keyboard and accent preference",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Gerçek Safari ses ve dış sözlük erişimi."
+  },
+  {
+    "id": "F14",
+    "owner": "AI",
+    "risk": "R2",
+    "contract": "AI Coach",
+    "paths": ["frontend/src/features/ai-chat/", "backend/src/features/ai/"],
+    "dependsOn": ["F06", "F19"],
+    "api": [["backend/src/routes/ai-routes.ts", "/api/ai/chat"]],
+    "sql": [["supabase/migrations/20261126160000_ai_usage_meter.sql", "usage"]],
+    "tests": [
+      {
+        "id": "F14.01",
+        "file": "tests/frontend/contracts/mobile-chat.spec.ts",
+        "title": "mobile Atlas follows a touch to both edges and clamps to the visual viewport",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "mobile Atlas follows a touch to both edges and clamps to the visual viewport",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F14.02",
+        "file": "tests/frontend/e2e/ui-regressions.spec.ts",
+        "title": "Atlas chat opens as a branded assistant and asks guests to sign in before sending",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "Atlas chat opens as a branded assistant and asks guests to sign in before sending",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Gerçek Coach ve gizlilik kabulü."
+  },
+  {
+    "id": "F15",
+    "owner": "Discovery",
+    "risk": "R2",
+    "contract": "Günlük Keşif",
+    "paths": [
+      "frontend/src/features/dashboard/",
+      "backend/src/features/discovery/",
+      "backend/src/routes/discovery-routes.ts"
+    ],
+    "dependsOn": ["F02", "F12"],
+    "api": [
+      ["backend/src/routes/discovery-routes.ts", "/api/discovery/answer"],
+      ["backend/src/routes/discovery-routes.ts", "/api/discovery/guest-answer"]
+    ],
+    "sql": [
+      ["supabase/migrations/20261202093340_discovery_curator_and_account_export.sql", "discovery"]
+    ],
+    "tests": [
+      {
+        "id": "F15.01",
+        "file": "tests/frontend/e2e/daily-discovery.spec.ts",
+        "title": "an open dashboard refreshes discovery at Istanbul midnight with no answer carryover",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "an open dashboard refreshes discovery at Istanbul midnight with no answer carryover",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F15.02",
+        "file": "tests/backend/api/discovery-content.test.ts",
+        "title": "mock scheduler publishes once, persists budgets, rejects invalid content and falls back by date",
+        "gate": "bun-tests",
+        "assertion": "mock scheduler publishes once, persists budgets, rejects invalid content and falls back by date",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      }
+    ],
+    "gap": "Zamanlanmış AI yayını ayrı kapsam."
+  },
+  {
+    "id": "F16",
+    "owner": "Account",
+    "risk": "R3",
+    "contract": "Hesap yaşam döngüsü",
+    "paths": ["frontend/src/features/account/", "backend/src/routes/account-routes.ts"],
+    "dependsOn": ["F02", "F04", "F09"],
+    "api": [
+      ["backend/src/routes/account-routes.ts", "/api/account/export"],
+      ["backend/src/routes/account-routes.ts", "/api/account/delete"]
+    ],
+    "sql": [
+      ["supabase/migrations/20261202093340_discovery_curator_and_account_export.sql", "export"]
+    ],
+    "tests": [
+      {
+        "id": "F16.01",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      },
+      {
+        "id": "F16.02",
+        "file": "tests/frontend/contracts/account-flow.spec.ts",
+        "title": "matching responds while a cloud save is pending",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "matching responds while a cloud save is pending",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Gerçek hesap export/delete kapsamı ayrı ve sentetik."
+  },
+  {
+    "id": "F17",
+    "owner": "Operations",
+    "risk": "R3",
+    "contract": "Admin ve operasyon",
+    "paths": [
+      "frontend/src/features/control-center/",
+      "backend/src/features/operations/",
+      "backend/src/routes/control-routes.ts"
+    ],
+    "dependsOn": ["F19"],
+    "api": [
+      ["backend/src/routes/control-routes.ts", "/api/control/"],
+      ["backend/src/routes/operations-routes.ts", "/api/ready"]
+    ],
+    "sql": [
+      ["supabase/migrations/20261126120000_control_and_session_gate.sql", "atlas_live_session"]
+    ],
+    "tests": [
+      {
+        "id": "F17.01",
+        "file": "tests/backend/api/operations.test.ts",
+        "title": "operations snapshot uses owner and MFA and keeps metrics bounded",
+        "gate": "bun-tests",
+        "assertion": "operations snapshot uses owner and MFA and keeps metrics bounded",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F17.02",
+        "file": "tests/frontend/contracts/feedback-inspector.spec.ts",
+        "title": "control center routes owner content through draft, explicit publication and revision history",
+        "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
+        "assertion": "control center routes owner content through draft, explicit publication and revision history",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Canlı owner/MFA sentetik UAT."
+  },
+  {
+    "id": "F18",
+    "owner": "Frontend",
+    "risk": "R1",
+    "contract": "Erişilebilirlik ve ekran",
+    "paths": ["frontend/src/app/", "frontend/src/shared/"],
+    "dependsOn": ["F01", "F08", "F13", "F14", "F15"],
+    "api": [],
+    "sql": [],
+    "tests": [
+      {
+        "id": "F18.01",
+        "file": "tests/frontend/e2e/ui-regressions.spec.ts",
+        "title": "home reflows at 280 CSS pixels without clipping the menu or shifting between months",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "home reflows at 280 CSS pixels without clipping the menu or shifting between months",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F18.02",
+        "file": "tests/frontend/e2e/day-review.spec.ts",
+        "title": "English dark-mode review fits a tablet viewport without horizontal overflow",
+        "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
+        "assertion": "English dark-mode review fits a tablet viewport without horizontal overflow",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      }
+    ],
+    "gap": "Fiziksel Safari/iPhone ve deterministik görsel ölçüm."
+  },
+  {
+    "id": "F19",
+    "owner": "Security",
+    "risk": "R3",
+    "contract": "Ortam ayrımı ve güvenlik",
+    "paths": ["backend/src/config/", "frontend/src/shared/", "render.yaml", "vercel.json"],
+    "dependsOn": [],
+    "api": [["backend/src/routes/operations-routes.ts", "/api/health"]],
+    "sql": [
+      ["supabase/migrations/20261126120000_control_and_session_gate.sql", "atlas_live_session"]
+    ],
+    "tests": [
+      {
+        "id": "F19.01",
+        "file": "tests/frontend/unit/public-env.test.ts",
+        "title": "build configuration refuses secret keys before Vite can embed them",
+        "gate": "bun-tests",
+        "assertion": "build configuration refuses secret keys before Vite can embed them",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F19.02",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      }
+    ],
+    "gap": "Hosted yapılandırma ve provider log yetkileri."
+  },
+  {
+    "id": "F20",
+    "owner": "Learning / Operations",
+    "risk": "R2",
+    "contract": "Performans",
+    "paths": [
+      "frontend/src/features/learning-game/",
+      "backend/src/features/learning/",
+      "backend/src/features/operations/"
+    ],
+    "dependsOn": ["F07", "F08", "F09", "F10", "F15"],
+    "api": [["backend/src/routes/operations-routes.ts", "/api/ready"]],
+    "sql": [],
+    "tests": [
+      {
+        "id": "F20.01",
+        "file": "tests/frontend/dev/cold-start.spec.ts",
+        "title": "the first dictionary check on a cold Vite server does not reload the tutorial",
+        "gate": "cold-dev",
+        "projects": ["default"],
+        "assertion": "the first dictionary check on a cold Vite server does not reload the tutorial",
+        "fixture": "controlled browser build and fixture storage",
+        "environment": "chromium-fixture"
+      },
+      {
+        "id": "F20.02",
+        "file": "tests/backend/api/operations.test.ts",
+        "title": "readiness deadline bounds a non-cooperative dependency and coalesces waiters",
+        "gate": "bun-tests",
+        "assertion": "readiness deadline bounds a non-cooperative dependency and coalesces waiters",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      }
+    ],
+    "gap": "Önceki elle çalışan matching/latency worker exact eşleştirmesi ve 500 ms güncel kanıt ayrı."
+  },
+  {
+    "id": "F21",
+    "owner": "Release",
+    "risk": "R3",
+    "contract": "Yayın ve rollback",
+    "paths": ["scripts/quality/", ".github/workflows/", "supabase/migrations/"],
+    "dependsOn": ["F04", "F09", "F19"],
+    "api": [],
+    "sql": [
+      ["supabase/migrations/20261207120000_atlas_atomic_word_deletion.sql", "atlas_delete_words"]
+    ],
+    "tests": [
+      {
+        "id": "F21.01",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "wrong environment is blocked even with a valid signature",
+        "gate": "node-tests",
+        "assertion": "wrong environment is blocked even with a valid signature",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F21.02",
+        "file": "tests/backend/database/isolated-score-security.test.ts",
+        "title": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "gate": "real-services",
+        "assertion": "isolated Supabase Auth, PostgREST, and independent PostgreSQL connections enforce score authority",
+        "fixture": "two scoped synthetic accounts and ephemeral database",
+        "environment": "disposable-auth-postgrest-postgresql"
+      }
+    ],
+    "gap": "WF-01B actual CI enforcement, rollback ve restore ayrı."
+  },
+  {
+    "id": "F22",
+    "owner": "Release",
+    "risk": "R0",
+    "contract": "Teslim ve hafıza",
+    "paths": ["scripts/quality/", "docs/ai/", "AGENTS.md"],
+    "dependsOn": ["F21"],
+    "api": [],
+    "sql": [],
+    "tests": [
+      {
+        "id": "F22.01",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "forged evidence fails signature verification before any release",
+        "gate": "node-tests",
+        "assertion": "forged evidence fails signature verification before any release",
+        "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.02",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A1 exact migration can close through backend, frontend and observation",
+        "gate": "node-tests",
+        "assertion": "WF-A1 exact migration can close through backend, frontend and observation",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.03",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A2 independent processes race on reservation and consumption; one wins each",
+        "gate": "node-tests",
+        "assertion": "WF-A2 independent processes race on reservation and consumption; one wins each",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.04",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A3 missing browser project, duplicates, wrong gate and missing service mapping fail",
+        "gate": "node-tests",
+        "assertion": "WF-A3 missing browser project, duplicates, wrong gate and missing service mapping fail",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.05",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A4 re-signing a low risk declaration cannot remove real-service evidence",
+        "gate": "node-tests",
+        "assertion": "WF-A4 re-signing a low risk declaration cannot remove real-service evidence",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.06",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A5 missing independent artifact receipt, altered digest and shared signer fail",
+        "gate": "node-tests",
+        "assertion": "WF-A5 missing independent artifact receipt, altered digest and shared signer fail",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      }
+    ],
+    "gap": "WF-01B korumalı makbuz deposu ve uzak kabul."
+  }
+]

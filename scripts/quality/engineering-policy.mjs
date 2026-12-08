@@ -97,8 +97,8 @@ export function workflowIssues(source, { atlasQuality = false } = {}) {
     const stages = gate?.steps ?? [];
     const required = [
       "bun install --frozen-lockfile",
-      "bun run quality:local --synthetic-schema --ci-browser-install",
       "node scripts/quality/ci-fixture-images.mjs",
+      "bun run quality:local --synthetic-schema --ci-browser-install",
       "bun run quality:services --synthetic-schema",
       "node scripts/quality/verify-ci.mjs",
     ];

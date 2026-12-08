@@ -36,12 +36,12 @@ jobs:
           key: atlas-bun-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', 'package.json', '.node-version') }}
       - name: Install locked dependencies
         run: bun install --frozen-lockfile
+      - name: Fetch the three digest-pinned Linux fixture images
+        run: node scripts/quality/ci-fixture-images.mjs
       - name: Verify local contracts
         run: bun run quality:local --synthetic-schema --ci-browser-install
         env:
           ATLAS_QUALITY_REPORT: ${{ runner.temp }}/atlas-quality.json
-      - name: Fetch the three digest-pinned Linux fixture images
-        run: node scripts/quality/ci-fixture-images.mjs
       - name: Verify disposable Linux Auth, API and PostgreSQL
         run: bun run quality:services --synthetic-schema
         env:

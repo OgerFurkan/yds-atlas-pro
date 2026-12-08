@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { matchesFixtureImages } from "../../../scripts/quality/ci-fixture-images.mjs";
+import {
+  isLocalDockerSocket,
+  matchesFixtureImages,
+} from "../../../scripts/quality/ci-fixture-images.mjs";
 import { serviceSteps, verifyCiServices } from "../../../scripts/quality/ci-services-evidence.mjs";
 import { workflowIssues } from "../../../scripts/quality/engineering-policy.mjs";
 
@@ -89,6 +92,18 @@ test("hosted service gate binds Linux execution to the exact GitHub run, tree an
   missing.steps.pop();
   assert.throws(() => check(missing));
   assert.equal(matchesFixtureImages([...images].reverse()), false);
+});
+
+test("standard Ubuntu /run Docker socket stays root-owned and the final path cannot be a symlink", () => {
+  const unixSocket = { uid: 0, isSocket: () => true };
+  assert.equal(isLocalDockerSocket("/run/docker.sock", unixSocket), true);
+  assert.equal(isLocalDockerSocket("/var/run/docker.sock", unixSocket), true);
+  assert.equal(isLocalDockerSocket("/tmp/docker.sock", unixSocket), false);
+  assert.equal(isLocalDockerSocket("/run/docker.sock", { ...unixSocket, uid: 1000 }), false);
+  assert.equal(
+    isLocalDockerSocket("/run/docker.sock", { ...unixSocket, isSocket: () => false }),
+    false,
+  );
 });
 
 test("protected test workflow rejects omitted Linux service work or an independently swapped receipt path", () => {

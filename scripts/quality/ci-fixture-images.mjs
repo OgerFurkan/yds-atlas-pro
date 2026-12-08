@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { realpathSync, statSync } from "node:fs";
+import { lstatSync, realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { syntheticEnv } from "./run-policy.mjs";
 
@@ -29,6 +29,14 @@ export function matchesFixtureImages(ids) {
   );
 }
 
+export function isLocalDockerSocket(resolvedPath, metadata) {
+  return (
+    ["/run/docker.sock", "/var/run/docker.sock"].includes(resolvedPath) &&
+    metadata.isSocket() &&
+    metadata.uid === 0
+  );
+}
+
 function prepareFixtureImages() {
   if (
     process.env.GITHUB_ACTIONS !== "true" ||
@@ -41,8 +49,9 @@ function prepareFixtureImages() {
   )
     throw new Error("Pinned fixture pulls require the standard repository Linux runner.");
   const socket = "/var/run/docker.sock";
-  const metadata = statSync(socket);
-  if (realpathSync(socket) !== socket || !metadata.isSocket() || metadata.uid !== 0)
+  // Ubuntu's /var/run directory points to /run. lstat still rejects a symlink in the socket itself.
+  const metadata = lstatSync(socket);
+  if (!isLocalDockerSocket(realpathSync(socket), metadata))
     throw new Error("Fixture Docker socket is not local and root-owned.");
   const docker = (...args) =>
     execFileSync("docker", ["--context", "default", ...args], {

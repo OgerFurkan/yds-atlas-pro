@@ -1,0 +1,378 @@
+import { createHash, createPublicKey, verify } from "node:crypto";
+import { qualityMinimum } from "./flow-policy.mjs";
+
+export const binding = Object.freeze({
+  staging: {
+    web: "https://yds-atlas-staging.vercel.app",
+    api: "https://yds-atlas-api-staging.onrender.com",
+    database: "mxsjocfbsquveeuogspe",
+    render: "srv-dbs3l6gae00c73diut30",
+    vercel: "prj_OcTSD4BAGSCKo6EVuAvicphykfSr",
+  },
+  prod: {
+    web: "https://yds-atlas-pro.vercel.app",
+    api: "https://yds-atlas-api.onrender.com",
+    database: "desanpeigzzuimmtxesx",
+    render: "srv-dbq3eejrjlhs73b4gnc0",
+    vercel: "prj_ajhYxGMBqPILxdCbPLjQyKClatl9",
+  },
+});
+const workflows = "OgerFurkan/yds-atlas-pro";
+const sha40 = (value) => typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
+const sha64 = (value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
+const version = (value) => typeof value === "string" && /^\d{14}$/.test(value);
+const hour = 3600_000;
+const lifetime = Object.freeze({
+  plan: 72 * hour,
+  approval: 24 * hour,
+  ci: 72 * hour,
+  services: 72 * hour,
+  preflight: hour,
+  staging: 72 * hour,
+  build: 24 * hour,
+  transition: hour,
+  observation: hour,
+  advisory: 24 * hour,
+});
+const roles = Object.freeze({
+  plan: "release-reviewer",
+  approval: "product-owner",
+  ci: "ci-verifier",
+  services: "service-verifier",
+  preflight: "platform-verifier",
+  staging: "service-verifier",
+  build: "platform-verifier",
+  transition: "platform-verifier",
+  observation: "platform-verifier",
+  advisory: "security-verifier",
+});
+export const qualitySteps = [
+  "runtime",
+  "flow-preflight",
+  "repository-audit",
+  "diff-check",
+  "typecheck-frontend",
+  "typecheck-backend",
+  "lint",
+  "bun-tests",
+  "pglite",
+  "node-tests",
+  "recovery-contracts",
+  "guest-build",
+  "cloud-build",
+  "guest-browser-discovery",
+  "guest-browser",
+  "cloud-browser-discovery",
+  "cloud-browser",
+  "cold-dev-discovery",
+  "cold-dev",
+  "fixtures-discovery",
+  "fixtures",
+  "biome-repository",
+];
+
+function require(check, code) {
+  if (!check) throw new Error(code);
+}
+
+export function canonical(value) {
+  if (value === null || ["string", "boolean"].includes(typeof value)) return JSON.stringify(value);
+  if (Number.isSafeInteger(value)) return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  require(value && Object.getPrototypeOf(value) === Object.prototype, "INVALID_EVIDENCE_VALUE");
+  return (
+    "{" +
+    Object.keys(value)
+      .sort()
+      .map((key) => JSON.stringify(key) + ":" + canonical(value[key]))
+      .join(",") +
+    "}"
+  );
+}
+
+export const evidenceHash = (value) => createHash("sha256").update(canonical(value)).digest("hex");
+export const evidenceBytes = (envelope) =>
+  Buffer.from(
+    canonical({
+      version: 1,
+      type: envelope.type,
+      issuer: envelope.issuer,
+      payload: envelope.payload,
+    }),
+  );
+
+function issueAt(value) {
+  return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)
+    ? Date.parse(value)
+    : NaN;
+}
+
+function authenticated(envelope, type, trust, now) {
+  require(envelope?.type === type &&
+    typeof envelope.issuer === "string" &&
+    typeof envelope.signature === "string" &&
+    /^[A-Za-z0-9_-]{86}$/.test(envelope.signature), "INVALID_SIGNED_EVIDENCE");
+  const principal = Object.hasOwn(trust, envelope.issuer) && trust[envelope.issuer];
+  require(principal?.role === roles[type], "UNTRUSTED_ISSUER");
+  const key = createPublicKey(principal.key);
+  require(key.asymmetricKeyType === "ed25519" &&
+    verify(
+      null,
+      evidenceBytes(envelope),
+      key,
+      Buffer.from(envelope.signature, "base64url"),
+    ), "FORGED_EVIDENCE");
+  const time = issueAt(envelope.payload.issuedAt);
+  require(time <= now && now - time <= lifetime[type], "STALE_EVIDENCE");
+  return envelope.payload;
+}
+
+export function checkQuality(report, plan, must, mode) {
+  require(report?.version === 1 &&
+    report.profile === mode &&
+    report.status === "PASS" &&
+    report.clean &&
+    report.tree === plan.tree &&
+    report.lockSha256 === plan.lock &&
+    report.fingerprint === plan.sourceFingerprint &&
+    Array.isArray(report.steps), "QUALITY_PROVENANCE");
+  if (mode === "services") require(report.commit === plan.commit, "WRONG_COMMIT");
+  const steps = new Map(report.steps.map((step) => [step.name, step]));
+  require(steps.size === report.steps.length &&
+    report.steps.every((s) => s.status === "PASS" && s.code === 0), "FAILED_OR_SKIPPED_GATE");
+  for (const name of must) {
+    const row = steps.get(name);
+    require(row?.status === "PASS" && row.code === 0, "MISSING_REQUIRED_GATE");
+    if (qualityMinimum[name])
+      require(row.executed >= qualityMinimum[name], "MISSING_TEST_EXECUTION");
+  }
+  if (mode === "services")
+    require(steps.get("real-services").cleanupVerified === true, "FAILED_CLEANUP");
+  else
+    for (const name of ["guest-build", "cloud-build"])
+      require(steps.get(name).artifact?.files > 0 &&
+        sha64(steps.get(name).artifact?.sha256), "MISSING_BUILD_PROVENANCE");
+}
+
+function checkMigration(request, live, plan) {
+  require(Array.isArray(live) &&
+    live.length &&
+    live.every(version) &&
+    [...new Set(live)].sort().join() === live.join(), "INVALID_LIVE_LEDGER");
+  require(Array.isArray(plan.migration?.before) &&
+    plan.migration.before.join() === live.join(), "WRONG_MIGRATION_PREDECESSOR");
+  if (plan.migration.change === null) return;
+  const migration = plan.migration.change;
+  require(migration &&
+    version(migration.version) &&
+    migration.version > live.at(-1) &&
+    sha64(migration.sqlSha256) &&
+    sha64(migration.catalogSha256) &&
+    migration.transactional === true &&
+    request.migrationChecks?.rehearsed === true &&
+    request.migrationChecks.sqlSha256 === migration.sqlSha256 &&
+    request.migrationChecks.catalogSha256 === migration.catalogSha256 &&
+    request.migrationChecks.atomicLedger === true &&
+    request.migrationChecks.activeSessions === 0 &&
+    request.migrationChecks.rlsAclPreserved === true &&
+    request.migrationChecks.oldAndNewCompatible === true, "INCOMPATIBLE_MIGRATION");
+}
+
+function checkTrust(trust) {
+  const keys = new Map();
+  for (const principal of Object.values(trust)) {
+    const fingerprint = createPublicKey(principal.key)
+      .export({ type: "spki", format: "der" })
+      .toString("hex");
+    require(!keys.has(fingerprint) ||
+      keys.get(fingerprint) === principal.role, "TRUST_ROLES_NOT_INDEPENDENT");
+    keys.set(fingerprint, principal.role);
+  }
+}
+
+export function verifyRelease(bundle, { trust, now = Date.now(), target, operation }) {
+  require(Object.hasOwn(binding, target), "WRONG_ENVIRONMENT");
+  checkTrust(trust);
+  const scope = binding[target];
+  const read = (value, type) => authenticated(value, type, trust, now);
+  const plan = read(bundle.plan, "plan");
+  require(plan.repository === workflows &&
+    plan.target === target &&
+    Object.entries(scope).every(
+      ([key, value]) => value === plan.environment?.[key],
+    ), "WRONG_ENVIRONMENT");
+  require(sha40(plan.commit) &&
+    sha40(plan.tree) &&
+    sha40(plan.baseline) &&
+    sha64(plan.lock) &&
+    sha64(plan.sourceFingerprint) &&
+    /^[a-z0-9-]{8,50}$/.test(plan.releaseId) &&
+    /^R[0-3]$/.test(plan.risk), "INVALID_RELEASE_IDENTITY");
+  const order =
+    plan.migration?.change === null
+      ? ["backend", "frontend", "observe"]
+      : ["migration", "backend", "frontend", "observe"];
+  require(order.includes(operation), "UNAUTHORIZED_OPERATION");
+  const pinned = evidenceHash(plan);
+  const bound = (item, type) => {
+    const value = read(item, type);
+    require(value.planSha256 === pinned &&
+      value.target === target &&
+      value.commit === plan.commit, "WRONG_CANDIDATE_OR_ENVIRONMENT");
+    return value;
+  };
+  const approval = bound(bundle.approval, "approval");
+  require(Array.isArray(approval.operations) &&
+    approval.operations.includes(operation) &&
+    approval.operations.every((op) => order.includes(op)) &&
+    issueAt(approval.expiresAt) > now &&
+    issueAt(approval.expiresAt) - issueAt(approval.issuedAt) <= lifetime.approval &&
+    approval.maxCostTRY === 0, "INVALID_RELEASE_APPROVAL");
+  const live = bound(bundle.preflight, "preflight");
+  require(Object.entries(scope).every(([key, value]) => value === live.environment?.[key]) &&
+    live.protectedBranch === true &&
+    live.ciRequired === true &&
+    live.renderAutoDeploy === false &&
+    live.vercelAutoDeploy === false &&
+    live.providerIdentityVerified === true &&
+    live.freeBudgetVerified === true &&
+    live.costTRY === 0 &&
+    live.pendingConfiguration === false, "UNSAFE_HOSTED_PREFLIGHT");
+  require(live.rollback?.frontendId &&
+    live.rollback?.backendId &&
+    sha40(live.rollback.commit) &&
+    live.rollback.commit === plan.baseline &&
+    live.rollback.pendingJournalCompatible === true &&
+    live.rollback.schemaCompatible === true &&
+    live.rollback.securityPreserved === true &&
+    live.rollback.mode === "application-only", "UNSAFE_ROLLBACK");
+  checkMigration(live, live.ledger, plan);
+  if (plan.migration.change && !live.restoreEvidence) {
+    const exception = approval.exceptions?.restore;
+    require(typeof exception?.reason === "string" &&
+      exception.reason.length >= 12 &&
+      issueAt(exception.expiresAt) > now &&
+      issueAt(exception.expiresAt) <=
+        issueAt(approval.expiresAt), "RESTORE_PROOF_OR_SCOPED_DECISION_REQUIRED");
+  }
+  const ci = bound(bundle.ci, "ci");
+  require(ci.repository === workflows &&
+    ci.workflow === ".github/workflows/saas-quality.yml" &&
+    ci.conclusion === "success" &&
+    ci.requiredJob === "test" &&
+    ci.requiredJobConclusion === "success" &&
+    Number.isSafeInteger(ci.runId) &&
+    ci.runId > 0 &&
+    Number.isSafeInteger(ci.attempt) &&
+    ci.attempt > 0 &&
+    ci.head === plan.commit &&
+    ci.headTree === plan.tree &&
+    ci.checkedTree === plan.tree &&
+    ci.checkedCommit === ci.report?.commit &&
+    sha40(ci.checkedCommit) &&
+    sha40(ci.checkedBase) &&
+    ci.checkedBase === live.protectedBase &&
+    ci.report.checkedBase === ci.checkedBase &&
+    ci.report.checkedHead === ci.head &&
+    ci.report.ciRun?.id === ci.runId &&
+    ci.report.ciRun?.attempt === ci.attempt &&
+    ["pull_request", "push"].includes(ci.report.sourceContext) &&
+    ci.reportSha256 === evidenceHash(ci.report) &&
+    sha64(ci.artifactSha256), "UNVERIFIED_CI_EVIDENCE");
+  checkQuality(ci.report, plan, [...qualitySteps, "ci-browser-install"], "local");
+  if (["R2", "R3"].includes(plan.risk)) {
+    const services = bound(bundle.services, "services");
+    require(services.fixture === "disposable-auth-postgrest-postgresql" &&
+      services.reportSha256 === evidenceHash(services.report), "UNVERIFIED_REAL_SERVICES");
+    checkQuality(
+      services.report,
+      plan,
+      [
+        "runtime",
+        "flow-preflight",
+        "repository-audit",
+        "diff-check",
+        "real-browser-build",
+        "real-services",
+      ],
+      "services",
+    );
+    require(services.report.steps.find((entry) => entry.name === "real-services")?.fixtureImageIds
+      ?.length === 3 &&
+      services.report.steps
+        .find((entry) => entry.name === "real-services")
+        .fixtureImageIds.every(sha64), "UNVERIFIED_FIXTURE_IMAGES");
+  }
+  const advisory = bound(bundle.advisory, "advisory");
+  require(advisory.status === "PASS" &&
+    advisory.lock === plan.lock &&
+    advisory.high === 0 &&
+    advisory.critical === 0 &&
+    advisory.packages > 0, "ADVISORY_GATE");
+  if (target === "prod") {
+    const accepted = bound(bundle.staging, "staging");
+    require(accepted.actualTarget === "staging" &&
+      Object.entries(binding.staging).every(
+        ([key, value]) => value === accepted.environment?.[key],
+      ) &&
+      accepted.frontendCommit === plan.commit &&
+      accepted.backendCommit === plan.commit &&
+      accepted.status === "PASS" &&
+      accepted.ownerAcceptance === true &&
+      accepted.cleanupVerified === true, "STAGING_GATE");
+  }
+  const transitions = bundle.transitions ?? [];
+  const index = order.indexOf(operation);
+  require(Array.isArray(transitions) &&
+    transitions.length === index, "WRONG_ROLLOUT_ORDER_OR_REPLAY");
+  for (const [i, item] of transitions.entries()) {
+    const executed = bound(item, "transition");
+    require(executed.operation === order[i] &&
+      executed.status === "PASS" &&
+      executed.environment?.database === scope.database &&
+      sha64(executed.receiptSha256), "UNVERIFIED_TRANSITION");
+  }
+  if (["frontend", "observe"].includes(operation)) {
+    const build = bound(bundle.build, "build");
+    require(build.tree === plan.tree &&
+      build.targetType === "production" &&
+      build.renderService === scope.render &&
+      build.vercelProject === scope.vercel &&
+      build.database === scope.database &&
+      build.backendReady === true &&
+      sha64(build.assetSha256) &&
+      sha64(build.backendImageSha256) &&
+      build.frontendDeploymentId &&
+      build.backendDeploymentId, "WRONG_BUILD_OR_ENVIRONMENT");
+    if (operation === "observe") {
+      const observation = bound(bundle.observation, "observation");
+      require(observation.web === scope.web &&
+        observation.api === scope.api &&
+        observation.database === scope.database &&
+        observation.frontendId === build.frontendDeploymentId &&
+        observation.backendId === build.backendDeploymentId &&
+        observation.assetSha256 === build.assetSha256 &&
+        observation.tls === true &&
+        observation.health === 200 &&
+        observation.ready === 200 &&
+        observation.unauthenticated === 401 &&
+        observation.wrongOriginDenied === true &&
+        Number.isSafeInteger(observation.samples) &&
+        observation.samples >= 3 &&
+        observation.windowSeconds > 0 &&
+        observation.http5xx === 0 &&
+        observation.criticalErrors === 0 &&
+        observation.cleanupVerified === true, "POST_RELEASE_CHECK_FAILED");
+    }
+  }
+  return {
+    status: "PASS",
+    releaseId: plan.releaseId,
+    operation,
+    target,
+    commit: plan.commit,
+    tree: plan.tree,
+    planSha256: pinned,
+    at: new Date(now).toISOString(),
+  };
+}

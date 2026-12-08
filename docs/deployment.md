@@ -16,3 +16,7 @@ Vercel ve Render yapılandırmaları repo kökündedir. Public frontend değişk
 4. PRE kabulünden sonra PROD için ayrıca onay al. Bağımsız yedek/witness, alarm, gerçek restore, Auth ve TLS koşulları kapanmadan canlı trafik açılmaz.
 
 `/api/health` süreç sağlığını, `/api/ready` bağımlılık durumunu bildirir. Ayrıntılı operasyon görünümü ürün sahibi, canlı oturum ve MFA ister. AI davranışı ve sağlayıcı tanıları için [backend](backend.md) geçerlidir.
+
+## WF-01 yayın önkontrolü
+
+[Exact release doğrulayıcısı](architecture/engineering-workflow.md) plan, onay, bağımsız makbuz, ortam ve sıra kontrolü yapar. Git hizalaması için her iki Vercel projesinin etkili Git tetikleyicisi ve ilgili branch korumalarının doğrulanması gerekir.

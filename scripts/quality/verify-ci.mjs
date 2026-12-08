@@ -1,0 +1,36 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { readFileSync, realpathSync } from "node:fs";
+import { checkedSource } from "./checked-source.mjs";
+import { checkQuality, qualitySteps } from "./release-policy.mjs";
+import { sourceFingerprint } from "./run-policy.mjs";
+
+const report = JSON.parse(readFileSync(process.env.ATLAS_QUALITY_REPORT, "utf8"));
+const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const info = {
+  commit: git("rev-parse", "HEAD"),
+  tree: git("rev-parse", "HEAD^{tree}"),
+  clean: git("status", "--porcelain", "--untracked-files=all") === "",
+};
+const source = checkedSource(info, git, process.env);
+if (
+  !source.runId ||
+  report.commit !== info.commit ||
+  report.checkedBase !== source.base ||
+  report.checkedHead !== source.head ||
+  report.ciRun?.id !== source.runId ||
+  report.ciRun?.attempt !== source.attempt ||
+  !/^[a-f0-9]{64}$/.test(report.fingerprint)
+)
+  throw new Error("Checked source and quality report differ.");
+checkQuality(
+  report,
+  {
+    tree: info.tree,
+    lock: createHash("sha256").update(readFileSync("bun.lock")).digest("hex"),
+    sourceFingerprint: sourceFingerprint(realpathSync(process.cwd()), git),
+  },
+  [...qualitySteps, "ci-browser-install"],
+  "local",
+);
+console.log("PASS complete checked-tree CI record; release approval is a separate gate.");

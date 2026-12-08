@@ -28,7 +28,7 @@ export function credentialKinds(source) {
   }
   return [...new Set(kinds)];
 }
-export function workflowIssues(source) {
+export function workflowIssues(source, { atlasQuality = false } = {}) {
   const parsed = spawnSync(
     "bun",
     [
@@ -92,6 +92,55 @@ export function workflowIssues(source) {
         issues.push("checkout credentials must be disabled");
     }
   }
+  if (atlasQuality) {
+    const gate = workflow.jobs?.test;
+    const stages = gate?.steps ?? [];
+    const required = [
+      "bun install --frozen-lockfile",
+      "bun run quality:local --synthetic-schema --ci-browser-install",
+      "node scripts/quality/verify-ci.mjs",
+    ];
+    let previous = -1;
+    for (const command of required) {
+      const index = stages.findIndex((step) => step.run === command);
+      const conditional = stages[index]?.if;
+      if (
+        index <= previous ||
+        (index !== -1 &&
+          conditional !== undefined &&
+          !(command.endsWith("verify-ci.mjs") && /^\$\{\{ !cancelled\(\) \}\}$/.test(conditional)))
+      )
+        issues.push("required CI gate is missing, reordered or conditional");
+      previous = index;
+    }
+    if (
+      !gate ||
+      gate.if !== undefined ||
+      gate.needs ||
+      gate.strategy ||
+      !["push", "pull_request"].every(
+        (event) =>
+          Object.keys(events?.[event] ?? {}).join() === "branches" &&
+          [...events[event].branches].sort().join() === "atlas-staging,main",
+      )
+    )
+      issues.push("required check must run for each protected branch event");
+    const save = stages.find((step) => step.uses?.startsWith("actions/cache/save@"));
+    const restore = stages.find((step) => step.uses?.startsWith("actions/cache/restore@"));
+    if (
+      !save ||
+      !restore ||
+      [save, restore].some(
+        (step) =>
+          step.with?.path !== "~/.bun/install/cache" ||
+          step.with?.["restore-keys"] ||
+          !step.with?.key.includes("hashFiles('bun.lock', 'package.json', '.node-version')"),
+      ) ||
+      save.with.key !== restore.with.key ||
+      !save.if?.includes("github.event_name == 'push'")
+    )
+      issues.push("package cache provenance or write boundary is missing");
+  }
   return [...new Set(issues)];
 }
 
@@ -116,7 +165,10 @@ export function engineeringIssues(root, files) {
     const source = readFileSync(p, "utf8");
     for (const kind of credentialKinds(source)) check(file, kind);
     if (/^\.github\/workflows\/.*\.ya?ml$/.test(file))
-      for (const warning of workflowIssues(source)) check(file, warning);
+      for (const warning of workflowIssues(source, {
+        atlasQuality: file === ".github/workflows/saas-quality.yml",
+      }))
+        check(file, warning);
   }
   const read = (file) => readFileSync(join(root, file), "utf8");
   try {

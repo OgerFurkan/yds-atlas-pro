@@ -1,4 +1,5 @@
-import { lstatSync, realpathSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { lstatSync, readFileSync, realpathSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const safeEnvironment =
@@ -43,6 +44,17 @@ export function safeSource(root, name) {
   return path;
 }
 
+export function sourceFingerprint(root, git) {
+  const digest = createHash("sha256");
+  for (const name of sourcePaths(git("ls-files", "-z", "-co", "--exclude-standard").split("\0"))) {
+    const file = safeSource(root, name);
+    digest.update(name).update("\0");
+    if (file) digest.update(readFileSync(file));
+    digest.update("\0");
+  }
+  return digest.digest("hex");
+}
+
 export function browserInventory(report) {
   const tests = new Map();
   const projects = new Set(report.config?.projects?.map((project) => project.id));
@@ -52,7 +64,7 @@ export function browserInventory(report) {
         const key = JSON.stringify([spec.file, ...parents, spec.title, test.projectId, spec.id]);
         if (!spec.id || !spec.file || !projects.has(test.projectId) || tests.has(key))
           throw new Error("Invalid or duplicate browser test identity.");
-        tests.set(key, { test, title: spec.title });
+        tests.set(key, { test, title: spec.title, file: spec.file });
       }
     }
     for (const child of suite.suites ?? []) visit(child, [...parents, child.title]);

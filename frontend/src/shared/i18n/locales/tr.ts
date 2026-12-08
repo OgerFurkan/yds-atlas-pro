@@ -1,9 +1,11 @@
 /** Preserves translation names and existing i18next keys. */
+
+import { trAccountAi } from "./tr/accountAi";
 import { trCore } from "./tr/core";
 import { trDashboard } from "./tr/dashboard";
-import { trVocabulary } from "./tr/vocabulary";
-import { trAccountAi } from "./tr/accountAi";
+import { trDiscovery } from "./tr/discovery";
 import { trLearning } from "./tr/learning";
+import { trVocabulary } from "./tr/vocabulary";
 
 export const tr = {
   brand: trCore.brand,
@@ -13,12 +15,14 @@ export const tr = {
   settings: trCore.settings,
   status: trCore.status,
   dashboard: trDashboard.dashboard,
+  discovery: trDiscovery,
   goal: trDashboard.goal,
   streak: trDashboard.streak,
-  recentWord: trDashboard.recentWord,
   companion: trDashboard.companion,
   wordStatus: trVocabulary.wordStatus,
+  sentenceLookup: trVocabulary.sentenceLookup,
   taskIntro: trVocabulary.taskIntro,
+  accountData: trAccountAi.accountData,
   chat: trAccountAi.chat,
   auth: trAccountAi.auth,
   library: trVocabulary.library,

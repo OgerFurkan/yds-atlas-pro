@@ -13,14 +13,20 @@ const hiddenBackface: CSSProperties = {
 };
 
 const FACE_SIZE =
-  "relative col-start-1 row-start-1 flex min-h-[420px] min-w-0 flex-col overflow-hidden rounded-3xl border px-5 py-6 sm:min-h-[480px] sm:px-8 sm:py-8";
+  "lesson-card-face relative col-start-1 row-start-1 flex min-w-0 flex-col overflow-hidden rounded-3xl border px-5 py-4 sm:px-7 sm:py-5";
 
 const frontBackground = {
   background:
-    "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.15), transparent 55%), linear-gradient(153deg, #194561 0%, #113650 46%, #09263B 100%)",
+    "radial-gradient(circle at 50% 15%, rgba(255,255,255,0.15), transparent 55%), linear-gradient(145deg, #1d3652 0%, #162b43 52%, #122438 100%)",
 };
 
-export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: boolean }) {
+export function FlashcardFront({
+  word,
+  hidden,
+}: {
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr">;
+  hidden: boolean;
+}) {
   const { t } = useTranslation();
   return (
     <span
@@ -46,15 +52,15 @@ export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: bool
       />
 
       <span className="relative z-10 flex items-center justify-between gap-3">
-        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.20em] text-slate-100">
+        <span className="lesson-card-brand flex items-center gap-2 text-[11px] font-bold tracking-[0.20em] text-slate-100">
           <AtlasLogo className="size-7" /> ATLAS
         </span>
-        <span className="rounded-full border border-orange-200/35 bg-white/6 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-orange-100">
+        <span className="lesson-card-category rounded-full border border-orange-200/35 bg-white/6 px-3 py-1 text-[10px] font-semibold tracking-[0.16em] text-orange-100">
           YDS Pro
         </span>
       </span>
 
-      <span className="relative z-10 flex min-w-0 flex-1 flex-col items-center justify-center gap-5 py-8 text-center">
+      <span className="lesson-card-front-copy relative z-10 flex min-w-0 flex-1 flex-col items-center justify-center gap-4 py-5 text-center">
         <span className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.30em] text-blue-100/75">
           <span className="h-px w-5 bg-orange-300/70" />
           {t("game.cardTitle")}
@@ -70,7 +76,7 @@ export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: bool
         <span className="text-sm leading-6 text-[#C9DAE7]">{t("game.flipHint")}</span>
       </span>
 
-      <span className="relative z-10 flex items-center justify-between gap-3 border-t border-white/15 pt-5">
+      <span className="lesson-card-trim relative z-10 flex items-center justify-between gap-3 border-t border-white/15 pt-3">
         <span className="text-[10px] font-semibold uppercase tracking-[0.20em] text-blue-100/65">
           {t("brand.tagline")}
         </span>
@@ -82,7 +88,13 @@ export function FlashcardFront({ word, hidden }: { word: WordEntry; hidden: bool
   );
 }
 
-export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boolean }) {
+export function FlashcardBack({
+  word,
+  hidden,
+}: {
+  word: Pick<WordEntry, "word" | "meanings" | "partOfSpeech" | "cefr">;
+  hidden: boolean;
+}) {
   const { t } = useTranslation();
   const meaning = word.meanings.join(" · ");
   const hasCefr = word.cefr && word.cefr !== "Belirtilmedi";
@@ -108,15 +120,15 @@ export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boole
       />
 
       <span className="relative z-10 flex items-center justify-between gap-2">
-        <span className="flex items-center gap-2 text-[11px] font-bold tracking-[0.17em] text-atlas-navy">
+        <span className="lesson-card-brand flex items-center gap-2 text-[11px] font-bold tracking-[0.17em] text-atlas-navy">
           <AtlasLogo className="size-6" /> ATLAS
         </span>
-        <span className="flex items-center gap-1 rounded-full bg-atlas-orange-pale px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-atlas-orange-dark">
+        <span className="lesson-card-category flex items-center gap-1 rounded-full bg-atlas-orange-pale px-3 py-1 text-[10px] font-bold tracking-[0.12em] text-atlas-orange-dark">
           <Sparkles size={12} /> {t("game.cardTitle")}
         </span>
       </span>
 
-      <span className="relative z-10 mt-8 flex flex-col items-center gap-3 text-center">
+      <span className="lesson-card-back-term relative z-10 mt-4 flex flex-col items-center gap-2 text-center">
         <FittedWord
           text={word.word}
           maxSize={45}
@@ -124,8 +136,11 @@ export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boole
           className="font-display font-semibold leading-tight tracking-tight text-atlas-navy"
         />
         <span className="flex flex-wrap justify-center gap-2">
-          <Badge variant="outline" className="border-slate-200 bg-white/80 text-atlas-navy"
-            style={{ backgroundColor: "#ffffff", borderColor: "#cbd5e1", color: "#123b59" }}>
+          <Badge
+            variant="outline"
+            className="border-slate-200 bg-white/80 text-atlas-navy"
+            style={{ backgroundColor: "#ffffff", borderColor: "#cbd5e1", color: "#123b59" }}
+          >
             {formatWordType(word.partOfSpeech) || t("game.undefinedType")}
           </Badge>
           {hasCefr && (
@@ -140,33 +155,22 @@ export function FlashcardBack({ word, hidden }: { word: WordEntry; hidden: boole
         </span>
       </span>
 
-      <span className="relative z-10 my-6 flex items-center gap-3">
+      <span className="lesson-card-divider relative z-10 my-3 flex items-center gap-3">
         <span className="h-px flex-1 bg-slate-200" />
         <span className="size-1.5 rounded-full bg-atlas-orange" />
         <span className="h-px flex-1 bg-slate-200" />
       </span>
 
-      <span className="relative z-10 flex flex-1 flex-col items-center justify-center gap-3 text-center">
+      <span className="lesson-card-back-copy relative z-10 flex flex-1 flex-col items-center justify-center gap-2 text-center">
         <span className="text-[10px] font-bold uppercase tracking-[0.23em] text-slate-500">
           {t("game.turkishMeaning")}
         </span>
         <span className="w-full wrap-break-word text-[clamp(1.25rem,4.2vw,1.55rem)] font-semibold leading-[1.45]">
           {meaning || t("game.meaningMissing")}
         </span>
-        {word.usageNote && (
-          <span className="mt-3 w-full rounded-xl border border-slate-200 bg-white/75 px-4 py-3 text-left"
-            style={{ backgroundColor: "rgba(255,255,255,0.96)", borderColor: "#cbd5e1" }}>
-            <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-[0.13em] text-slate-600">
-              {t("game.usageNote")}
-            </span>
-            <span className="block wrap-break-word text-sm leading-6 text-slate-700">
-              {word.usageNote}
-            </span>
-          </span>
-        )}
       </span>
 
-      <span className="relative z-10 mt-7 flex items-center justify-between gap-3 border-t border-slate-200 pt-5">
+      <span className="lesson-card-trim relative z-10 mt-3 flex items-center justify-between gap-3 border-t border-slate-200 pt-3">
         <span className="text-[10px] font-semibold uppercase tracking-[0.16em] text-slate-500">
           {t("game.cardFooter")}
         </span>

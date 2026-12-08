@@ -55,16 +55,47 @@ export function GuidedTour({
       const popover = document.querySelector<HTMLElement>(".driver-popover.atlas-guide");
       if (popover) {
         popover.dataset.guideStep = step.id;
-        // The callout stays away from the target's clickable centre, including
-        // wide cards and targets moved by the user's scroll position.
-        const above = rect.top + rect.height / 2 >= window.innerHeight / 2;
+        const gap = 14;
+        const top = Math.max(
+          gap,
+          (document.querySelector("header.sticky")?.getBoundingClientRect().bottom ?? 0) + gap,
+        );
+        const bottom = window.innerHeight - gap;
+        const width = Math.min(336, window.innerWidth - 2 * gap);
+        const height = Math.min(popover.scrollHeight, 244);
+        const rightSpace = window.innerWidth - rect.right - 2 * gap;
+        const leftSpace = rect.left - 2 * gap;
+        let x = Math.max(
+          gap,
+          Math.min(window.innerWidth - width - gap, rect.left + (rect.width - width) / 2),
+        );
+        let y = Math.max(top, rect.bottom + gap);
+        let available = bottom - y;
+        if (rightSpace >= width || leftSpace >= width) {
+          x = rightSpace >= width ? rect.right + gap : rect.left - gap - width;
+          y = Math.max(top, Math.min(rect.top, bottom - height));
+          available = bottom - y;
+        } else if (available < height && rect.top - top - gap > available) {
+          const above = rect.top - top - gap;
+          y = rect.top - gap - Math.min(height, above);
+          available = above;
+        }
+        if (available < 112) {
+          // Tall targets need their primary action visible even when the entire spotlight fills a phone.
+          const action = step.actionTarget ? document.querySelector(step.actionTarget) : null;
+          const actionRect = action?.getBoundingClientRect() ?? rect;
+          y = actionRect.bottom + 132 < bottom ? actionRect.bottom + gap : top;
+          available = Math.max(110, actionRect.top - y - gap, bottom - y < 112 ? 0 : 112);
+        }
         Object.assign(popover.style, {
           position: "fixed",
-          left: "auto",
-          right: window.innerWidth < 640 ? "14px" : "20px",
-          top: above ? "14px" : "auto",
-          bottom: above ? "auto" : "14px",
-          maxHeight: `${Math.min(380, window.innerHeight * 0.42)}px`,
+          left: x + "px",
+          right: "auto",
+          top: y + "px",
+          bottom: "auto",
+          width: width + "px",
+          maxHeight: Math.max(110, Math.min(244, available)) + "px",
+          overflowY: "auto",
         });
       }
       const actionElement = step.actionTarget

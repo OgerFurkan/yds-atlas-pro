@@ -21,7 +21,7 @@ export const playGuide: GuideStep[] = [
     target: "#word-information",
     title: "Kelimeyi tanı",
     description:
-      "Başlığın altında kelime türü ve seviyesi bulunur. Verb fiil, Noun isim demektir. Türkçe anlamın altındaki not, kelimenin hangi anlamda kullanıldığını açıklar.",
+      "Başlığın altında kelime türü ve seviyesi bulunur. Verb fiil, Noun isim demektir. Türkçe karşılığı kartın altında yer alır.",
   },
   {
     id: "turn-front",
@@ -36,7 +36,7 @@ export const playGuide: GuideStep[] = [
     target: "#atlas-card-flip",
     title: "Arka yüzü yeniden aç",
     description:
-      "Tekrar tıkla ve anlamı aç. Bir kez keşfettiğin kelimenin telaffuzu ve örneği kartın altında kalır.",
+      "Tekrar tıkla ve anlamı aç. Bu kelimenin telaffuz seçeneklerine kartın altından ulaşabilirsin.",
     action: true,
   },
   {
@@ -47,13 +47,6 @@ export const playGuide: GuideStep[] = [
     description:
       "UK veya US düğmesine tıkla ve kelimeyi sonuna kadar dinle. Oynatırken düğme durdurma kontrolüne dönüşür. Ses tamamlandığında rehber devam edecek.",
     action: true,
-  },
-  {
-    id: "example",
-    target: "#word-example",
-    title: "İngilizce ve Türkçe birlikte",
-    description:
-      "Odak kelime hem İngilizce örnekte hem Türkçe karşılığında kalın ve eğik yazılır. İki cümleyi karşılaştırarak kelimenin bu bağlamdaki kullanımını düşün.",
   },
   {
     id: "next-card",

@@ -1,7 +1,15 @@
-import { ArrowUpRight, CircleCheck, Plus, Play, RotateCcw } from "lucide-react";
-import { Button } from "@/shared/ui/button";
+import { ArrowUpRight, CircleHelp, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
-import type { DailyGroup } from "../model/daily-groups";
+import { cn } from "@/shared/lib/utils";
+import { Button } from "@/shared/ui/button";
+import { NumberTicker } from "@/shared/ui/number-ticker";
+import { Popover, PopoverContent, PopoverTrigger } from "@/shared/ui/popover";
+import { Progress } from "@/shared/ui/progress";
+import { Spinner } from "@/shared/ui/spinner";
+import { type DailyGroup, missingStudyContent, reviewableWords } from "../model/daily-groups";
+import type { DayStudyState } from "../model/day-study-state";
+import { DayStudyButton, DayStudyStatusText } from "./day-study-action";
 
 export function DailyGroupCard({
   group,
@@ -9,98 +17,230 @@ export function DailyGroupCard({
   onOpen,
   onStudy,
   onReview,
+  onClear,
+  busy,
+  studyState,
+  healthIssue,
+  onComplete,
+  canCompleteContent,
+  canGenerate,
+  preparationProgress,
+  preparationNotice,
 }: {
   group: DailyGroup;
   targetSize: number;
   onOpen: (day: number) => void;
   onStudy: (group: DailyGroup) => void;
   onReview: (group: DailyGroup) => void;
+  onClear: (day: number) => void;
+  busy: boolean;
+  studyState: DayStudyState;
+  healthIssue?: string;
+  onComplete?: (group: DailyGroup) => void;
+  canCompleteContent: boolean;
+  canGenerate: boolean;
+  preparationProgress?: { ready: number; total: number };
+  preparationNotice?: string;
 }) {
-  const { t } = useTranslation();
-  const isEmpty = group.total === 0;
-  const isDone = group.total > 0 && group.learned === group.total;
-  const percentage = group.total ? Math.round(group.progress * 100) : 0;
-
-  if (isEmpty) {
-    return (
-      <button
-        type="button"
-        onClick={() => onOpen(group.day)}
-        className="group flex min-h-28 flex-col justify-between gap-4 rounded-2xl border border-dashed border-border bg-card/40 p-4 text-left transition-colors hover:border-[#f27637] hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#f27637]"
-        aria-label={t("library.daily.manage.emptyCardAria", { day: group.day })}
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-muted-foreground">{t("library.daily.manage.dayCardLabel", { day: group.day })}</span>
-          <Plus size={18} className="text-muted-foreground transition-colors group-hover:text-[#f27637]" />
-        </div>
-        <span className="text-sm font-semibold text-foreground">{t("library.daily.manage.addToEmptyCard")}</span>
-      </button>
-    );
-  }
-
+  const { t, i18n } = useTranslation();
+  const statusId = useId();
+  const completableCount = group.words.filter(
+    (word) => !word.lexicon && missingStudyContent(word).length > 0,
+  ).length;
+  const empty = group.total === 0;
+  const done = !empty && group.learned === group.total;
+  const day = i18n.language.startsWith("tr")
+    ? group.day + ". Gün"
+    : t("library.daily.manage.dayCardLabel", { day: group.day });
+  const remaining = group.total - group.learned;
+  const progress = preparationProgress ?? { ready: group.playable, total: remaining };
+  const available = t("library.daily.manage.preparedCount", progress);
   return (
-    <article className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground shadow-sm transition-shadow hover:shadow-md">
-      <button
-        type="button"
-        onClick={() => onOpen(group.day)}
-        className="flex w-full flex-col gap-3 px-4 pt-4 pb-3 text-left transition-colors hover:bg-muted/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#f27637] sm:px-5"
-        aria-label={t("library.daily.manage.filledCardAria", { day: group.day, count: group.total })}
-      >
-        <div className="flex w-full items-center justify-between gap-3">
-          <span className="text-xs font-bold tracking-wider text-muted-foreground">{t("library.daily.manage.dayCardLabel", { day: group.day })}</span>
-          <span
-            className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
-              isDone ? "bg-emerald-500/10 text-emerald-600" : "bg-[#f27637]/10 text-[#d85b20]"
-            }`}
-          >
-            {isDone ? t("library.daily.manage.completed") : t("library.daily.manage.wordTarget", { count: group.total, target: targetSize })}
-          </span>
-        </div>
-        <div className="flex w-full items-end justify-between gap-3">
-          <div>
-            <strong className="block text-2xl leading-none text-foreground">
-              {group.learned}<span className="text-base font-medium text-muted-foreground">/{group.total}</span>
-            </strong>
-            <span className="mt-1 block text-xs text-muted-foreground">{t("library.daily.manage.learnedWord")}</span>
-          </div>
-          <ArrowUpRight size={19} className="text-muted-foreground" />
-        </div>
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className={`h-full rounded-full ${isDone ? "bg-emerald-500" : "bg-[#f27637]"}`}
-            style={{ width: `${percentage}%` }}
-          />
-        </div>
-        <p className="w-full truncate text-xs text-muted-foreground">
-          {group.words.slice(0, 4).map((word) => word.word).join(" · ")}
-          {group.total > 4 ? ` · +${group.total - 4}` : ""}
-        </p>
-      </button>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-4 py-2.5 sm:px-5">
-        <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-          <span className="font-semibold text-orange-600">{t("library.daily.manage.hardCount", { count: group.hard })}</span>
-          <span>·</span><span>{t("library.daily.manage.reviewCount", { count: group.review })}</span>
-          <span>·</span><span className="text-emerald-600">{t("library.daily.manage.learnedCount", { count: group.learned })}</span>
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-        <Button
+    <article
+      data-day-card={group.day}
+      data-day-state={preparationProgress ? "preparing" : studyState}
+      className={cn(
+        "relative isolate grid h-[17rem] min-w-0 grid-rows-[auto_minmax(0,1fr)_auto] rounded-2xl border border-border bg-card text-card-foreground transition-colors",
+        empty ? "border-dashed bg-card/45" : "hover:border-ring/55",
+      )}
+    >
+      <header className="flex min-w-0 items-center justify-between gap-3 px-4 pt-3">
+        <button
+          id={"daily-day-" + group.day + "-open"}
           type="button"
-          size="sm"
-          title={group.playable === 0 ? t("library.daily.manage.noReadyTitle") : undefined}
-          className="min-h-8 shrink-0 px-3"
-          onClick={() => onStudy(group)}
-          aria-label={t("library.daily.manage.studyCardAria", { day: group.day })}
+          disabled={busy}
+          onClick={() => onOpen(group.day)}
+          aria-haspopup="dialog"
+          aria-label={t(
+            empty ? "library.daily.manage.emptyCardAria" : "library.daily.manage.filledCardAria",
+            { day: group.day, count: group.total },
+          )}
+          className="flex min-h-10 min-w-0 items-center gap-2 rounded-md text-left font-semibold tracking-tight hover:text-atlas-blue focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
         >
-          {isDone ? <CircleCheck size={14} /> : <Play size={14} />}
-          {t("library.daily.manage.study")}
-        </Button>
-        <Button type="button" size="sm" variant="outline" className="min-h-8 shrink-0 px-3"
-          aria-label={t("library.daily.manage.reviewCardAria", { day: group.day })}
-          onClick={() => onReview(group)}>
-          <RotateCcw size={14} /> {t("library.daily.manage.review")}
-        </Button>
-        </div>
+          {day}{" "}
+          <ArrowUpRight size={15} aria-hidden="true" className="shrink-0 text-muted-foreground" />
+          {!busy && (
+            <span aria-hidden="true" className="absolute inset-0 z-10 cursor-pointer rounded-2xl" />
+          )}
+        </button>
+        {!empty && (
+          <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+            {t("library.daily.manage.wordTarget", { count: group.total, target: targetSize })}
+          </span>
+        )}
+        {!empty && (
+          <Button
+            id={"daily-day-" + group.day + "-remove"}
+            size="icon"
+            variant="ghost"
+            aria-label={t("library.daily.manage.clearDayTitle", { day: group.day })}
+            className="relative z-20 size-10 shrink-0 text-muted-foreground hover:text-destructive"
+            disabled={busy}
+            onClick={() => onClear(group.day)}
+          >
+            <Trash2 size={15} aria-hidden="true" />
+          </Button>
+        )}
+      </header>
+
+      <div className="min-w-0 px-4 pt-2">
+        {empty ? (
+          <p className="pt-3 text-sm leading-6 text-muted-foreground">
+            {t("library.daily.manage.addToEmptyCard")}
+          </p>
+        ) : (
+          <>
+            <div className="flex items-baseline justify-between gap-2">
+              <div className="text-[1.6rem] font-semibold leading-tight tracking-tight tabular-nums">
+                <NumberTicker value={group.learned} locale={i18n.language} changesOnly />
+                <span className="text-sm font-medium text-muted-foreground">
+                  {" / "}
+                  <NumberTicker value={group.total} locale={i18n.language} changesOnly />
+                </span>
+              </div>
+              <span className="text-right text-xs text-muted-foreground">
+                {t(done ? "library.daily.manage.completed" : "library.daily.manage.learnedWord")}
+              </span>
+            </div>
+            <Progress
+              value={Math.round(group.progress * 100)}
+              aria-label={t("library.daily.manage.learnedWord")}
+              className="mt-2 h-1.5"
+            />
+            <p className="mt-2 truncate text-xs text-muted-foreground">
+              {group.words
+                .slice(0, 4)
+                .map(({ word }) => word)
+                .join(" · ")}
+              {group.total > 4 ? " · +" + (group.total - 4) : ""}
+            </p>
+            <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+              <span>{t("library.daily.manage.hardCount", { count: group.hard })}</span>
+              <span>{t("library.daily.manage.reviewCount", { count: group.review })}</span>
+            </div>
+          </>
+        )}
       </div>
+
+      <footer className="min-w-0 space-y-2 border-t border-border px-4 py-3">
+        {empty ? (
+          <Button
+            variant="outline"
+            className="relative z-20 min-h-10 w-full"
+            disabled={busy}
+            onClick={() => onOpen(group.day)}
+          >
+            <Plus size={15} aria-hidden="true" />
+            {t("library.daily.manage.addToEmptyCard")}
+          </Button>
+        ) : (
+          <>
+            <div className="flex h-7 min-w-0 items-center justify-between gap-2">
+              <span id={statusId} className="sr-only">
+                <DayStudyStatusText group={group} state={studyState} issue={healthIssue} />
+              </span>
+              {studyState === "ready" && !preparationNotice && !preparationProgress ? (
+                <span className="truncate text-xs font-semibold text-atlas-green">{available}</span>
+              ) : (
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <button
+                      type="button"
+                      aria-describedby={statusId}
+                      className="relative z-20 inline-flex min-w-0 items-center gap-1.5 rounded-md py-1 text-xs font-semibold text-atlas-navy focus-visible:outline-2 focus-visible:outline-ring"
+                    >
+                      {preparationProgress ? (
+                        <Spinner aria-hidden="true" />
+                      ) : (
+                        <CircleHelp size={14} aria-hidden="true" />
+                      )}
+                      <span className="truncate">{available}</span>
+                    </button>
+                  </PopoverTrigger>
+                  <PopoverContent
+                    align="start"
+                    sideOffset={8}
+                    className="max-h-[min(60dvh,22rem)] w-[min(20rem,calc(100vw-2rem))] overflow-auto text-sm"
+                  >
+                    <DayStudyStatusText group={group} state={studyState} issue={healthIssue} />
+                    {preparationNotice && (
+                      <p
+                        role="status"
+                        className="mt-2 whitespace-pre-wrap break-words text-muted-foreground"
+                      >
+                        {preparationNotice}
+                      </p>
+                    )}
+                  </PopoverContent>
+                </Popover>
+              )}
+              {canCompleteContent && completableCount > 0 && (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={busy}
+                  className="relative z-20 min-w-0 shrink px-1 text-xs"
+                  onClick={() => onComplete?.(group)}
+                >
+                  <span className="truncate">
+                    {t(
+                      canGenerate
+                        ? "library.daily.manage.completeMissing"
+                        : "library.daily.manage.completeFromShared",
+                      { count: completableCount },
+                    )}
+                  </span>
+                </Button>
+              )}
+            </div>
+            <div className="grid min-w-0 grid-cols-2 gap-2">
+              <DayStudyButton
+                id={`daily-day-${group.day}-study`}
+                opensPicker
+                state={studyState}
+                day={group.day}
+                describe={statusId}
+                size="sm"
+                disabled={busy}
+                className="relative z-20 min-h-10 min-w-0 whitespace-normal px-2 text-xs disabled:pointer-events-auto"
+                onClick={() => onStudy(group)}
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={busy || !reviewableWords(group).length}
+                className="relative z-20 min-h-10 min-w-0 whitespace-normal px-2 text-xs disabled:pointer-events-auto"
+                aria-label={t("library.daily.manage.reviewCardAria", { day: group.day })}
+                onClick={() => onReview(group)}
+              >
+                <RotateCcw size={14} aria-hidden="true" />
+                {t("library.daily.manage.review")}
+              </Button>
+            </div>
+          </>
+        )}
+      </footer>
     </article>
   );
 }

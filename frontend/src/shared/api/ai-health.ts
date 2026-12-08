@@ -9,6 +9,7 @@ const aiHealthSchema = z.object({
   status: z.literal("ok"),
   databaseConfigured: z.boolean(),
   aiConfigured: z.boolean(),
+  aiAvailability: z.enum(["not-configured", "temporarily-unavailable", "unverified"]).optional(),
   ai: z
     .object({
       configured: z.boolean(),
@@ -33,6 +34,7 @@ export async function fetchAiHealth(signal?: AbortSignal): Promise<AiHealth> {
   let response: Response;
   try {
     response = await fetch(`${base}/api/health`, {
+      cache: "no-store",
       headers: { Accept: "application/json" },
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     });

@@ -1,5 +1,7 @@
 @import "tailwindcss";
 @import "./app/styles/onboarding.css";
+@import "./app/styles/atlas-surfaces.css";
+@import "./app/styles/atlas-motion.css";
 @import "@fontsource/dm-sans/400.css";
 @import "@fontsource/dm-sans/500.css";
 @import "@fontsource/dm-sans/600.css";
@@ -7,7 +9,18 @@
 @import "@fontsource/fraunces/500.css";
 @import "@fontsource/fraunces/600.css";
 
+@custom-variant chat-wide {
+  @media (min-width: 40rem) and (min-height: 37.5rem), (min-width: 60rem),
+    (min-width: 40rem) and (pointer: fine), (min-width: 40rem) and (pointer: none) {
+    @slot;
+  }
+}
+
 :root {
+  --atlas-step-complete: #16634a;
+  --sentence-primary: #1d4ed8;
+  --sentence-inspected: #9a3412;
+  --sentence-highlight: #ffedd5;
   font-family: "DM Sans", sans-serif;
   color: var(--color-foreground);
   background: var(--color-background);
@@ -21,13 +34,17 @@
 
 html[data-theme="dark"] {
   color-scheme: dark;
+  --atlas-step-complete: #a7dcc3;
+  --sentence-primary: #7cb5ff;
+  --sentence-inspected: #ffba70;
+  --sentence-highlight: #482d22;
   --color-background: #111b22;
   --color-foreground: #e8eef1;
   --color-card: #17252e;
   --color-card-foreground: #e8eef1;
   --color-popover: #17252e;
   --color-popover-foreground: #e8eef1;
-  --color-primary: #3184ad;
+  --color-primary: #246d91;
   --color-primary-foreground: #ffffff;
   --color-secondary: #263b47;
   --color-secondary-foreground: #e8eef1;
@@ -57,7 +74,7 @@ html[data-theme="dark"] {
 
 @theme {
   --animate-guide-tap: guide-tap 1.4s ease-in-out infinite;
-  --color-background: #f5f6f7;
+  --color-background: #f5f4ef;
   --color-foreground: #17212b;
   --color-card: #ffffff;
   --color-card-foreground: #17212b;
@@ -72,7 +89,7 @@ html[data-theme="dark"] {
   --color-accent: #fff1e9;
   --color-accent-foreground: #123b59;
   --color-destructive: #b93832;
-  --color-border: #e2e8f0;
+  --color-border: #d9dedc;
   --color-input: #cbd5e1;
   --color-ring: #2876a6;
   --radius-sm: 0.375rem;
@@ -82,9 +99,9 @@ html[data-theme="dark"] {
   --color-atlas-ink: #17212b;
   --color-atlas-muted: #536777;
   --color-atlas-quiet: #61717e;
-  --color-atlas-line: #e6e9e9;
+  --color-atlas-line: #d9dedc;
   --color-atlas-paper: #ffffff;
-  --color-atlas-canvas: #f5f6f7;
+  --color-atlas-canvas: #f5f4ef;
   --color-atlas-orange: #f27637;
   --color-atlas-orange-dark: #d65b24;
   --color-atlas-orange-pale: #fff1e9;
@@ -93,6 +110,7 @@ html[data-theme="dark"] {
   --color-atlas-blue-pale: #e9f2f7;
   --color-atlas-green: #358267;
   --color-atlas-green-pale: #eaf5ef;
+  --shadow-atlas: 0 1px 2px #1026350a, 0 7px 24px #10263509;
   --font-display: "Fraunces", Georgia, serif;
   --font-sans: "DM Sans", sans-serif;
 }
@@ -113,7 +131,6 @@ html[data-theme="dark"] {
     border-color: var(--color-border);
   }
   body {
-    min-width: 320px;
     min-height: 100vh;
     margin: 0;
     background: var(--color-background);
@@ -313,29 +330,6 @@ html[data-theme="dark"] .atlas-card-back .bg-white\/75 {
   background-color: #fff;
 }
 
-.goal-hero__eyebrow,
-.goal-hero__title,
-.goal-hero__accent,
-.goal-hero__progress {
-  color: #123b59;
-}
-
-.goal-hero__description {
-  color: #503a2c;
-}
-
-.goal-hero__edit {
-  color: #123b59;
-}
-
-.goal-hero__start {
-  background-color: #123b59;
-}
-
-.goal-hero__start:hover {
-  background-color: #0c2e46;
-}
-
 .auth-brand {
   background: linear-gradient(145deg, #123b59 0%, #0c2e46 60%, #09263b 100%);
 }
@@ -354,4 +348,60 @@ html[data-theme="dark"] .library-word-card {
 
 html[data-theme="dark"] .library-word-card:hover {
   border-color: #ff955d;
+}
+
+.atlas-sentence-word {
+  display: inline;
+  padding: 0;
+  border-radius: 0.15rem;
+  font: inherit;
+  color: inherit;
+}
+.atlas-sentence-word[data-headword="true"] {
+  color: var(--sentence-primary);
+  font-weight: 700;
+}
+.atlas-sentence-word[data-inspected="true"] {
+  color: var(--sentence-inspected);
+  background: var(--sentence-highlight);
+  text-decoration: underline;
+  text-underline-offset: 0.16em;
+}
+.atlas-sentence-word:focus-visible {
+  outline: 2px solid var(--sentence-primary);
+  outline-offset: 2px;
+}
+
+.atlas-tooltip-boundary {
+  position: fixed;
+  inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  pointer-events: none;
+  visibility: hidden;
+}
+.atlas-tooltip-title {
+  color: var(--sentence-inspected);
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.atlas-tooltip-close {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  margin: -0.25rem -0.5rem -0.25rem 0;
+  border-radius: 0.5rem;
+  font-size: 1.25rem;
+  color: var(--color-muted-foreground);
+}
+.atlas-tooltip-close:hover,
+.atlas-tooltip-close:focus-visible {
+  background: var(--color-muted);
+}
+.atlas-tooltip-audio {
+  min-height: 2rem;
+  border-radius: 0.5rem;
+  padding-inline: 0.625rem;
+  box-shadow: none;
+  font-size: 0.75rem;
 }

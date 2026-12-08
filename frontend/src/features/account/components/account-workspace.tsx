@@ -1,93 +1,191 @@
-﻿import type { AccountState } from "@yds-atlas/shared";
-import { LoaderCircle } from "lucide-react";
+﻿import { LoaderCircle } from "lucide-react";
 import type { ReactNode } from "react";
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { z } from "zod";
+import { readSession } from "@/features/learning-game/task-storage";
+import { withLocalWordWrite } from "@/features/word-library/api/local-word-repository";
 import { supabase } from "@/shared/api/supabase-client";
-import { setStorageScope } from "@/shared/lib/storage-scope";
+import { readStoredText } from "@/shared/lib/storage";
+import { storageKeys } from "@/shared/lib/storage-keys";
+import { setStorageScope, storageGeneration } from "@/shared/lib/storage-scope";
 import { Button } from "@/shared/ui/button";
 import { createAccountApi } from "../api/account-api";
-import { cacheAccount } from "../model/account-cache";
+import {
+  type AccountBootstrap,
+  adoptRemoteSession,
+  bootstrapAccount,
+} from "../model/account-cache";
 export function AccountWorkspace({
   userId,
   children,
+  loadingFallback,
 }: {
+  loadingFallback?: ReactNode;
   userId: string | null;
   children: (
     api: ReturnType<typeof createAccountApi> | null,
-    initial: AccountState | null,
+    initial: AccountBootstrap | null,
+    draftNotice: ReactNode,
   ) => ReactNode;
 }) {
-  const api = useMemo(() => (userId ? createAccountApi(userId) : null), [userId]);
-  const [initial, setInitial] = useState<AccountState | null>(null);
-  const [ready, setReady] = useState(!userId);
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState(0);
+  const { t, i18n } = useTranslation();
   setStorageScope(userId);
+  const api = useMemo(() => (userId ? createAccountApi(userId) : null), [userId]);
+  const [initial, setInitial] = useState<AccountBootstrap | null>(null);
+  const [ready, setReady] = useState(!userId);
+  const [workspaceVersion, setWorkspaceVersion] = useState(0);
+  const [resolving, setResolving] = useState(false);
+  const [draftError, setDraftError] = useState(false);
+  const [error, setError] = useState("");
+  const [loadingRequested, setLoadingRequested] = useState(true);
   useEffect(() => {
-    if (!api) return;
+    if (!api || !userId || !loadingRequested) return;
     let active = true;
-    void api
-      .load()
-      .then((state) => {
+    const load = async () => {
+      const before = readStoredText(storageKeys.gameSession);
+      const draft = z.uuid().safeParse(readSession()?.id);
+      const state = await api.load(draft.data);
+      return { before, state };
+    };
+    void load()
+      .then(async ({ before, state }) => {
         if (!active) return;
-        cacheAccount(state, true, userId);
-        setInitial(state);
+        const initial = await withLocalWordWrite(() => {
+          if (active)
+            return bootstrapAccount(
+              state,
+              before === readStoredText(storageKeys.gameSession),
+              userId,
+            );
+        });
+        if (!active || !initial) return;
+        setInitial(initial);
+        setWorkspaceVersion((version) => version + 1);
+        setDraftError(false);
         setReady(true);
         setError("");
       })
       .catch((error) => {
         if (active) setError(error instanceof Error ? error.message : "Hesap yüklenemedi.");
+      })
+      .finally(() => {
+        if (active) setLoadingRequested(false);
       });
     return () => {
       active = false;
     };
-  }, [api, retry, userId]);
+  }, [api, loadingRequested, userId]);
+  if (!ready && !error && loadingFallback) return loadingFallback;
   if (!ready)
     return (
-      <main className="mx-auto flex min-h-dvh max-w-xl flex-col items-center justify-center gap-4 px-5 py-12 text-center">
-        <img
-          src="/brand/atlas-mascot.png"
-          alt=""
-          className="h-44 w-44 object-contain sm:h-56 sm:w-56"
-        />
-        {!error && (
-          <LoaderCircle
-            aria-hidden="true"
-            className="size-8 animate-spin text-atlas-orange motion-reduce:animate-none"
-          />
-        )}
-        <h1 className="text-xl font-bold text-atlas-navy">
-          {error ? "Hesabın yüklenemedi" : "Hesabın hazırlanıyor"}
-        </h1>
-        <p role="status" className="text-sm text-slate-600">
-          {error || "Kelimelerin ve ilerlemen yükleniyor…"}
-        </p>
-        {error && (
-          <div className="flex justify-center gap-2">
-            <Button
-              onClick={() => {
-                setError("");
-                setRetry((value) => value + 1);
-              }}
-            >
-              Yeniden dene
-            </Button>
-            <Button
-              variant="outline"
-              onClick={async () => {
-                try {
-                  const result = await supabase?.auth.signOut({ scope: "local" });
-                  if (result?.error) setError("Çıkış yapılamadı.");
-                } catch {
-                  setError("Çıkış yapılamadı.");
-                }
-              }}
-            >
-              Çıkış yap
-            </Button>
-          </div>
-        )}
+      <main className="grid min-h-dvh place-items-center bg-atlas-canvas px-4 py-8 text-center">
+        <div className="flex w-full max-w-md flex-col items-center gap-4 rounded-2xl border border-border bg-card p-5 sm:p-8">
+          <img src="/brand/atlas-library-total.webp" alt="" className="size-24 object-contain" />
+          {!error && (
+            <LoaderCircle
+              aria-hidden="true"
+              className="size-8 animate-spin text-atlas-orange motion-reduce:animate-none"
+            />
+          )}
+          <h1 className="text-xl font-bold text-atlas-navy">
+            {t(error ? "dashboard.accountError" : "dashboard.accountLoading")}
+          </h1>
+          <p
+            role={error ? "alert" : "status"}
+            className="text-sm leading-relaxed text-muted-foreground"
+          >
+            {error
+              ? i18n.resolvedLanguage === "en"
+                ? t("dashboard.accountErrorDescription")
+                : error
+              : t("dashboard.accountLoadingDescription")}
+          </p>
+          {error && (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button
+                onClick={() => {
+                  setError("");
+                  setLoadingRequested(true);
+                }}
+              >
+                {t("dashboard.retry")}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    const result = await supabase?.auth.signOut({ scope: "local" });
+                    if (result?.error) setError("Çıkış yapılamadı.");
+                  } catch {
+                    setError("Çıkış yapılamadı.");
+                  }
+                }}
+              >
+                {t("dashboard.accountSignOut")}
+              </Button>
+            </div>
+          )}
+        </div>
       </main>
     );
-  return children(api, initial);
+  const conflict = initial?.sessionConflict;
+  async function resolveDraft() {
+    if (!api || !userId || !conflict || !window.confirm(t("dashboard.draftConfirm"))) return;
+    const generation = storageGeneration();
+    setResolving(true);
+    try {
+      const state = await api.load();
+      if (
+        state.session?.snapshot.id !== conflict.id ||
+        state.session.revision !== conflict.revision
+      )
+        throw new Error("Cloud session changed.");
+      await withLocalWordWrite(() => {
+        if (storageGeneration() !== generation) throw new Error("Account changed.");
+        adoptRemoteSession(userId, conflict.raw, state);
+      });
+      setInitial(state);
+      setDraftError(false);
+      setWorkspaceVersion((version) => version + 1);
+    } catch {
+      setDraftError(true);
+    } finally {
+      setResolving(false);
+    }
+  }
+  const draftNotice = conflict && (
+    <section className="mb-4 space-y-2 rounded-xl border border-border bg-card p-4">
+      <p role="status" className="text-sm font-semibold">
+        {t("dashboard.draftConflict")}
+      </p>
+      <p className="text-sm text-muted-foreground">{t("dashboard.draftConflictDescription")}</p>
+      {(draftError || error) && (
+        <p role="alert" className="text-sm text-muted-foreground">
+          {t("dashboard.draftResolveError")}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={resolving || loadingRequested || draftError || !!error}
+          onClick={() => void resolveDraft()}
+        >
+          {t("dashboard.draftAdopt")}
+        </Button>
+        {(draftError || error) && (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={loadingRequested}
+            onClick={() => setLoadingRequested(true)}
+          >
+            {t("dashboard.retry")}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+  return <Fragment key={workspaceVersion}>{children(api, initial, draftNotice)}</Fragment>;
 }

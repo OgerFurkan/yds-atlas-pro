@@ -19,7 +19,7 @@ try {
     trust,
   });
   writeFileSync(output, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
-  console.log("PASS verifier receipt created; provider operations were not run.");
+  console.log("PASS evidence validated; authorization NONE; no provider operation ran.");
 } catch (error) {
   console.error(
     /^[A-Z][A-Z0-9_]+$/.test(error.message) ? error.message : "RELEASE_VALIDATION_BLOCKED",

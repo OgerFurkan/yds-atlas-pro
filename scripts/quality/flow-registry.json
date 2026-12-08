@@ -14,6 +14,7 @@
         "file": "tests/frontend/e2e/ui-regressions.spec.ts",
         "title": "appearance and language preferences persist and library cards stay distinct in dark mode",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "appearance and language preferences persist and library cards stay distinct in dark mode",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -23,6 +24,7 @@
         "file": "tests/frontend/e2e/ui-regressions.spec.ts",
         "title": "a cold offline navigation cannot load the uncached web app",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "a cold offline navigation cannot load the uncached web app",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -89,6 +91,7 @@
         "file": "tests/frontend/e2e/learning-flow.spec.ts",
         "title": "single and bulk imports normalize words, review spelling and skip duplicates",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "single and bulk imports normalize words, review spelling and skip duplicates",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -98,6 +101,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "six confirmed legacy words auto-upgrade on opening the library, preserving examples and scores",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "six confirmed legacy words auto-upgrade on opening the library, preserving examples and scores",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -126,6 +130,7 @@
         "file": "tests/frontend/e2e/day-review.spec.ts",
         "title": "library deletes 500 or fewer guest words and refuses 501 without truncation",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "library deletes 500 or fewer guest words and refuses 501 without truncation",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -166,6 +171,7 @@
         "file": "tests/frontend/e2e/day-review.spec.ts",
         "title": "clearing a day survives reload while library words and scores stay in place",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "clearing a day survives reload while library words and scores stay in place",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -204,6 +210,7 @@
         "file": "tests/frontend/contracts/day-study.spec.ts",
         "title": "day picker completes Hello, Hi and Consolidate after fresh AI health and retries only gaps",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "day picker completes Hello, Hi and Consolidate after fresh AI health and retries only gaps",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -213,6 +220,7 @@
         "file": "tests/frontend/contracts/day-study.spec.ts",
         "title": "a 502 after saving one word leaves partial progress visible and retry opens the same day",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "a 502 after saving one word leaves partial progress visible and retry opens the same day",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -239,6 +247,7 @@
         "file": "tests/frontend/contracts/day-study.spec.ts",
         "title": "20 ready fixture words open a day session without AI and keep its identity after reload",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "20 ready fixture words open a day session without AI and keep its identity after reload",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -248,6 +257,7 @@
         "file": "tests/frontend/contracts/day-study.spec.ts",
         "title": "day study picker keeps completed, custom and hard scopes distinct and fits the viewport",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "day study picker keeps completed, custom and hard scopes distinct and fits the viewport",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -270,6 +280,7 @@
         "file": "tests/frontend/e2e/learning-flow.spec.ts",
         "title": "daily task survives reload, shows translated cards and automatically saves groups",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "daily task survives reload, shows translated cards and automatically saves groups",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -279,6 +290,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "a signed-in account finishes local practice completely offline without recording a score",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "a signed-in account finishes local practice completely offline without recording a score",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -307,6 +319,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "cloud assessment resumes, persists before completion, and restores measured scores",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "cloud assessment resumes, persists before completion, and restores measured scores",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -359,6 +372,7 @@
         "file": "tests/frontend/e2e/learning-flow.spec.ts",
         "title": "discard confirmation preserves progress made in another tab on the same task",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "discard confirmation preserves progress made in another tab on the same task",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -381,6 +395,7 @@
         "file": "tests/frontend/e2e/day-review.spec.ts",
         "title": "review is isolated from words, day assignments, progress and saved game",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "review is isolated from words, day assignments, progress and saved game",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -390,6 +405,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "authenticated score-free day review sends no writes or Gemini request",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "authenticated score-free day review sends no writes or Gemini request",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -415,6 +431,7 @@
         "file": "tests/frontend/e2e/ui-regressions.spec.ts",
         "title": "daily goal paints no indicator at zero and keeps exact accessible progress",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "daily goal paints no indicator at zero and keeps exact accessible progress",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -424,6 +441,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "cloud assessment resumes, persists before completion, and restores measured scores",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "cloud assessment resumes, persists before completion, and restores measured scores",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -454,6 +472,7 @@
         "file": "tests/frontend/contracts/feedback-inspector.spec.ts",
         "title": "active saved game denies Inspector without deleting progress or contacting Lexicon",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "active saved game denies Inspector without deleting progress or contacting Lexicon",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -463,6 +482,7 @@
         "file": "tests/frontend/e2e/daily-discovery.spec.ts",
         "title": "both discovery cards share split listening, keyboard and accent preference",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "both discovery cards share split listening, keyboard and accent preference",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -485,6 +505,7 @@
         "file": "tests/frontend/contracts/mobile-chat.spec.ts",
         "title": "mobile Atlas follows a touch to both edges and clamps to the visual viewport",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "mobile Atlas follows a touch to both edges and clamps to the visual viewport",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -494,6 +515,7 @@
         "file": "tests/frontend/e2e/ui-regressions.spec.ts",
         "title": "Atlas chat opens as a branded assistant and asks guests to sign in before sending",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "Atlas chat opens as a branded assistant and asks guests to sign in before sending",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -525,6 +547,7 @@
         "file": "tests/frontend/e2e/daily-discovery.spec.ts",
         "title": "an open dashboard refreshes discovery at Istanbul midnight with no answer carryover",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "an open dashboard refreshes discovery at Istanbul midnight with no answer carryover",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -570,6 +593,7 @@
         "file": "tests/frontend/contracts/account-flow.spec.ts",
         "title": "matching responds while a cloud save is pending",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "matching responds while a cloud save is pending",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -610,6 +634,7 @@
         "file": "tests/frontend/contracts/feedback-inspector.spec.ts",
         "title": "control center routes owner content through draft, explicit publication and revision history",
         "gate": "cloud-browser",
+        "projects": ["desktop", "mobile", "tablet"],
         "assertion": "control center routes owner content through draft, explicit publication and revision history",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -632,6 +657,7 @@
         "file": "tests/frontend/e2e/ui-regressions.spec.ts",
         "title": "home reflows at 280 CSS pixels without clipping the menu or shifting between months",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "home reflows at 280 CSS pixels without clipping the menu or shifting between months",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -641,6 +667,7 @@
         "file": "tests/frontend/e2e/day-review.spec.ts",
         "title": "English dark-mode review fits a tablet viewport without horizontal overflow",
         "gate": "guest-browser",
+        "projects": ["desktop", "mobile"],
         "assertion": "English dark-mode review fits a tablet viewport without horizontal overflow",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -700,6 +727,7 @@
         "file": "tests/frontend/dev/cold-start.spec.ts",
         "title": "the first dictionary check on a cold Vite server does not reload the tutorial",
         "gate": "cold-dev",
+        "projects": ["default"],
         "assertion": "the first dictionary check on a cold Vite server does not reload the tutorial",
         "fixture": "controlled browser build and fixture storage",
         "environment": "chromium-fixture"
@@ -766,6 +794,51 @@
         "gate": "node-tests",
         "assertion": "forged evidence fails signature verification before any release",
         "fixture": "isolated fixtures in mapped test",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.02",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A1 exact migration can close through backend, frontend and observation",
+        "gate": "node-tests",
+        "assertion": "WF-A1 exact migration can close through backend, frontend and observation",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.03",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A2 independent processes race on reservation and consumption; one wins each",
+        "gate": "node-tests",
+        "assertion": "WF-A2 independent processes race on reservation and consumption; one wins each",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.04",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A3 missing browser project, duplicates, wrong gate and missing service mapping fail",
+        "gate": "node-tests",
+        "assertion": "WF-A3 missing browser project, duplicates, wrong gate and missing service mapping fail",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.05",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A4 re-signing a low risk declaration cannot remove real-service evidence",
+        "gate": "node-tests",
+        "assertion": "WF-A4 re-signing a low risk declaration cannot remove real-service evidence",
+        "fixture": "signed, isolated synthetic release evidence",
+        "environment": "local-synthetic"
+      },
+      {
+        "id": "F22.06",
+        "file": "tests/frontend/node/wf-release.node.test.mjs",
+        "title": "WF-A5 missing independent artifact receipt, altered digest and shared signer fail",
+        "gate": "node-tests",
+        "assertion": "WF-A5 missing independent artifact receipt, altered digest and shared signer fail",
+        "fixture": "signed, isolated synthetic release evidence",
         "environment": "local-synthetic"
       }
     ],

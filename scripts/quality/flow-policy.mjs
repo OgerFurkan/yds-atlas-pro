@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { safeSource, sourcePaths } from "./run-policy.mjs";
@@ -16,6 +17,19 @@ export const qualityMinimum = Object.freeze({
   fixtures: 2,
   "real-services": 2,
 });
+const browserProjects = Object.freeze({
+  "guest-browser": ["desktop", "mobile"],
+  "cloud-browser": ["desktop", "mobile", "tablet"],
+  "cold-dev": ["default"],
+  fixtures: ["default"],
+});
+const browserRoots = {
+  "guest-browser": "e2e",
+  "cloud-browser": "contracts",
+  "cold-dev": "dev",
+  fixtures: "dev",
+};
+const digest = (value) => createHash("sha256").update(value).digest("hex");
 export const testPath = (name) =>
   /^tests\//.test(name) && /(?:[._-](?:test|spec))\.[cm]?[jt]sx?$/.test(name);
 
@@ -115,7 +129,13 @@ export function validateRegistry(flows, files, read) {
         !(test.gate in qualityMinimum) ||
         !test.assertion ||
         !test.fixture ||
-        !test.environment
+        !test.environment ||
+        (Object.hasOwn(browserProjects, test.gate)
+          ? !Array.isArray(test.projects) ||
+            !test.projects.length ||
+            new Set(test.projects).size !== test.projects.length ||
+            test.projects.some((name) => !browserProjects[test.gate].includes(name))
+          : test.projects !== undefined)
       )
         throw new Error(`Unmapped executable case: ${test.id}`);
       cases.add(test.id);
@@ -152,27 +172,65 @@ export function impact(flows, paths) {
   return {
     ids: [...hit].sort(),
     gates: [...new Set(selected.flatMap((f) => f.tests.map((test) => test.gate)))].sort(),
-    risk:
-      selected
-        .map((f) => f.risk)
-        .sort()
-        .at(-1) ?? "R0",
+    risk: broad
+      ? "R3"
+      : selected.some((flow) => flow.risk === "R3")
+        ? "R3"
+        : selected.some(
+              (flow) =>
+                flow.risk === "R2" || flow.tests.some((entry) => entry.gate === "real-services"),
+            )
+          ? "R2"
+          : selected.some((flow) => flow.risk === "R1")
+            ? "R1"
+            : "R0",
     conservative: broad,
   };
 }
 
+function caseExecutions(flows, gate) {
+  return flows
+    .flatMap((flow) => flow.tests)
+    .filter((entry) => entry.gate === gate)
+    .flatMap((entry) =>
+      (entry.projects ?? ["default"]).map((project) => ({
+        ...entry,
+        project,
+        key: entry.id + "@" + project,
+      })),
+    );
+}
+
 export function executedMappings(flows, gate, observed) {
-  const expected = flows.flatMap((flow) => flow.tests).filter((test) => test.gate === gate);
-  for (const match of expected) {
-    if (
-      !observed.some(
-        ({ file, title }) =>
-          title === match.title && (file === match.file || match.file.endsWith("/" + file)),
-      )
-    )
-      throw new Error(`Mapped test did not execute: ${match.id}`);
+  const expected = caseExecutions(flows, gate);
+  const byTest = new Map();
+  const identity = (file, title) => JSON.stringify([file, title]);
+  for (const { file, title, project } of expected) {
+    const key = identity(file, title);
+    if (!byTest.has(key)) byTest.set(key, new Set());
+    byTest.get(key).add(project);
   }
-  return expected.map(({ id }) => id).sort();
+  for (const { file, title, project } of observed) {
+    const projects =
+      byTest.get(identity(file, title)) ??
+      (browserRoots[gate] &&
+        byTest.get(identity(`tests/frontend/${browserRoots[gate]}/${file}`, title)));
+    if (projects && !projects.has(project || "default"))
+      throw new Error("Unexpected mapped project execution.");
+  }
+  for (const match of expected) {
+    const results = observed.filter(
+      ({ file, title, project }) =>
+        title === match.title &&
+        (file === match.file ||
+          (Object.hasOwn(browserProjects, gate) &&
+            "tests/frontend/" + browserRoots[gate] + "/" + file === match.file)) &&
+        (project || "default") === match.project,
+    );
+    if (results.length !== 1)
+      throw new Error(`Mapped test did not execute exactly once: ${match.key}`);
+  }
+  return expected.map(({ key }) => key).sort();
 }
 
 function dependentSources(files, changed, read) {
@@ -205,6 +263,20 @@ function dependentSources(files, changed, read) {
   return [...impactPaths];
 }
 
+export function checkRegistryCases(previous, currentCases) {
+  for (const entry of previous.flatMap((flow) => flow.tests)) {
+    const after = currentCases.get(entry.id);
+    if (
+      !after ||
+      entry.file !== after.file ||
+      entry.title !== after.title ||
+      entry.gate !== after.gate ||
+      (entry.projects ?? []).some((project) => !after.projects?.includes(project))
+    )
+      throw new Error(`Protected registry case or project removed: ${entry.id}`);
+  }
+}
+
 export function flowPreflight(root, git, trustedBase = baseline) {
   if (!/^[a-f0-9]{40}$/.test(trustedBase)) throw new Error("Git base must be an exact commit.");
   const raw = (args) =>
@@ -221,8 +293,14 @@ export function flowPreflight(root, git, trustedBase = baseline) {
   const flows = JSON.parse(read(flowFile));
   const count = validateRegistry(flows, current, read);
   const after = new Map(current.filter(testPath).map((path) => [path, read(path)]));
+  const currentCases = new Map(
+    flows.flatMap((flow) => flow.tests.map((entry) => [entry.id, entry])),
+  );
   for (const ref of ancestry) {
-    const previous = raw(["ls-tree", "-rz", "--name-only", ref]).filter(testPath);
+    const priorPaths = raw(["ls-tree", "-rz", "--name-only", ref]);
+    if (priorPaths.includes(flowFile))
+      checkRegistryCases(JSON.parse(git("show", ref + ":" + flowFile)), currentCases);
+    const previous = priorPaths.filter(testPath);
     const dirty = new Set(raw(["diff", "--name-only", "-z", ref, "--", "tests"]));
     const before = new Map(
       previous
@@ -236,16 +314,55 @@ export function flowPreflight(root, git, trustedBase = baseline) {
   }
   const paths = [
     ...new Set([
-      ...raw(["diff", "--name-only", "-z", baseline]),
+      ...raw(["diff", "--no-renames", "--name-only", "-z", trustedBase, "--"]),
       ...raw(["ls-files", "-z", "-o", "--exclude-standard"]),
     ]),
   ].sort();
   const expanded = dependentSources(current, paths, read);
+  const result = impact(flows, expanded);
+  const expectedCases = Object.fromEntries(
+    Object.keys(qualityMinimum).map((gate) => [
+      gate,
+      caseExecutions(flows, gate)
+        .map(({ key }) => key)
+        .sort(),
+    ]),
+  );
+  const executionFloors = Object.fromEntries(
+    Object.keys(qualityMinimum).map((gate) => [
+      gate,
+      new Set(
+        caseExecutions(flows, gate).map(({ file, title, project }) =>
+          JSON.stringify([file, title, project]),
+        ),
+      ).size,
+    ]),
+  );
+  const hashes = new Map(
+    current
+      .filter((file) =>
+        /^(?:tests\/|frontend\/config\/playwright\/|scripts\/quality\/|\.github\/workflows\/saas-quality\.yml$)/.test(
+          file,
+        ),
+      )
+      .map((file) => [file, digest(readFileSync(join(root, file)))]),
+  );
+  const diff = git("diff", "--no-renames", "--raw", "--no-abbrev", "-z", trustedBase, "--");
   return {
     count,
-    ...impact(flows, expanded),
+    ...result,
     changedPaths: paths.length,
     dependentPaths: expanded.length - paths.length,
+    contract: {
+      base: trustedBase,
+      baseTree: git("rev-parse", trustedBase + "^{tree}"),
+      registrySha256: hashes.get(flowFile),
+      inventorySha256: digest(JSON.stringify([...hashes])),
+      diffSha256: digest(diff),
+      impact: result,
+      expectedCases,
+      executionFloors,
+    },
   };
 }
 

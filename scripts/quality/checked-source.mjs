@@ -11,7 +11,12 @@ export function checkedSource(
   env,
   read = (path) => JSON.parse(readFileSync(path, "utf8")),
 ) {
-  if (env.GITHUB_ACTIONS !== "true") return { kind: "local", base: baseline, head: info.commit };
+  if (env.GITHUB_ACTIONS !== "true") {
+    const base = env.ATLAS_QUALITY_BASE ?? baseline;
+    if (!exact(base)) throw new Error("Local quality base must be an exact commit.");
+    if (base !== baseline) git("merge-base", "--is-ancestor", baseline, base);
+    return { kind: "local", base, head: info.commit };
+  }
   const eventName = env.GITHUB_EVENT_NAME;
   const event = read(env.GITHUB_EVENT_PATH);
   const runId = Number(env.GITHUB_RUN_ID);

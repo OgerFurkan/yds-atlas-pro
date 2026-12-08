@@ -52,7 +52,7 @@ const git = (...args) => execFileSync("git", args, { cwd: root, env, encoding: "
 const hash = () => sourceFingerprint(root, git);
 const fingerprint = hash();
 const info = {
-  version: 1,
+  version: 2,
   profile,
   startedAt: new Date().toISOString(),
   commit: git("rev-parse", "HEAD"),
@@ -138,12 +138,13 @@ async function run(name, kind, executable, args = [], options = {}) {
   writeFileSync(join(temp, name + ".log"), redact(output));
   let detail = timedOut ? "Command timed out." : undefined;
   let executed;
-  let caseIds;
+  let caseExecutions;
   let valid = true;
   if (options.validate && code === 0 && !timedOut) {
     try {
       detail = options.validate(output);
-      if (options.observed) caseIds = executedMappings(flows, name, options.observed(output));
+      if (options.observed)
+        caseExecutions = executedMappings(flows, name, options.observed(output));
       if (qualityMinimum[name]) {
         executed = Number(detail.match(/^(\d+) passed\b/)?.[1]);
         if (!(executed >= qualityMinimum[name]))
@@ -163,7 +164,7 @@ async function run(name, kind, executable, args = [], options = {}) {
     ms: Date.now() - start,
     detail,
     ...(Number.isSafeInteger(executed) && { executed }),
-    ...(caseIds && { caseIds }),
+    ...(caseExecutions && { caseExecutions }),
   });
 }
 const node = process.execPath;
@@ -228,6 +229,7 @@ const unit = async () => {
   if (flags.includes("--synthetic-schema"))
     await bun("pglite", "isolated-sql", ["test", "./" + sqlFile], {
       validate: (output) => bunCount(output, [sqlFile]),
+      observed: bunCases,
     });
   else block("pglite", "isolated-sql", "Loading migration SQL requires --synthetic-schema.");
 };
@@ -300,9 +302,9 @@ async function browser(name, config, vars) {
     env: { ...common, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
     validate: () => browserSummary(JSON.parse(readFileSync(output, "utf8")), name, inventory),
     observed: () =>
-      [...browserInventory(JSON.parse(readFileSync(output, "utf8"))).values()].filter(
-        ({ test }) => test.status === "expected",
-      ),
+      [...browserInventory(JSON.parse(readFileSync(output, "utf8"))).values()]
+        .filter(({ test }) => test.status === "expected")
+        .map(({ test, title, file }) => ({ title, file, project: test.projectName || "default" })),
   });
 }
 async function browsers() {

@@ -1,5 +1,13 @@
 import { createHash, createPublicKey, verify } from "node:crypto";
 import { qualityMinimum } from "./flow-policy.mjs";
+import { checkMigration, checkMigrationReceipt } from "./release-migration.mjs";
+import {
+  checkObservedCases,
+  checkScope,
+  requireEvidence as require,
+  sha40,
+  sha64,
+} from "./release-quality-evidence.mjs";
 
 export const binding = Object.freeze({
   staging: {
@@ -18,12 +26,12 @@ export const binding = Object.freeze({
   },
 });
 const workflows = "OgerFurkan/yds-atlas-pro";
-const sha40 = (value) => typeof value === "string" && /^[0-9a-f]{40}$/.test(value);
-const sha64 = (value) => typeof value === "string" && /^[0-9a-f]{64}$/.test(value);
-const version = (value) => typeof value === "string" && /^\d{14}$/.test(value);
+const operationIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const hour = 3600_000;
 const lifetime = Object.freeze({
   plan: 72 * hour,
+  scope: 72 * hour,
+  artifact: 72 * hour,
   approval: 24 * hour,
   ci: 72 * hour,
   services: 72 * hour,
@@ -36,6 +44,8 @@ const lifetime = Object.freeze({
 });
 const roles = Object.freeze({
   plan: "release-reviewer",
+  scope: "source-verifier",
+  artifact: "artifact-verifier",
   approval: "product-owner",
   ci: "ci-verifier",
   services: "service-verifier",
@@ -71,10 +81,6 @@ export const qualitySteps = [
   "biome-repository",
 ];
 
-function require(check, code) {
-  if (!check) throw new Error(code);
-}
-
 export function canonical(value) {
   if (value === null || ["string", "boolean"].includes(typeof value)) return JSON.stringify(value);
   if (Number.isSafeInteger(value)) return JSON.stringify(value);
@@ -101,13 +107,13 @@ export const evidenceBytes = (envelope) =>
     }),
   );
 
-function issueAt(value) {
+export function issueAt(value) {
   return typeof value === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{3})?Z$/.test(value)
     ? Date.parse(value)
     : NaN;
 }
 
-function authenticated(envelope, type, trust, now) {
+function authenticated(envelope, type, trust, now, expectedOldHash) {
   require(envelope?.type === type &&
     typeof envelope.issuer === "string" &&
     typeof envelope.signature === "string" &&
@@ -123,18 +129,33 @@ function authenticated(envelope, type, trust, now) {
       Buffer.from(envelope.signature, "base64url"),
     ), "FORGED_EVIDENCE");
   const time = issueAt(envelope.payload.issuedAt);
-  require(time <= now && now - time <= lifetime[type], "STALE_EVIDENCE");
+  require(time <= now &&
+    (now - time <= lifetime[type] ||
+      (expectedOldHash && evidenceHash(envelope.payload) === expectedOldHash)), "STALE_EVIDENCE");
   return envelope.payload;
 }
 
-export function checkQuality(report, plan, must, mode) {
-  require(report?.version === 1 &&
+function checkReportAge(report, envelope, window) {
+  const started = issueAt(report?.startedAt);
+  const finished = issueAt(report?.finishedAt);
+  const attested = issueAt(envelope.issuedAt);
+  require(started <= finished &&
+    finished <= attested &&
+    attested - started <= window, "STALE_QUALITY_REPORT");
+}
+
+export function checkQuality(report, plan, must, mode, scope) {
+  require(report?.version === 2 &&
     report.profile === mode &&
     report.status === "PASS" &&
     report.clean &&
     report.tree === plan.tree &&
     report.lockSha256 === plan.lock &&
     report.fingerprint === plan.sourceFingerprint &&
+    report.checkedBase === scope.base &&
+    report.checkedHead === plan.commit &&
+    report.flow?.contract &&
+    evidenceHash(report.flow.contract) === evidenceHash(scope) &&
     Array.isArray(report.steps), "QUALITY_PROVENANCE");
   if (mode === "services") require(report.commit === plan.commit, "WRONG_COMMIT");
   const steps = new Map(report.steps.map((step) => [step.name, step]));
@@ -144,38 +165,54 @@ export function checkQuality(report, plan, must, mode) {
     const row = steps.get(name);
     require(row?.status === "PASS" && row.code === 0, "MISSING_REQUIRED_GATE");
     if (qualityMinimum[name])
-      require(row.executed >= qualityMinimum[name], "MISSING_TEST_EXECUTION");
+      require(Number.isSafeInteger(row.executed) &&
+        row.executed >= qualityMinimum[name], "MISSING_TEST_EXECUTION");
   }
+  checkObservedCases(steps, must, scope);
   if (mode === "services")
     require(steps.get("real-services").cleanupVerified === true, "FAILED_CLEANUP");
-  else
-    for (const name of ["guest-build", "cloud-build"])
-      require(steps.get(name).artifact?.files > 0 &&
-        sha64(steps.get(name).artifact?.sha256), "MISSING_BUILD_PROVENANCE");
+  const builds = mode === "services" ? ["real-browser-build"] : ["guest-build", "cloud-build"];
+  for (const name of builds) {
+    const artifact = steps.get(name).artifact;
+    require(Number.isSafeInteger(artifact?.files) &&
+      artifact.files > 0 &&
+      sha64(artifact.sha256), "MISSING_BUILD_PROVENANCE");
+  }
 }
 
-function checkMigration(request, live, plan) {
-  require(Array.isArray(live) &&
-    live.length &&
-    live.every(version) &&
-    [...new Set(live)].sort().join() === live.join(), "INVALID_LIVE_LEDGER");
-  require(Array.isArray(plan.migration?.before) &&
-    plan.migration.before.join() === live.join(), "WRONG_MIGRATION_PREDECESSOR");
-  if (plan.migration.change === null) return;
-  const migration = plan.migration.change;
-  require(migration &&
-    version(migration.version) &&
-    migration.version > live.at(-1) &&
-    sha64(migration.sqlSha256) &&
-    sha64(migration.catalogSha256) &&
-    migration.transactional === true &&
-    request.migrationChecks?.rehearsed === true &&
-    request.migrationChecks.sqlSha256 === migration.sqlSha256 &&
-    request.migrationChecks.catalogSha256 === migration.catalogSha256 &&
-    request.migrationChecks.atomicLedger === true &&
-    request.migrationChecks.activeSessions === 0 &&
-    request.migrationChecks.rlsAclPreserved === true &&
-    request.migrationChecks.oldAndNewCompatible === true, "INCOMPATIBLE_MIGRATION");
+function checkTransition(executed, plan, scope, operation) {
+  require(executed.operation === operation &&
+    executed.status === "PASS" &&
+    operationIdPattern.test(executed.operationId) &&
+    Object.entries(scope).every(([key, value]) => value === executed.environment?.[key]) &&
+    executed.tree === plan.tree &&
+    sha64(executed.receiptSha256), "UNVERIFIED_TRANSITION");
+  if (operation === "migration") checkMigrationReceipt(plan, executed.migration);
+  if (["backend", "frontend"].includes(operation))
+    require(typeof executed.deploymentId === "string" &&
+      executed.deploymentId.length > 0 &&
+      executed.ready === true, "UNVERIFIED_DEPLOYMENT_READBACK");
+  if (operation === "observe")
+    require(executed.observationSha256 ===
+      executed.receiptSha256, "UNVERIFIED_OBSERVATION_READBACK");
+}
+
+export function verifyJournalReadback(planEnvelope, transitionEnvelope, claim, trust, now) {
+  checkTrust(trust);
+  const plan = authenticated(planEnvelope, "plan", trust, now, claim.planSha256);
+  const transition = authenticated(transitionEnvelope, "transition", trust, now);
+  require(evidenceHash(plan) === claim.planSha256 &&
+    plan.target === claim.target &&
+    transition.planSha256 === claim.planSha256 &&
+    transition.target === claim.target &&
+    transition.commit === plan.commit &&
+    transition.operationId === claim.operationId &&
+    issueAt(transition.issuedAt) >= claim.dispatchedAt, "UNVERIFIED_JOURNAL_READBACK");
+  checkTransition(transition, plan, binding[claim.target], claim.operation);
+  if (claim.operation === "observe")
+    require(transition.observationSha256 ===
+      claim.observationSha256, "UNVERIFIED_OBSERVATION_READBACK");
+  return evidenceHash(transition);
 }
 
 function checkTrust(trust) {
@@ -206,6 +243,7 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
     sha40(plan.baseline) &&
     sha64(plan.lock) &&
     sha64(plan.sourceFingerprint) &&
+    sha64(plan.assessmentSha256) &&
     /^[a-z0-9-]{8,50}$/.test(plan.releaseId) &&
     /^R[0-3]$/.test(plan.risk), "INVALID_RELEASE_IDENTITY");
   const order =
@@ -223,6 +261,7 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
   };
   const approval = bound(bundle.approval, "approval");
   require(Array.isArray(approval.operations) &&
+    new Set(approval.operations).size === approval.operations.length &&
     approval.operations.includes(operation) &&
     approval.operations.every((op) => order.includes(op)) &&
     issueAt(approval.expiresAt) > now &&
@@ -246,7 +285,36 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
     live.rollback.schemaCompatible === true &&
     live.rollback.securityPreserved === true &&
     live.rollback.mode === "application-only", "UNSAFE_ROLLBACK");
-  checkMigration(live, live.ledger, plan);
+  const transitions = bundle.transitions ?? [];
+  const index = order.indexOf(operation);
+  require(Array.isArray(transitions) &&
+    transitions.length === index, "WRONG_ROLLOUT_ORDER_OR_REPLAY");
+  const readbacks = transitions.map((item, i) => {
+    const executed = bound(item, "transition");
+    checkTransition(executed, plan, scope, order[i]);
+    if (i > 0)
+      require(issueAt(executed.issuedAt) >
+        issueAt(transitions[i - 1].payload.issuedAt), "UNORDERED_TRANSITION");
+    return executed;
+  });
+  require(new Set(readbacks.map(({ operationId }) => operationId)).size ===
+    readbacks.length, "REPLAYED_TRANSITION");
+  checkMigration(
+    live,
+    plan,
+    readbacks.find((entry) => entry.operation === "migration"),
+    issueAt,
+  );
+  const assessment = bound(bundle.scope, "scope").assessment;
+  require(assessment && evidenceHash(assessment) === plan.assessmentSha256, "UNVERIFIED_SCOPE");
+  checkScope(assessment, plan, live.protectedBase);
+  const {
+    candidate: _candidate,
+    tree: _tree,
+    lock: _lock,
+    sourceFingerprint: _fingerprint,
+    ...contract
+  } = assessment;
   if (plan.migration.change && !live.restoreEvidence) {
     const exception = approval.exceptions?.restore;
     require(typeof exception?.reason === "string" &&
@@ -279,11 +347,23 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
     ["pull_request", "push"].includes(ci.report.sourceContext) &&
     ci.reportSha256 === evidenceHash(ci.report) &&
     sha64(ci.artifactSha256), "UNVERIFIED_CI_EVIDENCE");
-  checkQuality(ci.report, plan, [...qualitySteps, "ci-browser-install"], "local");
+  checkReportAge(ci.report, ci, lifetime.ci);
+  const artifact = bound(bundle.artifact, "artifact");
+  require(artifact.repository === workflows &&
+    artifact.runId === ci.runId &&
+    artifact.attempt === ci.attempt &&
+    artifact.checkedCommit === ci.checkedCommit &&
+    artifact.checkedTree === ci.checkedTree &&
+    Number.isSafeInteger(artifact.artifactId) &&
+    artifact.artifactId > 0 &&
+    artifact.artifactSha256 === ci.artifactSha256 &&
+    artifact.reportSha256 === ci.reportSha256, "UNVERIFIED_CI_ARTIFACT");
+  checkQuality(ci.report, plan, [...qualitySteps, "ci-browser-install"], "local", contract);
   if (["R2", "R3"].includes(plan.risk)) {
     const services = bound(bundle.services, "services");
     require(services.fixture === "disposable-auth-postgrest-postgresql" &&
       services.reportSha256 === evidenceHash(services.report), "UNVERIFIED_REAL_SERVICES");
+    checkReportAge(services.report, services, lifetime.services);
     checkQuality(
       services.report,
       plan,
@@ -296,12 +376,14 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
         "real-services",
       ],
       "services",
+      contract,
     );
-    require(services.report.steps.find((entry) => entry.name === "real-services")?.fixtureImageIds
-      ?.length === 3 &&
-      services.report.steps
-        .find((entry) => entry.name === "real-services")
-        .fixtureImageIds.every(sha64), "UNVERIFIED_FIXTURE_IMAGES");
+    const images = services.report.steps.find(
+      (entry) => entry.name === "real-services",
+    )?.fixtureImageIds;
+    require(images?.length === 3 &&
+      images.every(sha64) &&
+      new Set(images).size === 3, "UNVERIFIED_FIXTURE_IMAGES");
   }
   const advisory = bound(bundle.advisory, "advisory");
   require(advisory.status === "PASS" &&
@@ -321,17 +403,6 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
       accepted.ownerAcceptance === true &&
       accepted.cleanupVerified === true, "STAGING_GATE");
   }
-  const transitions = bundle.transitions ?? [];
-  const index = order.indexOf(operation);
-  require(Array.isArray(transitions) &&
-    transitions.length === index, "WRONG_ROLLOUT_ORDER_OR_REPLAY");
-  for (const [i, item] of transitions.entries()) {
-    const executed = bound(item, "transition");
-    require(executed.operation === order[i] &&
-      executed.status === "PASS" &&
-      executed.environment?.database === scope.database &&
-      sha64(executed.receiptSha256), "UNVERIFIED_TRANSITION");
-  }
   if (["frontend", "observe"].includes(operation)) {
     const build = bound(bundle.build, "build");
     require(build.tree === plan.tree &&
@@ -343,10 +414,15 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
       sha64(build.assetSha256) &&
       sha64(build.backendImageSha256) &&
       build.frontendDeploymentId &&
-      build.backendDeploymentId, "WRONG_BUILD_OR_ENVIRONMENT");
+      build.backendDeploymentId ===
+        readbacks.find((row) => row.operation === "backend")
+          ?.deploymentId, "WRONG_BUILD_OR_ENVIRONMENT");
     if (operation === "observe") {
       const observation = bound(bundle.observation, "observation");
-      require(observation.web === scope.web &&
+      require(readbacks.find((row) => row.operation === "frontend")?.deploymentId ===
+        build.frontendDeploymentId &&
+        issueAt(observation.issuedAt) > issueAt(readbacks.at(-1).issuedAt) &&
+        observation.web === scope.web &&
         observation.api === scope.api &&
         observation.database === scope.database &&
         observation.frontendId === build.frontendDeploymentId &&
@@ -367,6 +443,7 @@ export function verifyRelease(bundle, { trust, now = Date.now(), target, operati
   }
   return {
     status: "PASS",
+    authorization: "NONE",
     releaseId: plan.releaseId,
     operation,
     target,

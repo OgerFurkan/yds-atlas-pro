@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readFileSync, realpathSync } from "node:fs";
 import { checkedSource } from "./checked-source.mjs";
+import { flowPreflight } from "./flow-policy.mjs";
 import { checkQuality, qualitySteps } from "./release-policy.mjs";
 import { sourceFingerprint } from "./run-policy.mjs";
 
@@ -13,6 +14,8 @@ const info = {
   clean: git("status", "--porcelain", "--untracked-files=all") === "",
 };
 const source = checkedSource(info, git, process.env);
+const root = realpathSync(process.cwd());
+const { contract } = flowPreflight(root, git, source.base);
 if (
   !source.runId ||
   report.commit !== info.commit ||
@@ -28,9 +31,11 @@ checkQuality(
   {
     tree: info.tree,
     lock: createHash("sha256").update(readFileSync("bun.lock")).digest("hex"),
-    sourceFingerprint: sourceFingerprint(realpathSync(process.cwd()), git),
+    sourceFingerprint: sourceFingerprint(root, git),
+    commit: source.head,
   },
   [...qualitySteps, "ci-browser-install"],
   "local",
+  contract,
 );
 console.log("PASS complete checked-tree CI record; release approval is a separate gate.");
